@@ -71,6 +71,7 @@ cousin's blue pickup truck.
   two hidden bonus blocks (faint shimmer hint, +5/+8 coins); a secret high "sky path" reached by the
   sheep bounce that skips the muddy ground route; crate "pipes" with geese between them; tea then a goose
   parade; brick pyramid; stair-step climb with a jump-off coin trail before the truck.
+  Rule learned: never put bricks over a pit run-up (a head bump kills the jump) - keep >=150 px clear.
 - New generic mechanics in `level.gd` (usable by any level): `COIN_BRICKS`, `SECRETS`, `MUD` tables.
 - Progress: `Game.unlocked` saved in `user://progress.cfg`; victory screen shows "مرحلهٔ بعد" when a next
   level exists; main menu shows a "مرحلهٔ ۲" button once unlocked.
