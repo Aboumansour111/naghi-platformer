@@ -68,7 +68,9 @@ func _physics_process(delta: float) -> void:
 	if dead:
 		return
 	# sleep when far from the player to save work
-	var dx := absf(player.global_position.x - global_position.x) if player else 0.0
+	var dx: float = 0.0
+	if player:
+		dx = absf(player.global_position.x - global_position.x)
 	_awake = dx <= 1500.0
 	if not _awake:
 		return

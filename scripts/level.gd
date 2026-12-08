@@ -110,13 +110,14 @@ func _process(delta: float) -> void:
 
 
 func _animate_coins() -> void:
-	var cx := player.camera.get_screen_center_position().x
+	var cam: Camera2D = player.camera
+	var cx: float = cam.get_screen_center_position().x
 	var v := Time.get_ticks_msec() * 0.001 * TAU / 1.6
 	for spr in _coin_sprs:
-		var x := spr.get_parent().position.x
+		var x: float = (spr.get_parent() as Node2D).position.x
 		if absf(x - cx) > 900.0:
 			continue
-		var phase := x * 0.01
+		var phase: float = x * 0.01
 		spr.scale.x = 0.25 + 0.75 * absf(cos(v + phase))
 		spr.position.y = sin(v * 0.5 + phase) * 5.0
 
