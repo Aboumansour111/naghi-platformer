@@ -3,6 +3,7 @@ extends Control
 
 var _hero: TextureRect
 var _truck: TextureRect
+var _play_btn: Control
 var _t := 0.0
 
 
@@ -30,7 +31,7 @@ func _ready() -> void:
 	add_child(ground)
 
 	var truck := TextureRect.new()
-	truck.texture = load("res://assets/sprites/truck.png")
+	truck.texture = load("res://assets/sprites/camper.png")
 	truck.name = "Truck"
 	add_child(truck)
 	_truck = truck
@@ -43,45 +44,70 @@ func _ready() -> void:
 	_hero.pivot_offset = Vector2(127, 300)
 	add_child(_hero)
 
+	# v0.1.3c menu: title, big play button, then one row of level cards with their stars
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 14)
-	Game.place(box, [0.42, 0.0, 1.0, 0.78])
+	box.add_theme_constant_override("separation", 10)
+	Game.place(box, [0.38, 0.0, 1.0, 0.86], [0, 30, -20, 0])
 	add_child(box)
 
-	var title := Game.make_label(Game.title(), 112, Color(1.0, 0.86, 0.35), 18)
+	var title := Game.make_label(Game.title(), 104, Color(1.0, 0.86, 0.35), 18)
+	title.name = "Title"
+	title.pivot_offset = Vector2(300, 60)
 	box.add_child(title)
-	var sub_text := "مرحلهٔ ۱ — روستای سرسبز"
-	if Game.unlocked >= 3:
-		sub_text = "%s مرحله — روستا، شالیزار و بازار" % Game.fa(Game.LEVEL_COUNT)
-	elif Game.unlocked >= 2:
-		sub_text = "مرحلهٔ ۱ و ۲ — روستا و شالیزار"
-	var sub := Game.make_label(sub_text, 38, Color(1, 0.98, 0.9), 10)
+	var sub := Game.make_label("پلنگ مازندران راهی سفر شده!", 34, Color(1, 0.98, 0.9), 10)
 	sub.name = "Subtitle"
 	box.add_child(sub)
 	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 24)
+	spacer.custom_minimum_size = Vector2(0, 8)
 	box.add_child(spacer)
-	var play := Game.make_button("بزن بریم!", Vector2(380, 106))
+	var cont := Game.unlocked if Game.unlocked > 1 and not Game.best.has(Game.unlocked) else 1
+	var play := Game.make_button("بزن بریم!" if cont == 1 else "ادامه: مرحلهٔ %s" % Game.fa(cont), Vector2(400, 110))
 	play.name = "PlayButton"
-	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	play.pressed.connect(_on_play)
+	play.pressed.connect(func(): Game.goto_level(cont))
 	box.add_child(play)
-	if Game.best.has(1):
-		box.add_child(Game.make_label(Game.best_text(1), 24, Color(1, 0.95, 0.75), 6))
-	const LEVEL_NAMES := {2: "مرحلهٔ ۲: شالیزار", 3: "مرحلهٔ ۳: بازار"}
-	for n in range(2, Game.LEVEL_COUNT + 1):
-		if Game.unlocked < n:
-			break
-		var lb := Game.make_button(LEVEL_NAMES.get(n, "مرحلهٔ %s" % Game.fa(n)), Vector2(340, 80))
-		lb.name = "Level%dButton" % n
-		lb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		lb.pressed.connect(func(): Game.goto_level(n))
-		box.add_child(lb)
-		if Game.best.has(n):
-			box.add_child(Game.make_label(Game.best_text(n), 24, Color(1, 0.95, 0.75), 6))
+	_play_btn = play
+	var spacer2 := Control.new()
+	spacer2.custom_minimum_size = Vector2(0, 6)
+	box.add_child(spacer2)
 
-	var hint := Game.make_label("سکه جمع کن، روی غازها بپر، چای بخور و به وانت برس!", 26, Color(1, 1, 1, 0.95), 7)
+	var row := HBoxContainer.new()
+	row.name = "LevelRow"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	box.add_child(row)
+	const LEVEL_NAMES := {1: "روستا", 2: "شالیزار", 3: "بازار"}
+	for n in range(1, Game.LEVEL_COUNT + 1):
+		var card := VBoxContainer.new()
+		card.add_theme_constant_override("separation", 4)
+		row.add_child(card)
+		var open := Game.unlocked >= n
+		var lb := Game.make_button("%s. %s" % [Game.fa(n), LEVEL_NAMES.get(n, "")] if open else "قفل", Vector2(210, 78))
+		lb.name = "Level%dButton" % n
+		if open:
+			lb.pressed.connect(func(): Game.goto_level(n))
+		else:
+			lb.disabled = true
+			lb.modulate = Color(0.55, 0.55, 0.55, 0.85)
+		card.add_child(lb)
+		var stars := HBoxContainer.new()
+		stars.alignment = BoxContainer.ALIGNMENT_CENTER
+		stars.add_theme_constant_override("separation", 2)
+		card.add_child(stars)
+		var got := int(Game.best.get(n, {}).get("stars", 0))
+		for k in 3:
+			var st := TextureRect.new()
+			st.texture = load("res://assets/ui/star.png")
+			st.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			st.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			st.custom_minimum_size = Vector2(34, 32)
+			st.modulate = Color.WHITE if k < got else Color(0.2, 0.15, 0.1, 0.45)
+			stars.add_child(st)
+		if Game.best.has(n):
+			var bt := Game.make_label(Game.fa_time(float(Game.best[n].time)), 20, Color(1, 0.95, 0.75), 5)
+			card.add_child(bt)
+
+	var hint := Game.make_label("سکه جمع کن، روی غازها بپر، چای بخور و به اتوبوس ارسطو برس!", 26, Color(1, 1, 1, 0.95), 7)
 	Game.place(hint, [0, 1, 1, 1], [0, -60, 0, -14])
 	add_child(hint)
 
@@ -122,12 +148,15 @@ func _layout() -> void:
 	var s := size
 	var ground_y := s.y - 150 + 26
 	_hero.position = Vector2(s.x * 0.2 - 127, ground_y - 300)
-	_truck.position = Vector2(s.x * 0.2 - 330, ground_y - _truck.texture.get_height() + 8)
+	_truck.position = Vector2(maxf(-60.0, s.x * 0.2 - 380), ground_y - _truck.texture.get_height() + 14)
 
 
 func _process(delta: float) -> void:
 	_t += delta
 	_hero.scale = Vector2(1.0 + sin(_t * 3.0) * 0.015, 1.0 - sin(_t * 3.0) * 0.015)
+	if _play_btn and not _play_btn.is_pressed():   # gentle "press me" pulse
+		var k := 1.0 + 0.035 * sin(_t * 4.0)
+		_play_btn.scale = Vector2(k, k)
 
 
 const ABOUT_TEXT := """موسیقی: آهنگ ورزشی و شاد که مخصوص همین بازی ساخته شده (۱۴۴ ضرب، ر ماژور)؛ بدون استفاده از ضبط یا ملودی کس دیگر.
@@ -206,7 +235,7 @@ func _show_daily() -> void:
 
 
 func _on_play() -> void:
-	Game.goto_level(1)
+	_play_btn.emit_signal("pressed")
 
 
 func _unhandled_input(event: InputEvent) -> void:

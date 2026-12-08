@@ -60,6 +60,28 @@ var dust: CPUParticles2D
 var glow: Sprite2D
 
 
+## v0.1.3c anti-snag: (1) head bumps a ceiling corner while jumping -> slide around it,
+## (2) running into a small ledge (<= 22 px) on the ground -> step up onto it,
+## (3) pressed into a wall in the air while falling slowly -> keep sliding down (no "sticking").
+func _unstick(pre_vel: Vector2, dir: float) -> void:
+	if pre_vel.y < -80.0 and is_on_ceiling():
+		for dx in [8.0, -8.0, 16.0, -16.0, 24.0, -24.0]:
+			var t := global_transform.translated(Vector2(dx, 0))
+			if not test_move(global_transform, Vector2(dx, 0)) and not test_move(t, Vector2(0, -12)):
+				global_position.x += dx
+				velocity.y = pre_vel.y
+				return
+	if dir != 0.0 and is_on_wall() and is_on_floor():
+		var up := Vector2(0, -22)
+		var fwd := Vector2(dir * 6.0, 0)
+		if not test_move(global_transform, up) and not test_move(global_transform.translated(up), fwd):
+			global_position += up + fwd
+			velocity.x = pre_vel.x
+			return
+	if is_on_wall() and not is_on_floor() and velocity.y >= 0.0 and velocity.y < 60.0:
+		velocity.y = 60.0
+
+
 func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1
@@ -67,7 +89,7 @@ func _ready() -> void:
 	var shape := CollisionShape2D.new()
 	var cap := CapsuleShape2D.new()
 	cap.radius = 22
-	cap.height = 118
+	cap.height = 118   # hitbox kept (forgiving); only the drawing grew 15%
 	shape.shape = cap
 	shape.position = Vector2(0, -59)
 	add_child(shape)
@@ -83,7 +105,7 @@ func _ready() -> void:
 	visual.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(visual)
 	visual_scale_node = Node2D.new()
-	visual_scale_node.scale = Vector2(0.8, 0.8)
+	visual_scale_node.scale = Vector2(0.92, 0.92)  # v0.1.3c: Naghi 15% bigger (was 0.8)
 	visual.add_child(visual_scale_node)
 	sprite = AnimatedSprite2D.new()
 	sprite.sprite_frames = _build_frames()
@@ -170,7 +192,9 @@ func _physics_process(delta: float) -> void:
 	if controls_enabled and velocity.y < 0.0 and Input.is_action_just_released("jump"):
 		velocity.y *= JUMP_CUT  # variable jump height
 
+	var pre_vel := velocity
 	move_and_slide()
+	_unstick(pre_vel, dir)
 	_phys_prev = _phys_cur
 	_phys_cur = global_position
 	if _phys_prev.distance_to(_phys_cur) > 300.0:

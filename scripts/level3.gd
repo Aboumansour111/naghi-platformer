@@ -17,13 +17,14 @@ func _setup() -> void:
 	FAR_BG = "res://assets/bg/bg_far_bazaar.jpg"
 	MID_TINT = Color(1, 1, 1, 0)          # indoors: no hills layer
 	START_TOAST = "مرحلهٔ ۳ — بازار"
-	GROUND = [[0, 2000], [2210, 3700], [3920, 5400], [5620, 7500], [7720, 9700], [9920, 12800]]
+	GROUND = [[0, 2000], [2210, 3700], [3920, 5400], [5620, 7250], [7660, 9700], [9920, 12800]]
 	PLATFORMS = [[3650, 230], [3990, 200], [4330, 230]]          # sky path from awning 2
 	AWNINGS = [[1200, 470], [3300, 470], [10500, 470]]
 	CARTS = [[1500, 1800, 520, 1.8],       # tutorial: on safe ground
 		[1900, 2310, 560, 2.0],            # over pit 1
 		[5300, 5720, 560, 2.0],            # over pit 3
 		[9600, 10020, 560, 2.2]]           # over pit 5
+	CRUMBLES = [[7353, GY], [7557, GY]]   # risky section: crumbling plank bridge over the wide pit 4 (keep running!)
 	PILLARS = [[7100, true]]
 	CRATES = [[4600, 1], [4696, 2], [6000, 1], [8600, 1], [8900, 2],
 		[11500, 1], [11596, 2], [11692, 3], [11788, 4]]   # stair-step climb
@@ -31,7 +32,7 @@ func _setup() -> void:
 	COIN_BRICKS = [[700, 360, 1], [810, 360, 3], [920, 360, 1], [8200, 360, 5]]
 	SECRETS = [[2600, 360, 6], [11000, 360, 8]]
 	MUD = []
-	GEESE = [2500, 3000, 4200, 4450, 5000, 6250, 6950, 7350, 8000, 8400, 8750, 9200, 9500,
+	GEESE = [2500, 3000, 4200, 4450, 5000, 6250, 6950, 8150, 8400, 8750, 9200, 9500,
 		10300, 10650, 10950, 11250]
 	TEA = [Vector2(6610, 370)]
 	CHECKPOINT_X = 5850.0
@@ -63,7 +64,7 @@ func _build_coins() -> void:
 	pts.append(Vector2(6720, 460))
 	for i in 5:                                   # sheep stall bounce
 		pts.append(Vector2(6980 + i * 75, 150))
-	_arc(pts, 7610, GY - 170, 5, 60.0)            # pit 4
+	_arc(pts, 7455, GY - 150, 5, 60.0)            # pit 4: over the crumbling bridge
 	pts.append(Vector2(8200, 300))
 	for c in [[8600, 1], [8900, 2]]:
 		pts.append(Vector2(c[0], GY - 96 * c[1] - 60))

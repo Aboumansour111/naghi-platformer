@@ -42,6 +42,10 @@ var MUD: Array = []
 var AWNINGS: Array = []
 # hand carts = moving one-way platforms [x_from, x_to, top_y, seconds_one_way]
 var CARTS: Array = []
+## crumbling planks: [center_x, top]. They shake when Naghi lands, drop after CRUMBLE_DELAY and come back.
+var CRUMBLES: Array = []
+const CRUMBLE_DELAY := 0.8
+const CRUMBLE_BACK := 2.6
 var FAR_BG := "res://assets/bg/bg_far.jpg"
 var MID_TINT := Color(0.92, 0.95, 1.0)
 var START_TOAST := "برو که رفتیم!"
@@ -82,11 +86,31 @@ func _ready() -> void:
 		_add_platform(p[0], p[1])
 	for p in PILLARS:
 		_add_pillar(p[0], p[1])
+	# v0.1.3c: one collision box per crate stack / brick column (separate stacked boxes left seams
+	# that the hero's capsule could catch on while sliding up or along a wall); sprites unchanged.
 	for c in CRATES:
 		for i in c[1]:
-			_add_block("res://assets/sprites/crate.png", Vector2(c[0], GY - 48 - 96 * i), Vector2(96, 96))
+			_add_block("res://assets/sprites/crate.png", Vector2(c[0], GY - 48 - 96 * i), Vector2(96, 96), false)
+		_add_solid(Vector2(c[0], GY - 48 * c[1]), Vector2(96, 96 * c[1]))
+	var cols := {}
 	for b in BRICKS:
-		_add_block("res://assets/sprites/bricks.png", Vector2(b[0], b[1] + 40.5), Vector2(110, 81))
+		_add_block("res://assets/sprites/bricks.png", Vector2(b[0], b[1] + 40.5), Vector2(110, 81), false)
+		var col: Array = cols.get(b[0], [])
+		col.append(float(b[1]))
+		cols[b[0]] = col
+	for x in cols:
+		var tops: Array = cols[x]
+		tops.sort()
+		var start: float = tops[0]
+		var prev: float = tops[0]
+		for k in range(1, tops.size() + 1):
+			if k < tops.size() and absf(tops[k] - prev - 81.0) < 1.0:
+				prev = tops[k]
+				continue
+			_add_solid(Vector2(x, (start + prev + 81.0) / 2.0), Vector2(110, prev + 81.0 - start))
+			if k < tops.size():
+				start = tops[k]
+				prev = tops[k]
 	_build_coins()
 	for c in COIN_BRICKS:
 		_add_coin_brick(c[0], c[1], c[2])
@@ -98,6 +122,8 @@ func _ready() -> void:
 		_add_tea(t)
 	for a in AWNINGS:
 		_add_awning(a[0], a[1])
+	for cr in CRUMBLES:
+		_add_crumble(cr[0], cr[1])
 	for c in CARTS:
 		_add_cart(c[0], c[1], c[2], c[3])
 	_add_checkpoint()
@@ -330,6 +356,57 @@ func _add_platform(cx: float, top: float) -> void:
 	tw.tween_property(spr, "position:y", -18.0, 1.4).set_trans(Tween.TRANS_SINE)
 
 
+func _add_crumble(cx: float, top: float) -> void:
+	var body := StaticBody2D.new()
+	body.add_to_group("crumbles")
+	body.position = Vector2(cx, top)
+	body.collision_layer = 1
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(200, 24)
+	cs.shape = r
+	cs.position = Vector2(0, 12)
+	cs.one_way_collision = true
+	body.add_child(cs)
+	var spr := Sprite2D.new()
+	spr.texture = load("res://assets/sprites/platform_float.png")
+	spr.centered = false
+	spr.scale = Vector2(0.9, 1.0)
+	spr.position = Vector2(-117, -18)
+	spr.modulate = Color(0.95, 0.72, 0.5)   # warmer, cracked-looking: tells it apart from safe platforms
+	body.add_child(spr)
+	_world.add_child(body)
+	var sense := Area2D.new()
+	sense.collision_layer = 0
+	sense.collision_mask = 2
+	var ss := CollisionShape2D.new()
+	var sr := RectangleShape2D.new()
+	sr.size = Vector2(190, 16)
+	ss.shape = sr
+	ss.position = Vector2(0, -8)
+	sense.add_child(ss)
+	body.add_child(sense)
+	var state := {"busy": false}
+	sense.body_entered.connect(func(b):
+		if b != player or state.busy or player.velocity.y < -10.0:
+			return
+		state.busy = true
+		var tw := body.create_tween()
+		for i in 5:   # warning shake
+			tw.tween_property(spr, "position:x", -117.0 + (6.0 if i % 2 == 0 else -6.0), CRUMBLE_DELAY / 5.0)
+		tw.tween_callback(func():
+			cs.set_deferred("disabled", true)
+			Game.play_sfx("stomp", 0.1, -6.0))
+		tw.tween_property(spr, "position:y", 260.0, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(spr, "modulate:a", 0.0, 0.45)
+		tw.tween_interval(CRUMBLE_BACK)
+		tw.tween_callback(func():
+			spr.position = Vector2(-117, -18)
+			cs.set_deferred("disabled", false)
+			state.busy = false)
+		tw.tween_property(spr, "modulate:a", 1.0, 0.3))
+
+
 func _add_pillar(cx: float, with_sheep: bool) -> void:
 	var tex: Texture2D = load("res://assets/sprites/pillar.png")
 	var top := GY - tex.get_height() + 16 + 20
@@ -481,7 +558,24 @@ func _add_cart(x_from: float, x_to: float, top: float, secs: float) -> void:
 	tw.tween_interval(0.5)
 
 
-func _add_block(tex_path: String, center: Vector2, size: Vector2) -> void:
+func _add_solid(center: Vector2, size: Vector2) -> void:
+	var body := StaticBody2D.new()
+	body.position = center
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = size
+	cs.shape = r
+	body.add_child(cs)
+	_world.add_child(body)
+
+
+func _add_block(tex_path: String, center: Vector2, size: Vector2, solid := true) -> void:
+	if not solid:
+		var s := Sprite2D.new()
+		s.texture = load(tex_path)
+		s.position = center
+		_world.add_child(s)
+		return
 	var body := StaticBody2D.new()
 	body.position = center
 	var cs := CollisionShape2D.new()
@@ -798,12 +892,13 @@ func _add_checkpoint() -> void:
 
 
 func _add_goal() -> void:
-	var truck := Sprite2D.new()
-	truck.texture = load("res://assets/sprites/truck.png")
-	truck.position = Vector2(GOAL_X, GY + 6 - truck.texture.get_height() / 2.0)
-	_world.add_child(truck)
+	# goal: Arastoo's old camper bus (from the series), door side facing the hero
+	var camper := Sprite2D.new()
+	camper.texture = load("res://assets/sprites/camper.png")
+	camper.position = Vector2(GOAL_X, GY + 10 - camper.texture.get_height() / 2.0)
+	_world.add_child(camper)
 	var a := Area2D.new()
-	a.position = Vector2(GOAL_X - 120, GY)
+	a.position = Vector2(GOAL_X - 150, GY)
 	a.collision_layer = 0
 	a.collision_mask = 2
 	var cs := CollisionShape2D.new()

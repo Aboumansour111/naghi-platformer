@@ -192,6 +192,20 @@ Status: level 2 complete, CI green (bot finishes both levels).
   survives until the end of the next day. Saved in progress.cfg [daily] last/streak. Victory panel shows the
   outcome. Smoke tests stability within a day, streak 1→2, no double count, reset after a missed day.
 
+### v0.1.3c — owner feedback after playing 67b9ef2
+- Goal vehicle: the truck became Arastoo's camper bus (from the series), assets/sprites/camper.png
+  (generated, painted cartoon style, 405×210); menu shows it too.
+- Naghi 15% bigger on screen: visual scale 0.8 → 0.92; hitbox kept r22/h118 (a bigger capsule made the
+  level-1 bot fail at the crates before pit 3; a slightly smaller hitbox also feels forgiving).
+- Anti-snag ("gets stuck on walls"): one collision box per crate stack / brick column (sprites unchanged) and
+  player._unstick(): slide around ceiling corners, step up ledges ≤ 22 px, keep sliding down walls in the air.
+- Risky section: crumbling plank bridge over a widened pit 4 in level 3 (CRUMBLES, shake 0.8 s → drop → back
+  after 2.6 s); just keep running. Smoke checks hold/drop/return and a running crossing.
+- Menu: title, tagline, pulsing big play button ("ادامه: مرحلهٔ n" when a new level is open), one row of
+  level cards with 3 stars + best time each, locked cards grey; daily button top-left.
+- Bot time cap raised to 240 s (the bot is clumsy at crate stacks right before pits; real-player pit jumps are
+  checked separately).
+
 ## Future ideas (not built yet)
 - More levels: rice paddies, the bazaar, Tehran rooftops; boss = rival باجناق.
 - Wrestling-move special (grab & throw a goose), collectible "junk treasures".

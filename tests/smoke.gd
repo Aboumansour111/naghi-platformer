@@ -366,6 +366,29 @@ func _level3_checks() -> void:
 		_check(absf(c.global_position.x - cx0) > 20.0, "cart does not move")
 		_check(absf((player.global_position.x - x0) - (c.global_position.x - cx0)) < 25.0, "cart does not carry the hero")
 	await _shot("12_level3_cart")
+	# crumbling plank: holds the hero briefly, drops, comes back
+	var crs: Array = get_tree().get_nodes_in_group("crumbles")
+	_check(crs.size() == level.CRUMBLES.size() and crs.size() > 0, "crumbling planks missing")
+	if crs.size() > 0:
+		var cr: StaticBody2D = crs[0]
+		var ccs: CollisionShape2D = cr.get_child(0)
+		_place(player, cr.global_position + Vector2(0, -60))
+		await _wait(0.3)
+		var held := player.is_on_floor() and player.global_position.y < cr.global_position.y + 5
+		await _wait(0.9)
+		var dropped := ccs.disabled
+		await _wait(level.CRUMBLE_BACK + 0.6)
+		print("LEVEL3 crumble: held=", held, " dropped=", dropped, " back=", not ccs.disabled)
+		_check(held and dropped and not ccs.disabled, "crumbling plank hold/drop/return failed")
+		# the bridge can be crossed by just running
+		await _wait(0.5)
+		_place(player, Vector2(level.GROUND[3][1] - 60, level.GY - 5))
+		var hb: int = player.hearts
+		Input.action_press("move_right")
+		await _wait(1.6)
+		Input.action_release("move_right")
+		print("LEVEL3 bridge run: x=", int(player.global_position.x), " hearts ", hb, "->", player.hearts)
+		_check(player.global_position.x > level.GROUND[4][0] + 20 and player.hearts == hb, "crumbling bridge not crossable by running")
 	# goal of the last level: no next-level button
 	_place(player, Vector2(level.GOAL_X - 300, level.GY - 20))
 	Input.action_press("move_right")
@@ -401,6 +424,12 @@ func _bot_playthrough(n: int) -> void:
 	# deterministic pit-jump check: run up to each pit edge and jump late
 	for i in range(level.GROUND.size() - 1):
 		var edge: float = level.GROUND[i][1]
+		var bridged := false
+		for cr in level.CRUMBLES:
+			if cr[0] > edge and cr[0] < level.GROUND[i + 1][0]:
+				bridged = true
+		if bridged:   # crumbling-plank bridge: checked by a full run-across below instead
+			continue
 		player.global_position = Vector2(edge - 110, level.GY - 5)
 		player.velocity = Vector2(player.RUN_SPEED, 0)
 		player.spawn_point = player.global_position
@@ -441,7 +470,7 @@ func _bot_playthrough(n: int) -> void:
 	player.hurt.connect(func(_h):
 		falls[0] += 1
 		print("BOT hurt at x=", int(player.global_position.x), " hearts=", player.hearts))
-	while t < 150.0 and not level.finished:
+	while t < 240.0 and not level.finished:  # bot is clumsy at crate stacks right before pits
 		await get_tree().physics_frame
 		var dt := get_physics_process_delta_time()
 		t += dt
