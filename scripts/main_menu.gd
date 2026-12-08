@@ -89,6 +89,12 @@ func _ready() -> void:
 	Game.place(snd, [0, 0, 0, 0], [12, 40, 436, 104])  # top-left, under the version (clear of the title)
 	add_child(snd)
 
+	var about := Game.make_button("درباره", Vector2(170, 64))
+	about.name = "AboutButton"
+	Game.place(about, [1, 0, 1, 0], [-186, 12, -16, 76])
+	about.pressed.connect(_show_about)
+	add_child(about)
+
 	Game.play_music(true)
 	resized.connect(_layout)
 	_layout()
@@ -104,6 +110,42 @@ func _layout() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_hero.scale = Vector2(1.0 + sin(_t * 3.0) * 0.015, 1.0 - sin(_t * 3.0) * 0.015)
+
+
+const ABOUT_TEXT := """موسیقی: نغمه‌ای تازه برای همین بازی، در حال‌وهوای نغمه‌های قدیمی و بی‌نام مازندرانی (امیری و کتولی)، دستگاه شور.
+سازها (همه با مجوز CC0 / مالکیت عمومی، از Freesound):
+لله‌وا/نی: aliaref (۵۸۰۷۵۹) — کمانچه: mrsjones (۳۶۵۱۸۴)
+دایره: cabled_mess (۳۴۵۶۳۶)، HarpDave (۵۱۸۹۴۳)، subax (۵۴۸۲۵۸) — دوتار: سنتز سیم زخمه‌ای
+متن کامل مجوز: assets/audio/LICENSE-music.txt
+فونت: Vazirmatn (مجوز OFL)"""
+
+
+func _show_about() -> void:
+	if find_child("AboutPanel", true, false):
+		return
+	var dim := ColorRect.new()
+	dim.name = "AboutPanel"
+	dim.color = Color(0, 0, 0, 0.55)
+	Game.full(dim)
+	add_child(dim)
+	var panel := Game.make_panel(Vector2(980, 520))
+	Game.place(panel, [0.5, 0.5, 0.5, 0.5], [-490, -260, 490, 260])
+	dim.add_child(panel)
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 12)
+	Game.place(box, [0, 0, 1, 1], [40, 30, -40, -30])
+	panel.add_child(box)
+	box.add_child(Game.make_label("درباره", 44, Color(1.0, 0.86, 0.35), 10))
+	var txt := Game.make_label(ABOUT_TEXT, 24, Color.WHITE, 6)
+	txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	txt.custom_minimum_size = Vector2(880, 0)
+	box.add_child(txt)
+	var close := Game.make_button("باشه", Vector2(220, 76))
+	close.name = "AboutClose"
+	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close.pressed.connect(dim.queue_free)
+	box.add_child(close)
 
 
 func _on_play() -> void:

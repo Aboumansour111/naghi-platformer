@@ -22,6 +22,9 @@ var PILLARS: Array = [[2520, true], [6820, false], [7120, true], [10700, false]]
 var CRATES: Array = [[900, 1], [1150, 1], [1246, 2], [2370, 1], [5020, 1], [5116, 2], [10350, 1], [10446, 2], [10542, 3]]
 # Floating brick blocks [center_x, top_y] (solid).
 var BRICKS: Array = [[3000, 370], [3110, 370], [3220, 370], [8000, 519], [8110, 519], [8110, 438], [8220, 519], [8220, 438], [8220, 357], [8330, 519], [8330, 438], [8440, 519]]
+# Geese: x, or [x, patrol_min, patrol_max]. Without explicit bounds a goose patrols its ground
+# segment minus GOOSE_EDGE_MARGIN on each side, so it turns before any pit edge.
+const GOOSE_EDGE_MARGIN := 70.0
 var GEESE: Array = [1520, 2900, 3250, 4450, 4700, 4950, 6200, 6550, 8700, 8950, 9100, 10150, 10900]
 var TEA: Array = [Vector2(4330, 270)]
 var CHECKPOINT_X := 5760.0
@@ -104,9 +107,20 @@ func _ready() -> void:
 	player.hurt.connect(_on_player_hurt)
 	player.died.connect(_on_player_died)
 
-	for gx in GEESE:
+	for ge in GEESE:
+		var gx: float = ge[0] if ge is Array else float(ge)
 		var g := GooseScript.new()
 		g.position = Vector2(gx, _ground_y_at(gx))
+		if ge is Array:
+			g.patrol_min = ge[1]
+			g.patrol_max = ge[2]
+		else:
+			var b := _goose_bounds(gx)
+			g.patrol_min = b.x
+			g.patrol_max = b.y
+			# a goose placed against a crate/pillar starts inside its range instead of touching it
+			if b.x < b.y:
+				g.position.x = clampf(gx, b.x, b.y)
 		g.player = player
 		g.level = self
 		_world.add_child(g)
@@ -236,6 +250,28 @@ func _build_ground() -> void:
 			cap.position = Vector2(edge_x, GY + 95)
 			cap.z_index = 1
 			_world.add_child(cap)
+
+
+## Patrol range for a goose standing at gx: its ground segment minus GOOSE_EDGE_MARGIN, cut by
+## the nearest crate stack / pillar on either side (so it turns before touching them too).
+func _goose_bounds(gx: float) -> Vector2:
+	var lo := -INF
+	var hi := INF
+	for seg in GROUND:
+		if gx >= seg[0] and gx <= seg[1]:
+			lo = seg[0] + GOOSE_EDGE_MARGIN
+			hi = seg[1] - GOOSE_EDGE_MARGIN
+	var obst := []  # [center_x, half_width]
+	for c in CRATES:
+		obst.append([c[0], 48.0])
+	for p in PILLARS:
+		obst.append([p[0], 70.0])
+	for o in obst:
+		if o[0] < gx:
+			lo = maxf(lo, o[0] + o[1] + 45.0)
+		else:
+			hi = minf(hi, o[0] - o[1] - 45.0)
+	return Vector2(lo, hi)
 
 
 func _ground_y_at(_x: float) -> float:

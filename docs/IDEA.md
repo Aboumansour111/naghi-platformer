@@ -39,7 +39,7 @@ cousin's blue pickup truck.
 ## Tech
 - Godot 4.3 (GDScript), GL Compatibility renderer, 1280×720 canvas_items/expand, landscape.
 - Level is data-driven (tables at the top of `scripts/level.gd`).
-- Offline, no ads, no internet permission. Package `ir.mamooli.naghi`, v0.1.2 (code 3).
+- Offline, no ads, no internet permission. Package `ir.mamooli.naghi`, v0.1.3 (code 4).
 - UI font: Vazirmatn (OFL) — Persian shaping/RTL via Godot's TextServerAdvanced.
 
 ## Audio (v0.1.1)
@@ -124,6 +124,42 @@ Status: level 2 complete, CI green (bot finishes both levels).
 - Secret block: physics body is added with call_deferred (removed "flushing queries" errors).
 - Smoke test covers settings save/restore, combo bonus not counted/not exceeding total, geese awake before on-screen,
   coin window, sound toggles present.
+
+## v0.1.3 — owner phone test: "Naghi himself lags, geese jitter at pit edges, replace the music"
+### Geese at pit edges (scripts/goose.gd, level.gd)
+- Cause: the ledge RayCast flipped over several ticks at a pit edge, so the goose turned back and forth.
+- Fix: the ray probes 46 px ahead of the feet (`RAY_AHEAD`) and is force-updated after each move; a turn
+  nudges the body 4 px back; no new turn for 0.25 s; and a goose never turns twice within 1.05 s
+  (`MIN_TURN_GAP`: in a narrow pen it stands still until it may turn).
+- Every table goose gets patrol bounds (`patrol_min/max`): its ground segment minus 70 px, cut by the
+  nearest crate stack/pillar (+45 px), so it turns before any pit edge or obstacle. `GEESE` entries may also
+  be `[x, min_x, max_x]`. Geese spawned against a crate are moved inside their range.
+- Wall turns only count for a wall the goose walks INTO (`get_wall_normal()`).
+- Smoke test: an unbounded goose walked into a real pit edge turns exactly once and does not fall; every
+  goose's turn log is checked after each bot run (max turns in any 1 s window = 1).
+### Naghi smoothness (scripts/player.gd)
+- Body moves only in `_physics_process` (physics interpolation on). Everything visual runs per render frame
+  in `_process`: squash & stretch is an ease-out-back computed per frame (no idle-time tween on an
+  interpolated node), idle breathing, and the run cycle. `visual` + `sprite` have interpolation OFF so they
+  never fight the body's interpolation.
+- Run cycle: frame index follows DISTANCE run (`RUN_STRIDE` 150 px per 4-frame cycle) + a soft procedural
+  bob/lean/squash between the 3 painted frames.
+- Camera: top-level Camera2D, Godot smoothing OFF, process IDLE, interpolation OFF; it follows the body's
+  interpolated position (lerp of the last two physics positions by `Engine.get_physics_interpolation_fraction()`;
+  4.3 has no 2D `get_global_transform_interpolated`) with frame-rate-independent exponential smoothing
+  (`CAM_SMOOTH` 7, look-ahead +140/−60 eased) — exactly one follower. Teleports snap (`snap_camera()`).
+- FPS / frame-time overlay: long-press pause (from 0.1.2).
+### Music (tools/folk_music.py)
+- New original melody in the idiom of old anonymous Mazandarani melodic types (Amiri/Katuli contour),
+  Shur on D (koron E), 6/8 at 92 bpm, 48 bars = 62.6 s loop: intro | A laleva | A kamancheh | B both |
+  C call-and-response | A tutti | outro.
+- Real CC0 instrument samples (Freesound): ney/laleva (aliaref 580759), kamancheh (mrsjones 365184),
+  frame drum dum/tak (cabled_mess 345636, HarpDave 518943, subax 548258); dotar = Karplus-Strong pluck.
+  Sustained notes = period-aligned seamless loops re-pitched with glide + delayed vibrato. Credits:
+  assets/audio/LICENSE-music.txt and the new «درباره» (About) panel in the main menu.
+- Seamless: every note, drum and the reverb wrap circularly around the loop end. High-pass 95 Hz (no phone
+  boom), low-pass 6 kHz, soft-clip, peak 0.84, 0 clipped, 44.1 kHz stereo, Vorbis q4 (~0.9 MB).
+- `tools/synth.py` now builds SFX only (old synth music only with `old-music`).
 
 ## Future ideas (not built yet)
 - More levels: rice paddies, the bazaar, Tehran rooftops; boss = rival باجناق.

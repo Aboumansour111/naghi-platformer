@@ -296,7 +296,11 @@ def music():
     return st, L
 
 if __name__ == "__main__":
-    if "music" not in sys.argv[1:]:
+    # v0.1.3: the synthesized music is retired (owner did not like it). music.ogg now comes from
+    # tools/folk_music.py (CC0 instrument samples). The old synth music is kept only on request:
+    #   python3 tools/synth.py old-music
+    if "old-music" in sys.argv[1:]:
+        x, L = music()
+        print("old synth music seconds", round(L, 2))
+    else:
         sfx()
-    x, L = music()
-    print("music seconds", round(L, 2))

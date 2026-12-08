@@ -1,0 +1,34 @@
+Naghi Mamooli - background music (music.ogg), v0.1.3
+=====================================================
+
+Melody
+------
+An original melody written for this game in the idiom of the old, anonymous
+Mazandarani folk melodic types (Amiri / Katuli contour), dastgah Shur on D
+(koron E), 6/8 dance metre. It does not transcribe or quote any recorded
+song or any modern copyrighted composition (no singers, no Paytakht theme,
+no Mario). Arranged and rendered by tools/folk_music.py.
+
+Instrument samples (all CC0 1.0 Universal - Public Domain Dedication)
+---------------------------------------------------------------------
+CC0 text: https://creativecommons.org/publicdomain/zero/1.0/
+"The person who associated a work with this deed has dedicated the work to
+the public domain by waiving all of his or her rights to the work worldwide
+under copyright law ... You can copy, modify, distribute and perform the
+work, even for commercial purposes, all without asking permission."
+
+- Laleva / ney lead: "Ankara-110-Amin - Ney.wav" by aliaref, Freesound
+  https://freesound.org/people/aliaref/sounds/580759/  (CC0)
+- Kamancheh: "spike one.wav" by mrsjones, Freesound
+  https://freesound.org/people/mrsjones/sounds/365184/  (CC0)
+- Dayereh low hits: "Frame drum_oneshot_RAW_13.wav" by cabled_mess, Freesound
+  https://freesound.org/people/cabled_mess/sounds/345636/  (CC0)
+- Dayereh low hits: "detuned frame drum bass.WAV" by HarpDave, Freesound
+  https://freesound.org/people/HarpDave/sounds/518943/  (CC0)
+- Dayereh tak / slap: "MVits in 18inch frame drum saff.wav" by subax, Freesound
+  https://freesound.org/people/subax/sounds/548258/  (CC0)
+- Dotar: physically modelled plucked string (Karplus-Strong), no sample.
+
+The short excerpts actually used are in tools/samples/ (cut from the
+Freesound previews). CC0 needs no attribution; the credits above are given
+as a courtesy.

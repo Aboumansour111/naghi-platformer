@@ -37,6 +37,19 @@ var _hurt_lock := 0.0
 var _victory := false
 var _dead := false
 var _run_dust_t := 0.0
+# v0.1.3 smoothness: everything purely visual (squash, run cycle, idle breath, camera) is
+# computed per RENDER frame in _process from the body's interpolated transform; the body itself
+# moves only in _physics_process. Visual nodes have physics interpolation OFF so the two never fight.
+var _sq := Vector2.ONE        # squash/stretch start, relaxed per frame (ease-out-back)
+var _sq_t := 1.0              # 0 -> 1 progress of the current squash
+var _run_phase := 0.0         # advanced by distance run, drives run frames + procedural bob
+var _cam_pos := Vector2.ZERO
+var _cam_look := 140.0
+var _cam_ready := false
+var _phys_prev := Vector2.ZERO  # body position at the previous / current physics tick: the camera
+var _phys_cur := Vector2.ZERO   # follows their lerp by Engine.get_physics_interpolation_fraction()
+const CAM_SMOOTH := 7.0       # same feel as the old position_smoothing_speed
+const RUN_STRIDE := 150.0     # px per full 4-frame run cycle (frame rate follows run speed)
 
 var visual: Node2D
 var visual_scale_node: Node2D
@@ -66,6 +79,7 @@ func _ready() -> void:
 	add_child(glow)
 
 	visual = Node2D.new()
+	visual.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(visual)
 	visual_scale_node = Node2D.new()
 	visual_scale_node.scale = Vector2(0.8, 0.8)
@@ -76,16 +90,19 @@ func _ready() -> void:
 	sprite.position = Vector2(0, 4)
 	visual_scale_node.add_child(sprite)
 	sprite.play("idle")
+	sprite.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 	dust = Effects.make_dust()
 	add_child(dust)
 
+	# The camera is top-level and follows the body's INTERPOLATED position once per render frame
+	# with its own frame-rate-independent smoothing. Godot's built-in smoothing is off, so there is
+	# exactly one follower (no manual follow + smoothing fighting, no physics/idle beat on 90/120 Hz).
 	camera = Camera2D.new()
-	camera.position = Vector2(140, -180)
-	camera.position_smoothing_enabled = true
-	camera.position_smoothing_speed = 7.0
-	# follow the body on physics ticks; with physics interpolation on, the view is smoothed per frame
-	camera.process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS
+	camera.top_level = true
+	camera.position_smoothing_enabled = false
+	camera.process_callback = Camera2D.CAMERA2D_PROCESS_IDLE
+	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	camera.limit_top = -120
 	camera.limit_bottom = 720
 	camera.limit_left = 0
@@ -151,6 +168,10 @@ func _physics_process(delta: float) -> void:
 		velocity.y *= JUMP_CUT  # variable jump height
 
 	move_and_slide()
+	_phys_prev = _phys_cur
+	_phys_cur = global_position
+	if _phys_prev.distance_to(_phys_cur) > 300.0:
+		_phys_prev = _phys_cur
 
 	# landing
 	if is_on_floor() and not _was_on_floor:
@@ -167,17 +188,74 @@ func _physics_process(delta: float) -> void:
 			if level:
 				level.spawn_puff(global_position + Vector2(-signf(velocity.x) * 20, -6), 0.5)
 
-	# camera look-ahead
-	var look := 140.0 if not sprite.flip_h else -60.0
-	camera.position.x = lerpf(camera.position.x, look, delta * 2.0)
-	# keep the camera vertically still for normal jumps; follow only big bounces
-	camera.position.y = minf(360.0, global_position.y + 40.0) - global_position.y
-
 	_update_anim()
 	_update_flash()
 
 	if global_position.y > 900.0:
 		fell_in_pit()
+
+
+func _process(delta: float) -> void:
+	_update_visual(delta)
+	_update_camera(delta)
+
+
+func _target_cam(p: Vector2) -> Vector2:
+	# keep the camera vertically still for normal jumps; follow only big bounces
+	return Vector2(p.x + _cam_look, minf(360.0, p.y + 40.0) - 180.0)
+
+
+func _update_camera(delta: float) -> void:
+	var p := _phys_prev.lerp(_phys_cur, Engine.get_physics_interpolation_fraction())
+	if _phys_cur.distance_to(global_position) > 300.0:  # teleported since the last tick
+		_phys_prev = global_position
+		_phys_cur = global_position
+		p = global_position
+	_cam_look = lerpf(_cam_look, 140.0 if not sprite.flip_h else -60.0, 1.0 - exp(-2.0 * delta))
+	var tgt := _target_cam(p)
+	if not _cam_ready or _cam_pos.distance_to(tgt) > 900.0:
+		_cam_pos = tgt  # first frame or teleport (respawn, test placement): snap
+		_cam_ready = true
+	else:
+		_cam_pos = _cam_pos.lerp(tgt, 1.0 - exp(-CAM_SMOOTH * delta))
+	camera.global_position = _cam_pos
+
+
+func snap_camera() -> void:
+	_cam_ready = false
+
+
+func _update_visual(delta: float) -> void:
+	# squash & stretch: ease back to 1 over ~0.22 s with a small overshoot (was a tween on idle time)
+	if _sq_t < 1.0:
+		_sq_t = minf(1.0, _sq_t + delta / 0.22)
+		visual.scale = _sq.lerp(Vector2.ONE, _ease_out_back(_sq_t))
+	else:
+		visual.scale = Vector2.ONE
+	var anim := sprite.animation
+	if anim == "run":
+		# 3 painted frames: frame index follows distance run, plus a soft procedural bob/lean
+		_run_phase = fmod(_run_phase + absf(velocity.x) * delta / RUN_STRIDE, 1.0)
+		sprite.frame = int(_run_phase * 4.0) % 4
+		var c := absf(sin(_run_phase * TAU * 2.0))  # two steps per cycle
+		sprite.position = Vector2(0, 4.0 - c * 3.0)
+		sprite.rotation = (0.035 if not sprite.flip_h else -0.035) * clampf(absf(velocity.x) / RUN_SPEED, 0.0, 1.3)
+		sprite.scale = Vector2(1.0 + c * 0.015, 1.0 - c * 0.015)
+	elif anim == "idle":
+		var t := Time.get_ticks_msec() / 1000.0
+		sprite.position = Vector2(0, 4)
+		sprite.rotation = 0.0
+		sprite.scale = Vector2(1.0, 1.0 + sin(t * 3.2) * 0.012)
+	else:
+		sprite.position = Vector2(0, 4)
+		sprite.rotation = 0.0
+		sprite.scale = Vector2.ONE
+
+
+static func _ease_out_back(x: float) -> float:
+	var c1 := 1.70158
+	var c3 := c1 + 1.0
+	return 1.0 + c3 * pow(x - 1.0, 3.0) + c1 * pow(x - 1.0, 2.0)
 
 
 func _do_jump(v: float) -> void:
@@ -203,9 +281,9 @@ func super_bounce() -> void:
 
 
 func _squash(s: Vector2) -> void:
+	_sq = s
+	_sq_t = 0.0
 	visual.scale = s
-	var tw := create_tween()
-	tw.tween_property(visual, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _update_anim() -> void:
@@ -217,16 +295,13 @@ func _update_anim() -> void:
 		return
 	if is_on_floor():
 		if absf(velocity.x) > 30.0:
-			sprite.play("run")
-			sprite.speed_scale = clampf(absf(velocity.x) / RUN_SPEED, 0.5, 1.4)
+			if sprite.animation != "run":
+				sprite.play("run")
+				sprite.pause()  # frames are driven by distance in _update_visual
 		else:
 			sprite.play("idle")
-			var t := Time.get_ticks_msec() / 1000.0
-			sprite.scale = Vector2(1.0, 1.0 + sin(t * 3.2) * 0.012)
-			return
 	else:
 		sprite.play("jump" if velocity.y < 0.0 else "fall")
-	sprite.scale = Vector2.ONE
 
 
 func _update_flash() -> void:
@@ -292,7 +367,7 @@ func fell_in_pit() -> void:
 	velocity = Vector2.ZERO
 	invuln = 1.6
 	reset_physics_interpolation()
-	camera.reset_smoothing()
+	snap_camera()
 
 
 func _die() -> void:

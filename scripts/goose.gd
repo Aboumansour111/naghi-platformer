@@ -20,6 +20,20 @@ var _awake := false
 ## already walking when it scrolls into view.
 const WAKE_DIST := 2000.0
 const SLEEP_DIST := 2300.0
+## Edge jitter fix (v0.1.3): after a turn the goose may not turn again for TURN_COOLDOWN s,
+## the ledge ray probes RAY_AHEAD px in front of the feet, a turn nudges the body TURN_NUDGE px
+## back, and each goose patrols only inside [patrol_min, patrol_max] (set by the level from its
+## ground segment / table) so it normally never reaches a pit edge at all.
+const TURN_COOLDOWN := 0.25
+const MIN_TURN_GAP := 1.05  # in a narrow pen the goose pauses instead of turning twice in 1 s
+var _waiting := false
+const RAY_AHEAD := 46.0
+const TURN_NUDGE := 4.0
+var patrol_min := -INF
+var patrol_max := INF
+var _turn_cd := 0.0
+var turn_log: Array[float] = []  # times (s since ready) of each turn, read by the smoke test
+var _age := 0.0
 
 
 func _ready() -> void:
@@ -65,7 +79,7 @@ func _ready() -> void:
 
 	ledge_ray = RayCast2D.new()
 	ledge_ray.target_position = Vector2(0, 40)
-	ledge_ray.position = Vector2(-40, -10)
+	ledge_ray.position = Vector2(-RAY_AHEAD, -10)
 	ledge_ray.collision_mask = 1
 	add_child(ledge_ray)
 	_honk_t = randf_range(1.0, 3.0)
@@ -84,12 +98,26 @@ func _physics_process(delta: float) -> void:
 		reset_physics_interpolation()
 	if not _awake:
 		return
+	_age += delta
+	_turn_cd = maxf(0.0, _turn_cd - delta)
 	velocity.y = minf(velocity.y + GRAVITY * delta, 1200.0)
-	velocity.x = dir * SPEED
-	ledge_ray.position.x = dir * 40.0
+	velocity.x = 0.0 if _waiting else dir * SPEED
+	ledge_ray.position.x = dir * RAY_AHEAD
 	move_and_slide()
-	if is_on_wall() or (is_on_floor() and not ledge_ray.is_colliding()):
-		dir = -dir
+	ledge_ray.force_raycast_update()
+	if _turn_cd <= 0.0:
+		var at_bound := (dir < 0.0 and global_position.x <= patrol_min) or (dir > 0.0 and global_position.x >= patrol_max)
+		var at_ledge := is_on_floor() and not ledge_ray.is_colliding()
+		var into_wall := is_on_wall() and get_wall_normal().x * dir < 0.0  # only a wall we walk into
+		if _waiting and _age - turn_log[-1] >= MIN_TURN_GAP:
+			_waiting = false
+			_turn()
+		elif at_bound or at_ledge or into_wall:
+			if turn_log.size() > 0 and _age - turn_log[-1] < MIN_TURN_GAP:
+				_waiting = true  # stand (and honk) until the last turn is >1 s ago
+			else:
+				_waiting = false
+				_turn()
 	sprite.flip_h = dir > 0.0
 	# procedural waddle (hop, sway, soft squash) + timer-driven honk squash, all on the physics tick
 	_walk_phase = fmod(_walk_phase + delta * TAU * 2.5, TAU * 2.0)
@@ -112,6 +140,29 @@ func _physics_process(delta: float) -> void:
 				return
 	if global_position.y > 1000.0:
 		queue_free()
+
+
+func _turn() -> void:
+	dir = -dir
+	_turn_cd = TURN_COOLDOWN
+	# step back from the edge/wall so the next tick's probes start from safe ground
+	global_position.x += dir * TURN_NUDGE
+	ledge_ray.position.x = dir * RAY_AHEAD
+	turn_log.append(_age)
+	if turn_log.size() > 16:
+		turn_log.remove_at(0)
+
+
+## Most turns inside any 1 s window (smoke test: must be <= 1).
+func max_turns_per_second() -> int:
+	var best := 0
+	for i in turn_log.size():
+		var n := 0
+		for j in range(i, turn_log.size()):
+			if turn_log[j] - turn_log[i] < 1.0:
+				n += 1
+		best = maxi(best, n)
+	return best
 
 
 func is_awake() -> bool:

@@ -6,6 +6,7 @@ extends Node
 
 var shots_dir := ""
 var _fail := ""
+var _max_goose_turns := 0
 
 
 func _ready() -> void:
@@ -49,6 +50,15 @@ func _run() -> void:
 	await _shot("01_main_menu")
 	# sound settings: toggles exist in the menu and are saved in user://progress.cfg
 	_check(menu.find_child("SoundToggles", true, false) != null, "sound toggles missing in menu")
+	_check(FileAccess.file_exists("res://assets/audio/LICENSE-music.txt"), "music license file missing")
+	var ab: Node = menu.find_child("AboutButton", true, false)
+	_check(ab != null, "about button missing")
+	if ab:
+		ab.pressed.emit()
+		await get_tree().process_frame
+		_check(menu.find_child("AboutPanel", true, false) != null, "about panel did not open")
+		menu.find_child("AboutClose", true, false).pressed.emit()
+		await get_tree().process_frame
 	var m0 := Game.music_on
 	var s0 := Game.sfx_on
 	Game.set_music_on(false)
@@ -118,7 +128,7 @@ func _run() -> void:
 	# tea power-up area for a screenshot
 	player.global_position = Vector2(4150, 400)
 	player.velocity = Vector2.ZERO
-	player.camera.reset_smoothing()
+	player.snap_camera()
 	await _wait(0.8)
 	player.power_up()
 	await _wait(0.4)
@@ -127,14 +137,14 @@ func _run() -> void:
 	# sheep + geese area for a screenshot
 	player.global_position = Vector2(2250, level.GY - 10)
 	player.velocity = Vector2.ZERO
-	player.camera.reset_smoothing()
+	player.snap_camera()
 	await _wait(0.6)
 	await _shot("06_sheep_geese")
 
 	# goal
 	player.global_position = Vector2(level.GOAL_X - 300, level.GY - 20)
 	player.velocity = Vector2.ZERO
-	player.camera.reset_smoothing()
+	player.snap_camera()
 	Input.action_press("move_right")
 	await _wait(2.0)
 	Input.action_release("move_right")
@@ -162,6 +172,7 @@ func _run() -> void:
 	await _wait(0.8)
 	_check(level.coins == c_before and level.coins <= level.total_coins, "combo spree changed collected coins")
 
+	await _goose_edge_check()
 	await _level2_checks()
 
 	if shots_dir == "":
@@ -169,6 +180,7 @@ func _run() -> void:
 		await _bot_playthrough(2)
 
 	if _fail == "":
+		print("GEESE max turns in any 1 s window (all levels): ", _max_goose_turns)
 		print("SMOKE OK result=", Game.last_result)
 		get_tree().quit(0)
 	else:
@@ -176,11 +188,49 @@ func _run() -> void:
 		get_tree().quit(1)
 
 
+## v0.1.3: a goose with NO patrol bounds walking into a real pit edge must turn once, not
+## jitter: never more than one turn inside any 1 s window, and it must not fall in.
+func _goose_edge_check() -> void:
+	Game.goto_level(1)
+	await _wait(0.6)
+	var level := get_tree().current_scene
+	var edge: float = level.GROUND[0][1]
+	var g = load("res://scripts/goose.gd").new()
+	g.position = Vector2(edge - 120, level.GY)
+	g.dir = 1.0
+	g.player = level.player
+	g.level = level
+	level.player.global_position = Vector2(edge - 600, level.GY - 5)
+	level.player.reset_physics_interpolation()
+	level._world.add_child(g)
+	for i in 180:
+		level.player.invuln = 5.0
+		await get_tree().physics_frame
+	var turns: int = g.turn_log.size()
+	var mx: int = g.max_turns_per_second()
+	print("GOOSE edge test: turns=", turns, " max_per_1s=", mx, " x=", int(g.global_position.x), " edge=", int(edge))
+	_check(is_instance_valid(g) and g.global_position.y < level.GY + 20.0, "goose fell into the pit")
+	_check(turns >= 1, "goose never turned at the pit edge")
+	_check(mx <= 1, "goose turned %d times within 1 s at the pit edge" % mx)
+	# all table geese have patrol bounds inside their ground segment
+	for gg in get_tree().get_nodes_in_group("geese"):
+		if gg != g:
+			_check(gg.patrol_min > -INF and gg.patrol_max < INF, "goose at x=%d has no patrol bounds" % int(gg.global_position.x))
+
+
+func _note_goose_turns() -> void:
+	for g in get_tree().get_nodes_in_group("geese"):
+		if is_instance_valid(g) and not g.dead:
+			var mx: int = g.max_turns_per_second()
+			_max_goose_turns = maxi(_max_goose_turns, mx)
+			_check(mx <= 1, "goose at x=%d turned %d times within 1 s" % [int(g.global_position.x), mx])
+
+
 func _place(player: CharacterBody2D, pos: Vector2) -> void:
 	player.global_position = pos
 	player.velocity = Vector2.ZERO
 	player.reset_physics_interpolation()
-	player.camera.reset_smoothing()
+	player.snap_camera()
 
 
 func _level2_checks() -> void:
@@ -327,5 +377,6 @@ func _bot_playthrough(n: int) -> void:
 	Input.action_release("move_right")
 	Input.action_release("jump")
 	Engine.time_scale = 1.0
+	_note_goose_turns()
 	print("BOT level=", n, " finished=", level.finished, " x=", int(player.global_position.x), " game_time=", snappedf(t, 0.1), "s coins=", level.coins, "/", level.total_coins, " falls=", falls[0])
 	_check(level.finished, "bot could not reach the goal of level %d" % n)
