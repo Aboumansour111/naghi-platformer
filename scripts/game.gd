@@ -104,8 +104,10 @@ func goto_level() -> void:
 
 ## Sets anchors and offsets explicitly (anchors first, without Godot re-deriving offsets).
 func place(c: Control, anchors: Array, offsets := [0, 0, 0, 0]) -> void:
-	for i in 4:
-		c.set_anchor(i, anchors[i], true, false)
+	# two passes: Godot clamps an anchor that would cross its opposite one
+	for _pass in 2:
+		for i in 4:
+			c.set_anchor(i, anchors[i], true, false)
 	for i in 4:
 		c.set_offset(i, offsets[i])
 
