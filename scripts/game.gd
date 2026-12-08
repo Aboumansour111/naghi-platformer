@@ -1,0 +1,149 @@
+extends Node
+## Global singleton: input map, audio, shared helpers and the last level result.
+
+const SFX_NAMES := ["jump", "coin", "stomp", "hurt", "powerup", "checkpoint", "victory", "click"]
+const FA_DIGITS := ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"]
+
+var sfx: Dictionary = {}
+var _players: Array[AudioStreamPlayer] = []
+var music_player: AudioStreamPlayer
+var last_result: Dictionary = {}
+var screenshot_mode := false  # set by tests/screenshot tooling to freeze random juice
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_setup_input()
+	for n in SFX_NAMES:
+		sfx[n] = load("res://assets/audio/%s.ogg" % n)
+	for i in 8:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_players.append(p)
+	music_player = AudioStreamPlayer.new()
+	music_player.volume_db = -9.0
+	add_child(music_player)
+	# Test hooks: `godot -- --smoke` runs the automated smoke test,
+	# `godot -- --shots=<dir>` additionally saves screenshots.
+	var args := OS.get_cmdline_user_args()
+	for a in args:
+		if a == "--smoke" or a.begins_with("--shots"):
+			var t: Node = load("res://tests/smoke.gd").new()
+			add_child(t)
+			break
+
+
+func _setup_input() -> void:
+	var map := {
+		"move_left": [KEY_LEFT, KEY_A],
+		"move_right": [KEY_RIGHT, KEY_D],
+		"jump": [KEY_SPACE, KEY_UP, KEY_W],
+		"pause": [KEY_ESCAPE, KEY_P],
+	}
+	for action in map:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+		for key in map[action]:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = key
+			InputMap.action_add_event(action, ev)
+
+
+func play_sfx(name: String, pitch_jitter := 0.0, volume_db := 0.0) -> void:
+	if not sfx.has(name):
+		return
+	for p in _players:
+		if not p.playing:
+			p.stream = sfx[name]
+			p.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
+			p.volume_db = volume_db
+			p.play()
+			return
+
+
+func play_music() -> void:
+	if music_player.playing:
+		return
+	var s: AudioStreamOggVorbis = load("res://assets/audio/music.ogg")
+	s.loop = true
+	music_player.stream = s
+	music_player.play()
+
+
+func stop_music() -> void:
+	music_player.stop()
+
+
+## Converts an integer (or any string of ASCII digits) to Persian digits.
+func fa(value) -> String:
+	var s := str(value)
+	var out := ""
+	for ch in s:
+		var c := ch.unicode_at(0)
+		if c >= 48 and c <= 57:
+			out += FA_DIGITS[c - 48]
+		else:
+			out += ch
+	return out
+
+
+func fa_time(seconds: float) -> String:
+	var t := int(seconds)
+	return fa("%d:%02d" % [t / 60, t % 60])
+
+
+func goto_menu() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+
+
+func goto_level() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://scenes/level.tscn")
+
+
+# ---------- small UI factory helpers shared by menus/overlays ----------
+
+func make_label(text: String, size: int, color := Color.WHITE, outline := 10) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_outline_color", Color(0.25, 0.12, 0.04))
+	l.add_theme_constant_override("outline_size", outline)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.35))
+	l.add_theme_constant_override("shadow_offset_y", 4)
+	return l
+
+
+func make_button(text: String, size := Vector2(340, 96)) -> TextureButton:
+	var b := TextureButton.new()
+	b.texture_normal = load("res://assets/ui/button.png")
+	b.ignore_texture_size = true
+	b.stretch_mode = TextureButton.STRETCH_SCALE
+	b.custom_minimum_size = size
+	b.pivot_offset = size / 2
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var l := make_label(text, int(size.y * 0.38), Color(1, 0.97, 0.85), 8)
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(l)
+	b.button_down.connect(func():
+		b.scale = Vector2(0.94, 0.94)
+		play_sfx("click"))
+	b.button_up.connect(func(): b.scale = Vector2.ONE)
+	return b
+
+
+func make_panel(size: Vector2) -> NinePatchRect:
+	var p := NinePatchRect.new()
+	p.texture = load("res://assets/ui/panel.png")
+	p.patch_margin_left = 48
+	p.patch_margin_right = 48
+	p.patch_margin_top = 44
+	p.patch_margin_bottom = 44
+	p.custom_minimum_size = size
+	p.size = size
+	return p

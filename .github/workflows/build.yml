@@ -1,0 +1,119 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.3"
+  GODOT_RELEASE: "stable"
+
+jobs:
+  android:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-cache
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_RELEASE }}-v2
+
+      - name: Download Godot + Android templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          mkdir -p ~/godot-cache && cd ~/godot-cache
+          BASE=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_RELEASE}
+          curl -fsSL -o godot.zip $BASE/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64.zip
+          unzip -q godot.zip && rm godot.zip
+          mv Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64 godot
+          curl -fsSL -o tpl.tpz $BASE/Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_export_templates.tpz
+          unzip -q -j tpl.tpz templates/android_debug.apk templates/android_release.apk templates/version.txt -d templates
+          rm tpl.tpz
+          ls -la ~/godot-cache ~/godot-cache/templates
+
+      - name: Install Godot
+        run: |
+          sudo ln -sf ~/godot-cache/godot /usr/local/bin/godot
+          TPL=~/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}
+          mkdir -p $TPL && cp ~/godot-cache/templates/* $TPL/
+          godot --headless --version
+
+      - name: Import project
+        run: |
+          godot --headless --path . --import 2>&1 | tee import.log || true
+          godot --headless --path . --import 2>&1 | tee import2.log || true
+
+      - name: Smoke test (headless)
+        run: |
+          set -o pipefail
+          timeout 180 godot --headless --path . -- --smoke 2>&1 | tee smoke.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script|SMOKE CHECK FAILED" smoke.log; then echo "::error::script errors in smoke test"; exit 1; fi
+          grep -q "SMOKE OK" smoke.log
+
+      - name: Screenshots (xvfb + software GL)
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-utils libgl1-mesa-dri > /dev/null
+          mkdir -p shots
+          timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 --resolution 1280x720 --audio-driver Dummy -- --shots=$PWD/shots 2>&1 | tee shots.log
+          ls -la shots
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: |
+            shots/*.png
+            smoke.log
+            shots.log
+          if-no-files-found: ignore
+
+      - name: Debug keystore + editor settings
+        run: |
+          keytool -genkeypair -v -keystore $HOME/debug.keystore -storepass android -keypass android \
+            -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.3.tres <<EOT
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$HOME/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOT
+          sed -i 's/^ *//' ~/.config/godot/editor_settings-4.3.tres
+          cat ~/.config/godot/editor_settings-4.3.tres
+
+      - name: Export Android debug APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/../debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/debug.keystore
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/naghi-0.1.0-debug.apk 2>&1 | tee export.log
+          test -f build/naghi-0.1.0-debug.apk
+          ls -la build
+          BT=$(ls -d $ANDROID_SDK_ROOT/build-tools/* | sort -V | tail -1)
+          $BT/aapt dump badging build/naghi-0.1.0-debug.apk | grep -E "package|uses-permission|launchable|sdkVersion" || true
+          $BT/apksigner verify --print-certs build/naghi-0.1.0-debug.apk | head -5
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: naghi-0.1.0-debug-apk
+          path: build/naghi-0.1.0-debug.apk

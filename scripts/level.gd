@@ -1,0 +1,519 @@
+extends Node2D
+## Level 1 "روستای سرسبز" (green village). The whole level is built from the
+## data tables below so it is easy to tweak and to add more levels later.
+
+const Effects = preload("res://scripts/effects.gd")
+const PlayerScript = preload("res://scripts/player.gd")
+const GooseScript = preload("res://scripts/goose.gd")
+const HudScript = preload("res://scripts/hud.gd")
+
+const GY := 600.0             # ground walking surface (y)
+const GROUND_TOP_INSET := 28.0  # distance from the ground tile's top edge to the walking surface
+const LEVEL_END := 11700.0
+
+# Solid ground segments [x_from, x_to]; gaps between them are pits.
+const GROUND := [[0, 1950], [2200, 3550], [3800, 5300], [5550, 7400], [7650, 9700], [9950, 11700]]
+# One-way floating grass platforms [center_x, top_y].
+const PLATFORMS := [[1720, 420], [3675, 470], [4020, 450], [4330, 330], [7525, 460], [9220, 430], [9480, 320]]
+# Rock pillars standing on the ground [center_x]; optional sheep on top.
+const PILLARS := [[2520, true], [6820, false], [7120, true], [10700, false]]
+# Crates [center_x, stack_height].
+const CRATES := [[900, 1], [1150, 1], [1246, 2], [5120, 1], [5216, 2], [10350, 1], [10446, 2], [10542, 3]]
+# Floating brick blocks [center_x, top_y] (solid).
+const BRICKS := [[3000, 370], [3110, 370], [3220, 370], [8000, 519], [8110, 519], [8110, 438], [8220, 519], [8220, 438], [8220, 357], [8330, 519], [8330, 438], [8440, 519]]
+const GEESE := [1520, 2900, 3250, 4450, 4700, 4950, 6200, 6550, 8700, 8950, 9100, 10150, 10900]
+const TEA := [Vector2(4330, 270)]
+const CHECKPOINT_X := 5760.0
+const GOAL_X := 11250.0
+const HOUSES := [[600, 1], [3330, 2], [6080, 1], [8800, 2], [11560, 1]]
+const BUSHES := [180, 1380, 2350, 3480, 3950, 5020, 5650, 6450, 7800, 9050, 9990, 10820]
+
+var player: CharacterBody2D
+var hud
+var coins := 0
+var total_coins := 0
+var elapsed := 0.0
+var finished := false
+var hearts_lost := false
+var _shake := 0.0
+var _world: Node2D
+var _fx: Node2D
+var _goal_reached := false
+var _checkpoint_flag: Sprite2D
+var _checkpoint_done := false
+
+
+func _ready() -> void:
+	_build_parallax()
+	_world = Node2D.new()
+	_world.name = "World"
+	add_child(_world)
+	_build_decor()
+	_build_ground()
+	for p in PLATFORMS:
+		_add_platform(p[0], p[1])
+	for p in PILLARS:
+		_add_pillar(p[0], p[1])
+	for c in CRATES:
+		for i in c[1]:
+			_add_block("res://assets/sprites/crate.png", Vector2(c[0], GY - 48 - 96 * i), Vector2(96, 96))
+	for b in BRICKS:
+		_add_block("res://assets/sprites/bricks.png", Vector2(b[0], b[1] + 40.5), Vector2(110, 81))
+	_build_coins()
+	for t in TEA:
+		_add_tea(t)
+	_add_checkpoint()
+	_add_goal()
+	_add_walls()
+
+	player = PlayerScript.new()
+	player.name = "Player"
+	player.level = self
+	player.position = Vector2(220, GY)
+	player.spawn_point = player.position
+	_world.add_child(player)
+	player.camera.limit_right = int(LEVEL_END)
+	player.hurt.connect(_on_player_hurt)
+	player.died.connect(_on_player_died)
+
+	for gx in GEESE:
+		var g := GooseScript.new()
+		g.position = Vector2(gx, _ground_y_at(gx))
+		g.player = player
+		g.level = self
+		_world.add_child(g)
+
+	_fx = Node2D.new()
+	_fx.z_index = 20
+	_world.add_child(_fx)
+
+	hud = HudScript.new()
+	hud.level = self
+	add_child(hud)
+	hud.set_hearts(player.hearts)
+	hud.set_coins(0)
+	Game.play_music()
+	hud.show_toast("برو که رفتیم!")
+
+
+func _process(delta: float) -> void:
+	if not finished:
+		elapsed += delta
+		hud.set_time(elapsed)
+	if _shake > 0.0:
+		_shake = maxf(_shake - delta * 40.0, 0.0)
+		player.camera.offset = Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake))
+	else:
+		player.camera.offset = Vector2.ZERO
+
+
+# ------------------------------------------------------------------ build
+
+func _build_parallax() -> void:
+	var far_tex: Texture2D = load("res://assets/bg/bg_far.jpg")
+	var far := Parallax2D.new()
+	far.scroll_scale = Vector2(0.12, 1.0)
+	var k := 860.0 / far_tex.get_height()
+	far.repeat_size = Vector2(far_tex.get_width() * k, 0)
+	far.repeat_times = 3
+	var fs := Sprite2D.new()
+	fs.texture = far_tex
+	fs.centered = false
+	fs.scale = Vector2(k, k)
+	fs.position = Vector2(0, -140)
+	far.add_child(fs)
+	add_child(far)
+
+	var mid_tex: Texture2D = load("res://assets/bg/bg_mid.png")
+	var mid := Parallax2D.new()
+	mid.scroll_scale = Vector2(0.4, 1.0)
+	mid.repeat_size = Vector2(mid_tex.get_width(), 0)
+	mid.repeat_times = 3
+	var ms := Sprite2D.new()
+	ms.texture = mid_tex
+	ms.centered = false
+	ms.position = Vector2(0, GY - mid_tex.get_height() + 40)
+	ms.modulate = Color(0.92, 0.95, 1.0)
+	mid.add_child(ms)
+	add_child(mid)
+
+
+func _build_ground() -> void:
+	var tex: Texture2D = load("res://assets/sprites/ground.png")
+	for seg in GROUND:
+		var x0: float = seg[0]
+		var x1: float = seg[1]
+		var body := StaticBody2D.new()
+		body.collision_layer = 1
+		var cs := CollisionShape2D.new()
+		var r := RectangleShape2D.new()
+		r.size = Vector2(x1 - x0, 400)
+		cs.shape = r
+		cs.position = Vector2((x0 + x1) / 2.0, GY + 200)
+		body.add_child(cs)
+		_world.add_child(body)
+		var spr := Sprite2D.new()
+		spr.texture = tex
+		spr.centered = false
+		spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		spr.region_enabled = true
+		spr.region_rect = Rect2(x0 * 0.37, 0, x1 - x0, tex.get_height())
+		spr.position = Vector2(x0, GY - GROUND_TOP_INSET)
+		_world.add_child(spr)
+		# soft rounded edges at the pit borders
+		for edge_x in [x0, x1]:
+			if edge_x <= 0.0 or edge_x >= LEVEL_END:
+				continue
+			var cap := Sprite2D.new()
+			cap.texture = load("res://assets/sprites/pillar.png")
+			cap.region_enabled = true
+			cap.region_rect = Rect2(0, 0, 170, 218)
+			cap.scale = Vector2(0.55, 1.0)
+			cap.position = Vector2(edge_x, GY + 95)
+			cap.z_index = 1
+			_world.add_child(cap)
+
+
+func _ground_y_at(_x: float) -> float:
+	return GY
+
+
+func _add_platform(cx: float, top: float) -> void:
+	var body := StaticBody2D.new()
+	body.position = Vector2(cx, top)
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(220, 24)
+	cs.shape = r
+	cs.position = Vector2(0, 12)
+	cs.one_way_collision = true
+	body.add_child(cs)
+	var spr := Sprite2D.new()
+	spr.texture = load("res://assets/sprites/platform_float.png")
+	spr.centered = false
+	spr.position = Vector2(-130, -18)
+	body.add_child(spr)
+	_world.add_child(body)
+	# idle bob for life
+	var tw := body.create_tween().set_loops()
+	tw.tween_property(spr, "position:y", -14.0, 1.4).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(spr, "position:y", -18.0, 1.4).set_trans(Tween.TRANS_SINE)
+
+
+func _add_pillar(cx: float, with_sheep: bool) -> void:
+	var tex: Texture2D = load("res://assets/sprites/pillar.png")
+	var top := GY - tex.get_height() + 16 + 20
+	var body := StaticBody2D.new()
+	body.position = Vector2(cx, top)
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(140, GY - top + 20)
+	cs.shape = r
+	cs.position = Vector2(0, r.size.y / 2.0)
+	body.add_child(cs)
+	var spr := Sprite2D.new()
+	spr.texture = tex
+	spr.centered = false
+	spr.position = Vector2(-85, -16)
+	body.add_child(spr)
+	_world.add_child(body)
+	if with_sheep:
+		_add_sheep(Vector2(cx, top))
+
+
+func _add_sheep(feet: Vector2) -> void:
+	var sheep := StaticBody2D.new()
+	sheep.position = feet
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(110, 70)
+	cs.shape = r
+	cs.position = Vector2(0, -35)
+	sheep.add_child(cs)
+	var spr := Sprite2D.new()
+	spr.texture = load("res://assets/sprites/sheep.png")
+	spr.offset = Vector2(0, -spr.texture.get_height() / 2.0 + 6)
+	sheep.add_child(spr)
+	var area := Area2D.new()
+	area.collision_layer = 0
+	area.collision_mask = 2
+	var acs := CollisionShape2D.new()
+	var ar := RectangleShape2D.new()
+	ar.size = Vector2(100, 20)
+	acs.shape = ar
+	acs.position = Vector2(0, -78)
+	area.add_child(acs)
+	sheep.add_child(area)
+	_world.add_child(sheep)
+	area.body_entered.connect(func(b):
+		if b == player and player.velocity.y >= 0.0:
+			player.super_bounce()
+			Game.play_sfx("jump", 0.0, 0.0)
+			spr.scale = Vector2(1.25, 0.75)
+			var tw := spr.create_tween()
+			tw.tween_property(spr, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+			spawn_puff(feet + Vector2(0, -70), 1.2))
+
+
+func _add_block(tex_path: String, center: Vector2, size: Vector2) -> void:
+	var body := StaticBody2D.new()
+	body.position = center
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = size
+	cs.shape = r
+	body.add_child(cs)
+	var spr := Sprite2D.new()
+	spr.texture = load(tex_path)
+	body.add_child(spr)
+	_world.add_child(body)
+
+
+func _add_walls() -> void:
+	for x in [-20.0, LEVEL_END + 20.0]:
+		var body := StaticBody2D.new()
+		var cs := CollisionShape2D.new()
+		var r := RectangleShape2D.new()
+		r.size = Vector2(40, 2000)
+		cs.shape = r
+		cs.position = Vector2(x, 0)
+		body.add_child(cs)
+		_world.add_child(body)
+
+
+func _build_decor() -> void:
+	for h in HOUSES:
+		var s := Sprite2D.new()
+		s.texture = load("res://assets/sprites/house%d.png" % h[1])
+		s.position = Vector2(h[0], GY + 8 - s.texture.get_height() / 2.0)
+		s.modulate = Color(0.93, 0.93, 0.93)
+		_world.add_child(s)
+	for bx in BUSHES:
+		var s := Sprite2D.new()
+		s.texture = load("res://assets/sprites/bush.png")
+		s.position = Vector2(bx, GY + 6 - s.texture.get_height() / 2.0)
+		_world.add_child(s)
+
+
+# ------------------------------------------------------------------ coins
+
+func _build_coins() -> void:
+	var pts: Array[Vector2] = []
+	# tutorial line
+	for i in 5:
+		pts.append(Vector2(420 + i * 70, GY - 60))
+	# over crate stairs
+	for i in 4:
+		pts.append(Vector2(1110 + i * 70, GY - 290 - (20 if i in [1, 2] else 0)))
+	# floating platform
+	for i in 3:
+		pts.append(Vector2(1650 + i * 70, 360))
+	_arc(pts, 2075, GY - 140, 3, 90.0)       # pit 1
+	# sheep bounce reward (high)
+	for i in 6:
+		pts.append(Vector2(2420 + i * 70, 150))
+	for i in 3:
+		pts.append(Vector2(3040 + i * 70 - 30, 300))   # above bricks
+	_arc(pts, 3675, 330, 3, 70.0)            # pit 2
+	for i in 3:
+		pts.append(Vector2(3960 + i * 60, 390))
+	for i in 5:
+		pts.append(Vector2(4500 + i * 80, GY - 60))
+	_arc(pts, 5425, GY - 150, 3, 90.0)       # pit 3
+	for i in 4:
+		pts.append(Vector2(6250 + i * 70, GY - 60))
+	for i in 3:
+		pts.append(Vector2(6750 + i * 70, 300))   # on pillar
+	for i in 5:
+		pts.append(Vector2(7000 + i * 75, 140))   # sheep bounce 2
+	_arc(pts, 7525, 400, 3, 70.0)            # pit 4
+	for i in 3:
+		pts.append(Vector2(8110 + i * 110, 300 - i * 40))   # brick pyramid
+	for i in 3:
+		pts.append(Vector2(9160 + i * 60, 370))
+	for i in 3:
+		pts.append(Vector2(9420 + i * 60, 260))
+	_arc(pts, 9825, GY - 170, 4, 80.0)       # pit 5
+	for i in 6:
+		pts.append(Vector2(10500 + i * 70, 270 - (40 if i < 3 else 0)))
+	for i in 4:
+		pts.append(Vector2(10950 + i * 70, GY - 60))
+	for p in pts:
+		_add_coin(p)
+	total_coins = pts.size()
+
+
+func _arc(pts: Array[Vector2], cx: float, top: float, n: int, step: float) -> void:
+	for i in n:
+		var t := (i - (n - 1) / 2.0)
+		pts.append(Vector2(cx + t * step, top + t * t * 18.0))
+
+
+func _add_coin(pos: Vector2) -> void:
+	var a := Area2D.new()
+	a.position = pos
+	a.collision_layer = 0
+	a.collision_mask = 2
+	var cs := CollisionShape2D.new()
+	var c := CircleShape2D.new()
+	c.radius = 30
+	cs.shape = c
+	a.add_child(cs)
+	var spr := Sprite2D.new()
+	spr.texture = load("res://assets/sprites/coin.png")
+	a.add_child(spr)
+	_world.add_child(a)
+	var phase := pos.x * 0.01
+	var tw := a.create_tween().set_loops()
+	tw.tween_method(func(v: float):
+		spr.scale.x = 0.25 + 0.75 * absf(cos(v + phase))
+		spr.position.y = sin(v * 0.5 + phase) * 5.0, 0.0, TAU, 1.6)
+	a.body_entered.connect(func(b):
+		if b != player or a.get_meta("taken", false):
+			return
+		a.set_meta("taken", true)
+		coins += 1
+		hud.set_coins(coins)
+		Game.play_sfx("coin", 0.04, -3.0)
+		Effects.burst(_fx, a.position, Color(1.0, 0.86, 0.3), 12, 220.0, 0.45, 0.7, 200.0)
+		tw.kill()
+		var t2 := a.create_tween()
+		t2.tween_property(spr, "position:y", -60.0, 0.25).set_ease(Tween.EASE_OUT)
+		t2.parallel().tween_property(spr, "modulate:a", 0.0, 0.25)
+		t2.tween_callback(a.queue_free))
+
+
+# ------------------------------------------------------------------ pickups / goal
+
+func _add_tea(pos: Vector2) -> void:
+	var a := Area2D.new()
+	a.position = pos
+	a.collision_layer = 0
+	a.collision_mask = 2
+	var cs := CollisionShape2D.new()
+	var c := CircleShape2D.new()
+	c.radius = 40
+	cs.shape = c
+	a.add_child(cs)
+	var glow := Sprite2D.new()
+	glow.texture = Effects.glow_texture(Color(1.0, 0.75, 0.3))
+	glow.scale = Vector2(2.6, 2.6)
+	a.add_child(glow)
+	var spr := Sprite2D.new()
+	spr.texture = load("res://assets/sprites/tea.png")
+	a.add_child(spr)
+	_world.add_child(a)
+	var tw := a.create_tween().set_loops()
+	tw.tween_property(glow, "scale", Vector2(3.2, 3.2), 0.6).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(spr, "position:y", -8.0, 0.6).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(glow, "scale", Vector2(2.4, 2.4), 0.6).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(spr, "position:y", 0.0, 0.6).set_trans(Tween.TRANS_SINE)
+	a.body_entered.connect(func(b):
+		if b != player:
+			return
+		player.power_up()
+		hud.show_toast("چای قندپهلو! قدرت نقی دوبرابر شد", Color(1.0, 0.8, 0.35))
+		Effects.burst(_fx, a.position, Color(1.0, 0.7, 0.3), 26, 320.0, 0.7, 1.2, 100.0)
+		a.queue_free())
+
+
+func _add_checkpoint() -> void:
+	var a := Area2D.new()
+	a.position = Vector2(CHECKPOINT_X, GY)
+	a.collision_layer = 0
+	a.collision_mask = 2
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(80, 300)
+	cs.shape = r
+	cs.position = Vector2(0, -150)
+	a.add_child(cs)
+	_checkpoint_flag = Sprite2D.new()
+	_checkpoint_flag.texture = load("res://assets/sprites/checkpoint.png")
+	_checkpoint_flag.offset = Vector2(0, -_checkpoint_flag.texture.get_height() / 2.0 + 6)
+	_checkpoint_flag.modulate = Color(0.75, 0.75, 0.75)
+	a.add_child(_checkpoint_flag)
+	_world.add_child(a)
+	a.body_entered.connect(func(b):
+		if b != player or _checkpoint_done:
+			return
+		_checkpoint_done = true
+		player.spawn_point = Vector2(CHECKPOINT_X, GY - 10)
+		Game.play_sfx("checkpoint")
+		hud.show_toast("ایست بازرسی! ذخیره شد", Color(0.7, 1.0, 0.6))
+		_checkpoint_flag.modulate = Color.WHITE
+		_checkpoint_flag.scale = Vector2(1.2, 0.8)
+		var tw := _checkpoint_flag.create_tween()
+		tw.tween_property(_checkpoint_flag, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+		Effects.burst(_fx, a.position + Vector2(0, -150), Color(0.6, 1.0, 0.5), 20, 260.0, 0.6, 1.0, 200.0))
+
+
+func _add_goal() -> void:
+	var truck := Sprite2D.new()
+	truck.texture = load("res://assets/sprites/truck.png")
+	truck.position = Vector2(GOAL_X, GY + 6 - truck.texture.get_height() / 2.0)
+	_world.add_child(truck)
+	var a := Area2D.new()
+	a.position = Vector2(GOAL_X - 120, GY)
+	a.collision_layer = 0
+	a.collision_mask = 2
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(60, 400)
+	cs.shape = r
+	cs.position = Vector2(0, -200)
+	a.add_child(cs)
+	_world.add_child(a)
+	a.body_entered.connect(func(b):
+		if b == player:
+			_win())
+
+
+func _win() -> void:
+	if _goal_reached:
+		return
+	_goal_reached = true
+	finished = true
+	player.win()
+	Game.stop_music()
+	Game.play_sfx("victory")
+	hud.set_controls_visible(false)
+	for i in 4:
+		Effects.burst(_fx, player.position + Vector2(randf_range(-200, 200), randf_range(-320, -160)),
+			[Color(1, 0.85, 0.3), Color(1, 0.4, 0.3), Color(0.5, 0.9, 1.0), Color(0.6, 1, 0.5)][i], 24, 380.0, 1.0, 1.1, 500.0)
+	var stars := 1
+	if coins >= int(ceil(total_coins * 0.75)):
+		stars += 1
+	if not hearts_lost:
+		stars += 1
+	Game.last_result = {"coins": coins, "total": total_coins, "time": elapsed, "stars": stars}
+	get_tree().create_timer(1.6).timeout.connect(func(): hud.show_victory(coins, total_coins, elapsed, stars))
+
+
+# ------------------------------------------------------------------ events / juice
+
+func _on_player_hurt(hearts_left: int) -> void:
+	hearts_lost = true
+	hud.set_hearts(hearts_left)
+
+
+func _on_player_died() -> void:
+	finished = true
+	Game.stop_music()
+	hud.show_game_over()
+
+
+func on_goose_stomped(pos: Vector2) -> void:
+	shake(9.0)
+	Effects.burst(_fx, pos + Vector2(0, -30), Color(1, 1, 1), 14, 260.0, 0.5, 1.0, 300.0)
+
+
+func shake(amount: float) -> void:
+	if Game.screenshot_mode:
+		return
+	_shake = maxf(_shake, amount)
+
+
+func spawn_puff(pos: Vector2, size := 1.0) -> void:
+	if _fx:
+		Effects.burst(_fx, pos, Color(0.92, 0.84, 0.68), int(6 * size) + 2, 90.0 * size, 0.4, 0.8 * size, -60.0)

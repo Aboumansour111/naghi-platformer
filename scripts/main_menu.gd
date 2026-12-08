@@ -1,0 +1,111 @@
+extends Control
+## Main menu: painted village backdrop, hero, Persian title and a play button.
+
+var _hero: TextureRect
+var _truck: TextureRect
+var _t := 0.0
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	var far := TextureRect.new()
+	far.texture = load("res://assets/bg/bg_far.jpg")
+	far.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	far.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	far.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(far)
+
+	var mid := TextureRect.new()
+	mid.texture = load("res://assets/bg/bg_mid.png")
+	mid.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	mid.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	mid.anchor_left = 0
+	mid.anchor_right = 1
+	mid.anchor_top = 0.42
+	mid.anchor_bottom = 0.92
+	add_child(mid)
+
+	var ground := TextureRect.new()
+	ground.texture = load("res://assets/sprites/ground.png")
+	ground.stretch_mode = TextureRect.STRETCH_TILE
+	ground.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ground.anchor_left = 0
+	ground.anchor_right = 1
+	ground.anchor_top = 1
+	ground.anchor_bottom = 1
+	ground.offset_top = -150
+	add_child(ground)
+
+	var truck := TextureRect.new()
+	truck.texture = load("res://assets/sprites/truck.png")
+	truck.name = "Truck"
+	add_child(truck)
+	_truck = truck
+
+	_hero = TextureRect.new()
+	_hero.texture = load("res://assets/sprites/hero_victory.png")
+	_hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_hero.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	_hero.size = Vector2(255, 300)
+	_hero.pivot_offset = Vector2(127, 300)
+	add_child(_hero)
+
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 14)
+	box.anchor_left = 0.42
+	box.anchor_right = 1.0
+	box.anchor_top = 0.0
+	box.anchor_bottom = 0.78
+	add_child(box)
+
+	var title := Game.make_label("نقی معمولی", 112, Color(1.0, 0.86, 0.35), 18)
+	box.add_child(title)
+	var sub := Game.make_label("مرحلهٔ ۱ — روستای سرسبز", 38, Color(1, 0.98, 0.9), 10)
+	box.add_child(sub)
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 24)
+	box.add_child(spacer)
+	var play := Game.make_button("بزن بریم!", Vector2(380, 106))
+	play.name = "PlayButton"
+	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	play.pressed.connect(_on_play)
+	box.add_child(play)
+
+	var hint := Game.make_label("سکه جمع کن، روی غازها بپر، چای بخور و به وانت برس!", 26, Color(1, 1, 1, 0.95), 7)
+	hint.anchor_left = 0
+	hint.anchor_right = 1
+	hint.anchor_top = 1
+	hint.anchor_bottom = 1
+	hint.offset_top = -60
+	hint.offset_bottom = -14
+	add_child(hint)
+
+	var ver := Game.make_label("نسخهٔ " + Game.fa("0.1.0"), 18, Color(1, 1, 1, 0.8), 4)
+	ver.position = Vector2(16, 10)
+	add_child(ver)
+
+	Game.play_music()
+	resized.connect(_layout)
+	_layout()
+
+
+func _layout() -> void:
+	var s := size
+	var ground_y := s.y - 150 + 26
+	_hero.position = Vector2(s.x * 0.2 - 127, ground_y - 300)
+	_truck.position = Vector2(s.x * 0.2 - 330, ground_y - _truck.texture.get_height() + 8)
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	_hero.scale = Vector2(1.0 + sin(_t * 3.0) * 0.015, 1.0 - sin(_t * 3.0) * 0.015)
+
+
+func _on_play() -> void:
+	Game.goto_level()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("jump"):
+		_on_play()

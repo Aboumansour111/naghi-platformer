@@ -1,0 +1,302 @@
+extends CharacterBody2D
+## Naghi, the hero. Platformer controller with coyote time, jump buffering,
+## variable jump height, squash & stretch, dust and a tea power-up.
+
+signal hurt(hearts_left: int)
+signal died
+signal stomped
+
+const Effects = preload("res://scripts/effects.gd")
+
+const RUN_SPEED := 390.0
+const ACCEL_GROUND := 2800.0
+const ACCEL_AIR := 1800.0
+const FRICTION := 3200.0
+const GRAVITY_UP := 2550.0
+const GRAVITY_DOWN := 3600.0
+const JUMP_VELOCITY := -1150.0
+const JUMP_CUT := 0.45
+const MAX_FALL := 1500.0
+const COYOTE_TIME := 0.1
+const JUMP_BUFFER := 0.13
+const POWER_TIME := 8.0
+
+var hearts := 3
+var controls_enabled := true
+var powered := 0.0
+var invuln := 0.0
+var spawn_point := Vector2.ZERO
+var level  # reference to level.gd (for camera shake / effects)
+
+var _coyote := 0.0
+var _buffer := 0.0
+var _was_on_floor := true
+var _hurt_lock := 0.0
+var _victory := false
+var _dead := false
+var _run_dust_t := 0.0
+
+var visual: Node2D
+var visual_scale_node: Node2D
+var sprite: AnimatedSprite2D
+var camera: Camera2D
+var dust: CPUParticles2D
+var glow: Sprite2D
+
+
+func _ready() -> void:
+	collision_layer = 2
+	collision_mask = 1
+	floor_snap_length = 12.0
+	var shape := CollisionShape2D.new()
+	var cap := CapsuleShape2D.new()
+	cap.radius = 22
+	cap.height = 118
+	shape.shape = cap
+	shape.position = Vector2(0, -59)
+	add_child(shape)
+
+	glow = Sprite2D.new()
+	glow.texture = Effects.glow_texture(Color(1.0, 0.85, 0.3))
+	glow.scale = Vector2(2.6, 3.0)
+	glow.position = Vector2(0, -70)
+	glow.visible = false
+	add_child(glow)
+
+	visual = Node2D.new()
+	add_child(visual)
+	visual_scale_node = Node2D.new()
+	visual_scale_node.scale = Vector2(0.8, 0.8)
+	visual.add_child(visual_scale_node)
+	sprite = AnimatedSprite2D.new()
+	sprite.sprite_frames = _build_frames()
+	sprite.offset = Vector2(0, -100)
+	sprite.position = Vector2(0, 4)
+	visual_scale_node.add_child(sprite)
+	sprite.play("idle")
+
+	dust = Effects.make_dust()
+	add_child(dust)
+
+	camera = Camera2D.new()
+	camera.position = Vector2(140, -180)
+	camera.position_smoothing_enabled = true
+	camera.position_smoothing_speed = 7.0
+	camera.limit_top = -120
+	camera.limit_bottom = 720
+	camera.limit_left = 0
+	add_child(camera)
+	camera.make_current()
+
+
+func _build_frames() -> SpriteFrames:
+	var f := SpriteFrames.new()
+	f.remove_animation("default")
+	var anims := {
+		"idle": [["idle"], 1.0, true],
+		"run": [["run1", "run3", "run2", "run3"], 11.0, true],
+		"jump": [["jump"], 1.0, false],
+		"fall": [["fall"], 1.0, false],
+		"hurt": [["hurt"], 1.0, false],
+		"victory": [["victory"], 1.0, false],
+	}
+	for a in anims:
+		f.add_animation(a)
+		f.set_animation_speed(a, anims[a][1])
+		f.set_animation_loop(a, anims[a][2])
+		for frame in anims[a][0]:
+			f.add_frame(a, load("res://assets/sprites/hero_%s.png" % frame))
+	return f
+
+
+func _physics_process(delta: float) -> void:
+	if _dead:
+		return
+	var on_floor := is_on_floor()
+	var dir := 0.0
+	if controls_enabled and _hurt_lock <= 0.0:
+		dir = Input.get_axis("move_left", "move_right")
+
+	# timers
+	invuln = maxf(invuln - delta, 0.0)
+	_hurt_lock = maxf(_hurt_lock - delta, 0.0)
+	if powered > 0.0:
+		powered -= delta
+		if powered <= 0.0:
+			_end_power()
+	_coyote = COYOTE_TIME if on_floor else _coyote - delta
+	_buffer -= delta
+	if controls_enabled and Input.is_action_just_pressed("jump"):
+		_buffer = JUMP_BUFFER
+
+	# horizontal
+	var speed := RUN_SPEED * (1.3 if powered > 0.0 else 1.0)
+	if dir != 0.0:
+		var acc := ACCEL_GROUND if on_floor else ACCEL_AIR
+		velocity.x = move_toward(velocity.x, dir * speed, acc * delta)
+		sprite.flip_h = dir < 0.0
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, (FRICTION if on_floor else ACCEL_AIR * 0.5) * delta)
+
+	# vertical
+	var g := GRAVITY_UP if velocity.y < 0.0 else GRAVITY_DOWN
+	velocity.y = minf(velocity.y + g * delta, MAX_FALL)
+	if _buffer > 0.0 and _coyote > 0.0:
+		_do_jump(JUMP_VELOCITY * (1.12 if powered > 0.0 else 1.0))
+	if controls_enabled and velocity.y < 0.0 and Input.is_action_just_released("jump"):
+		velocity.y *= JUMP_CUT  # variable jump height
+
+	move_and_slide()
+
+	# landing
+	if is_on_floor() and not _was_on_floor:
+		_squash(Vector2(1.22, 0.8))
+		dust.restart()
+		dust.emitting = true
+	_was_on_floor = is_on_floor()
+
+	# running dust
+	if is_on_floor() and absf(velocity.x) > 200.0:
+		_run_dust_t -= delta
+		if _run_dust_t <= 0.0:
+			_run_dust_t = 0.22
+			if level:
+				level.spawn_puff(global_position + Vector2(-signf(velocity.x) * 20, -6), 0.5)
+
+	# camera look-ahead
+	var look := 140.0 if not sprite.flip_h else -60.0
+	camera.position.x = lerpf(camera.position.x, look, delta * 2.0)
+
+	_update_anim()
+	_update_flash()
+
+	if global_position.y > 900.0:
+		fell_in_pit()
+
+
+func _do_jump(v: float) -> void:
+	velocity.y = v
+	_buffer = 0.0
+	_coyote = 0.0
+	_squash(Vector2(0.8, 1.2))
+	Game.play_sfx("jump", 0.05, -4.0)
+	if level:
+		level.spawn_puff(global_position, 1.0)
+
+
+func bounce(strength := 0.75) -> void:
+	velocity.y = JUMP_VELOCITY * strength
+	if Input.is_action_pressed("jump"):
+		velocity.y = JUMP_VELOCITY * (strength + 0.25)
+	_squash(Vector2(0.82, 1.18))
+
+
+func super_bounce() -> void:
+	velocity.y = JUMP_VELOCITY * 1.05
+	_squash(Vector2(0.75, 1.3))
+
+
+func _squash(s: Vector2) -> void:
+	visual.scale = s
+	var tw := create_tween()
+	tw.tween_property(visual, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _update_anim() -> void:
+	if _victory:
+		sprite.play("victory")
+		return
+	if _hurt_lock > 0.0:
+		sprite.play("hurt")
+		return
+	if is_on_floor():
+		if absf(velocity.x) > 30.0:
+			sprite.play("run")
+			sprite.speed_scale = clampf(absf(velocity.x) / RUN_SPEED, 0.5, 1.4)
+		else:
+			sprite.play("idle")
+			var t := Time.get_ticks_msec() / 1000.0
+			sprite.scale = Vector2(1.0, 1.0 + sin(t * 3.2) * 0.012)
+			return
+	else:
+		sprite.play("jump" if velocity.y < 0.0 else "fall")
+	sprite.scale = Vector2.ONE
+
+
+func _update_flash() -> void:
+	if invuln > 0.0 and powered <= 0.0:
+		sprite.visible = int(invuln * 14.0) % 2 == 0
+	else:
+		sprite.visible = true
+	if powered > 0.0:
+		var t := Time.get_ticks_msec() / 1000.0
+		var k := 0.5 + 0.5 * sin(t * 10.0)
+		sprite.modulate = Color(1.0, 0.92 + 0.08 * k, 0.65 + 0.2 * k)
+		glow.visible = true
+		glow.modulate.a = 0.35 + 0.25 * k if powered > 1.5 else (0.6 if int(powered * 8) % 2 == 0 else 0.0)
+	else:
+		sprite.modulate = Color.WHITE
+		glow.visible = false
+
+
+func is_invincible() -> bool:
+	return powered > 0.0 or invuln > 0.0
+
+
+func power_up() -> void:
+	powered = POWER_TIME
+	Game.play_sfx("powerup")
+	_squash(Vector2(1.25, 0.8))
+
+
+func _end_power() -> void:
+	powered = 0.0
+	invuln = 1.0
+
+
+func take_hit(from_x: float) -> void:
+	if is_invincible() or _victory or _dead:
+		return
+	hearts -= 1
+	Game.play_sfx("hurt")
+	if level:
+		level.shake(10.0)
+	invuln = 1.6
+	_hurt_lock = 0.45
+	velocity = Vector2(signf(global_position.x - from_x) * 420.0, -620.0)
+	hurt.emit(hearts)
+	if hearts <= 0:
+		_die()
+
+
+func fell_in_pit() -> void:
+	if _dead or _victory:
+		return
+	hearts -= 1
+	Game.play_sfx("hurt")
+	hurt.emit(hearts)
+	if hearts <= 0:
+		_die()
+		return
+	global_position = spawn_point
+	velocity = Vector2.ZERO
+	invuln = 1.6
+	camera.reset_smoothing()
+
+
+func _die() -> void:
+	_dead = true
+	controls_enabled = false
+	sprite.play("hurt")
+	var tw := create_tween()
+	tw.tween_property(self, "position:y", position.y - 120, 0.35).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "position:y", position.y + 700, 0.8).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func(): died.emit())
+
+
+func win() -> void:
+	_victory = true
+	controls_enabled = false
+	velocity.x = 0.0
+	sprite.flip_h = false
+	_squash(Vector2(0.8, 1.25))
