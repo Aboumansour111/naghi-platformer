@@ -210,7 +210,8 @@ func show_victory(coins: int, total: int, time_s: float, stars: int) -> void:
 	set_controls_visible(false)
 	var o := _overlay_base()
 	o.modulate.a = 0.0
-	var panel := Game.make_panel(Vector2(620, 500))
+	var has_next := Game.current_level < Game.LEVEL_COUNT
+	var panel := Game.make_panel(Vector2(620, 610 if has_next else 500))
 	_center(panel, o)
 	var box := _vbox(panel)
 	box.add_child(Game.make_label("آفرین نقی!", 60, Color(1, 0.86, 0.35), 14))
@@ -228,6 +229,12 @@ func show_victory(coins: int, total: int, time_s: float, stars: int) -> void:
 		star_nodes.append(s)
 	box.add_child(Game.make_label("سکه‌ها: %s از %s" % [Game.fa(coins), Game.fa(total)], 38, Color(1, 0.97, 0.88), 9))
 	box.add_child(Game.make_label("زمان: %s" % Game.fa_time(time_s), 38, Color(1, 0.97, 0.88), 9))
+	if has_next:
+		var nxt := Game.make_button("مرحلهٔ بعد", Vector2(340, 90))
+		nxt.name = "NextButton"
+		nxt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		nxt.pressed.connect(func(): Game.goto_level(Game.current_level + 1))
+		box.add_child(nxt)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 18)

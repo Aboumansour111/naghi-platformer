@@ -62,6 +62,19 @@ cousin's blue pickup truck.
 ## QA
 - Headless smoke test + per-pit jump check + auto-play bot that finishes the level (~50–70 s game time) run in CI on every push.
 
+## Level 2 "شالیزار" (rice paddies) — v0.1.1
+- `scripts/level2.gd` extends `level.gd` and only swaps the data tables in `_setup()` plus its own
+  `_build_coins()`; scene `scenes/level2.tscn`. New background `assets/bg/bg_far_paddy.jpg` (only new image).
+- Design (classic platformer patterns, original content; aim = flow and "one more try", not difficulty):
+  teach-then-test golden coin bricks (bump from below) and mud (slows Naghi to 55%) on safe ground first;
+  coin trails that show the rhythm of rising platform steps; risk-reward coin arcs over all 5 pits;
+  two hidden bonus blocks (faint shimmer hint, +5/+8 coins); a secret high "sky path" reached by the
+  sheep bounce that skips the muddy ground route; crate "pipes" with geese between them; tea then a goose
+  parade; brick pyramid; stair-step climb with a jump-off coin trail before the truck.
+- New generic mechanics in `level.gd` (usable by any level): `COIN_BRICKS`, `SECRETS`, `MUD` tables.
+- Progress: `Game.unlocked` saved in `user://progress.cfg`; victory screen shows "مرحلهٔ بعد" when a next
+  level exists; main menu shows a "مرحلهٔ ۲" button once unlocked.
+
 ## Future ideas (not built yet)
 - More levels: rice paddies, the bazaar, Tehran rooftops; boss = rival باجناق.
 - Wrestling-move special (grab & throw a goose), collectible "junk treasures".

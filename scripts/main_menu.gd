@@ -61,12 +61,18 @@ func _ready() -> void:
 	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	play.pressed.connect(_on_play)
 	box.add_child(play)
+	if Game.unlocked >= 2:
+		var l2 := Game.make_button("مرحلهٔ ۲: شالیزار", Vector2(340, 80))
+		l2.name = "Level2Button"
+		l2.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		l2.pressed.connect(func(): Game.goto_level(2))
+		box.add_child(l2)
 
 	var hint := Game.make_label("سکه جمع کن، روی غازها بپر، چای بخور و به وانت برس!", 26, Color(1, 1, 1, 0.95), 7)
 	Game.place(hint, [0, 1, 1, 1], [0, -60, 0, -14])
 	add_child(hint)
 
-	var ver := Game.make_label("نسخهٔ " + Game.fa("0.1.0"), 18, Color(1, 1, 1, 0.8), 4)
+	var ver := Game.make_label("نسخهٔ " + Game.fa(str(ProjectSettings.get_setting("application/config/version", ""))), 18, Color(1, 1, 1, 0.8), 4)
 	ver.position = Vector2(16, 10)
 	add_child(ver)
 
@@ -88,7 +94,7 @@ func _process(delta: float) -> void:
 
 
 func _on_play() -> void:
-	Game.goto_level()
+	Game.goto_level(1)
 
 
 func _unhandled_input(event: InputEvent) -> void:

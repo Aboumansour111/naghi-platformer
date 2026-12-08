@@ -26,6 +26,7 @@ var controls_enabled := true
 var powered := 0.0
 var invuln := 0.0
 var spawn_point := Vector2.ZERO
+var speed_mul := 1.0  # set by the level (mud)
 var level  # reference to level.gd (for camera shake / effects)
 
 var _coyote := 0.0
@@ -132,7 +133,7 @@ func _physics_process(delta: float) -> void:
 		_buffer = JUMP_BUFFER
 
 	# horizontal
-	var speed := RUN_SPEED * (1.3 if powered > 0.0 else 1.0)
+	var speed := RUN_SPEED * (1.3 if powered > 0.0 else 1.0) * speed_mul
 	if dir != 0.0:
 		var acc := ACCEL_GROUND if on_floor else ACCEL_AIR
 		velocity.x = move_toward(velocity.x, dir * speed, acc * delta)

@@ -8,6 +8,10 @@ var sfx: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var music_player: AudioStreamPlayer
 var last_result: Dictionary = {}
+const LEVEL_COUNT := 2
+const SAVE_PATH := "user://progress.cfg"
+var current_level := 1
+var unlocked := 1
 var screenshot_mode := false  # set by tests/screenshot tooling to freeze random juice
 
 
@@ -20,6 +24,9 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_players.append(p)
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) == OK:
+		unlocked = clampi(int(cfg.get_value("progress", "unlocked", 1)), 1, LEVEL_COUNT)
 	music_player = AudioStreamPlayer.new()
 	music_player.volume_db = -9.0
 	add_child(music_player)
@@ -97,9 +104,22 @@ func goto_menu() -> void:
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 
-func goto_level() -> void:
+## n = 0 restarts the current level.
+func goto_level(n := 0) -> void:
+	if n > 0:
+		current_level = clampi(n, 1, LEVEL_COUNT)
 	get_tree().paused = false
-	get_tree().change_scene_to_file("res://scenes/level.tscn")
+	var path := "res://scenes/level.tscn" if current_level == 1 else "res://scenes/level%d.tscn" % current_level
+	get_tree().change_scene_to_file(path)
+
+
+func unlock_level(n: int) -> void:
+	if n <= unlocked or n > LEVEL_COUNT:
+		return
+	unlocked = n
+	var cfg := ConfigFile.new()
+	cfg.set_value("progress", "unlocked", unlocked)
+	cfg.save(SAVE_PATH)
 
 
 ## Sets anchors and offsets explicitly (anchors first, without Godot re-deriving offsets).

@@ -1,6 +1,7 @@
 extends Node2D
 ## Level 1 "روستای سرسبز" (green village). The whole level is built from the
-## data tables below so it is easy to tweak and to add more levels later.
+## data tables below. Other levels extend this script and replace the tables in
+## _setup() (see level2.gd); the tables are vars for that reason.
 
 const Effects = preload("res://scripts/effects.gd")
 const PlayerScript = preload("res://scripts/player.gd")
@@ -9,24 +10,34 @@ const HudScript = preload("res://scripts/hud.gd")
 
 const GY := 600.0             # ground walking surface (y)
 const GROUND_TOP_INSET := 28.0  # distance from the ground tile's top edge to the walking surface
-const LEVEL_END := 11700.0
+var LEVEL_END := 11700.0
 
 # Solid ground segments [x_from, x_to]; gaps between them are pits.
-const GROUND := [[0, 1950], [2160, 3550], [3800, 5300], [5510, 7400], [7650, 9700], [9910, 11700]]
+var GROUND: Array = [[0, 1950], [2160, 3550], [3800, 5300], [5510, 7400], [7650, 9700], [9910, 11700]]
 # One-way floating grass platforms [center_x, top_y].
-const PLATFORMS := [[1720, 420], [3675, 470], [4020, 450], [4330, 330], [7525, 460], [9220, 430], [9480, 320]]
+var PLATFORMS: Array = [[1720, 420], [3675, 470], [4020, 450], [4330, 330], [7525, 460], [9220, 430], [9480, 320]]
 # Rock pillars standing on the ground [center_x]; optional sheep on top.
-const PILLARS := [[2520, true], [6820, false], [7120, true], [10700, false]]
+var PILLARS: Array = [[2520, true], [6820, false], [7120, true], [10700, false]]
 # Crates [center_x, stack_height].
-const CRATES := [[900, 1], [1150, 1], [1246, 2], [2370, 1], [5020, 1], [5116, 2], [10350, 1], [10446, 2], [10542, 3]]
+var CRATES: Array = [[900, 1], [1150, 1], [1246, 2], [2370, 1], [5020, 1], [5116, 2], [10350, 1], [10446, 2], [10542, 3]]
 # Floating brick blocks [center_x, top_y] (solid).
-const BRICKS := [[3000, 370], [3110, 370], [3220, 370], [8000, 519], [8110, 519], [8110, 438], [8220, 519], [8220, 438], [8220, 357], [8330, 519], [8330, 438], [8440, 519]]
-const GEESE := [1520, 2900, 3250, 4450, 4700, 4950, 6200, 6550, 8700, 8950, 9100, 10150, 10900]
-const TEA := [Vector2(4330, 270)]
-const CHECKPOINT_X := 5760.0
-const GOAL_X := 11250.0
-const HOUSES := [[600, 1], [3330, 2], [6080, 1], [8800, 2], [11560, 1]]
-const BUSHES := [180, 1380, 2350, 3480, 3950, 5020, 5650, 6450, 7800, 9050, 9990, 10820]
+var BRICKS: Array = [[3000, 370], [3110, 370], [3220, 370], [8000, 519], [8110, 519], [8110, 438], [8220, 519], [8220, 438], [8220, 357], [8330, 519], [8330, 438], [8440, 519]]
+var GEESE: Array = [1520, 2900, 3250, 4450, 4700, 4950, 6200, 6550, 8700, 8950, 9100, 10150, 10900]
+var TEA: Array = [Vector2(4330, 270)]
+var CHECKPOINT_X := 5760.0
+var GOAL_X := 11250.0
+var HOUSES: Array = [[600, 1], [3330, 2], [6080, 1], [8800, 2], [11560, 1]]
+var BUSHES: Array = [180, 1380, 2350, 3480, 3950, 5020, 5650, 6450, 7800, 9050, 9990, 10820]
+
+# Bricks that pay out coins when bumped from below [center_x, top_y, coins].
+var COIN_BRICKS: Array = []
+# Invisible bonus blocks, revealed by jumping into them from below [center_x, top_y, coins].
+var SECRETS: Array = []
+# Sticky paddy mud on the ground [x_from, x_to]: slows Naghi down.
+var MUD: Array = []
+var FAR_BG := "res://assets/bg/bg_far.jpg"
+var MID_TINT := Color(0.92, 0.95, 1.0)
+var START_TOAST := "برو که رفتیم!"
 
 var player: CharacterBody2D
 var hud
@@ -44,7 +55,13 @@ var _checkpoint_done := false
 var _coin_sprs: Array[Sprite2D] = []  # spin/bob driven from one loop, only near the camera
 
 
+## Override in later levels to replace the data tables above.
+func _setup() -> void:
+	pass
+
+
 func _ready() -> void:
+	_setup()
 	_build_parallax()
 	_world = Node2D.new()
 	_world.name = "World"
@@ -61,6 +78,12 @@ func _ready() -> void:
 	for b in BRICKS:
 		_add_block("res://assets/sprites/bricks.png", Vector2(b[0], b[1] + 40.5), Vector2(110, 81))
 	_build_coins()
+	for c in COIN_BRICKS:
+		_add_coin_brick(c[0], c[1], c[2])
+	for c in SECRETS:
+		_add_secret(c[0], c[1], c[2])
+	for m in MUD:
+		_add_mud(m[0], m[1])
 	for t in TEA:
 		_add_tea(t)
 	_add_checkpoint()
@@ -94,7 +117,7 @@ func _ready() -> void:
 	hud.set_hearts(player.hearts)
 	hud.set_coins(0)
 	Game.play_music()
-	hud.show_toast("برو که رفتیم!")
+	hud.show_toast(START_TOAST)
 
 
 func _process(delta: float) -> void:
@@ -125,7 +148,7 @@ func _animate_coins() -> void:
 # ------------------------------------------------------------------ build
 
 func _build_parallax() -> void:
-	var far_tex: Texture2D = load("res://assets/bg/bg_far.jpg")
+	var far_tex: Texture2D = load(FAR_BG)
 	var far := Parallax2D.new()
 	far.scroll_scale = Vector2(0.12, 1.0)
 	var k := 860.0 / far_tex.get_height()
@@ -148,7 +171,7 @@ func _build_parallax() -> void:
 	ms.texture = mid_tex
 	ms.centered = false
 	ms.position = Vector2(0, GY - mid_tex.get_height() + 40)
-	ms.modulate = Color(0.92, 0.95, 1.0)
+	ms.modulate = MID_TINT
 	mid.add_child(ms)
 	add_child(mid)
 
@@ -396,6 +419,120 @@ func _add_coin(pos: Vector2) -> void:
 		t2.tween_callback(a.queue_free))
 
 
+# ------------------------------------------------------------------ bonus bricks / secrets / mud
+
+func _physics_process(_delta: float) -> void:
+	if MUD.is_empty() or player == null:
+		return
+	var mul := 1.0
+	if player.is_on_floor():
+		var x := player.global_position.x
+		for m in MUD:
+			if x >= m[0] and x <= m[1]:
+				mul = 0.55
+				break
+	player.speed_mul = mul
+
+
+func _bump_area(cx: float, bottom: float) -> Area2D:
+	var a := Area2D.new()
+	a.position = Vector2(cx, bottom + 9)
+	a.collision_layer = 0
+	a.collision_mask = 2
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(84, 16)
+	cs.shape = r
+	a.add_child(cs)
+	_world.add_child(a)
+	return a
+
+
+func _pop_coin(pos: Vector2) -> void:
+	coins += 1
+	hud.set_coins(coins)
+	Game.play_sfx("coin", 0.04, -3.0)
+	var spr := Sprite2D.new()
+	spr.texture = load("res://assets/sprites/coin.png")
+	spr.position = pos
+	_fx.add_child(spr)
+	var tw := spr.create_tween()
+	tw.tween_property(spr, "position:y", pos.y - 110.0, 0.28).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.parallel().tween_property(spr, "scale:x", 0.3, 0.28)
+	tw.tween_property(spr, "modulate:a", 0.0, 0.15)
+	tw.tween_callback(spr.queue_free)
+
+
+func _add_coin_brick(cx: float, top: float, n: int) -> void:
+	total_coins += n
+	var body := StaticBody2D.new()
+	body.position = Vector2(cx, top + 40.5)
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(110, 81)
+	cs.shape = r
+	body.add_child(cs)
+	var spr := Sprite2D.new()
+	spr.texture = load("res://assets/sprites/bricks.png")
+	spr.modulate = Color(1.25, 1.05, 0.6)  # golden tint = "hit me"
+	body.add_child(spr)
+	_world.add_child(body)
+	var a := _bump_area(cx, top + 81.0)
+	var left := [n]
+	a.body_entered.connect(func(b):
+		if b != player or left[0] <= 0 or player.velocity.y > 60.0:
+			return
+		left[0] -= 1
+		_pop_coin(Vector2(cx, top - 30))
+		var tw := spr.create_tween()
+		tw.tween_property(spr, "position:y", -14.0, 0.06)
+		tw.tween_property(spr, "position:y", 0.0, 0.1)
+		if left[0] <= 0:
+			spr.modulate = Color(0.62, 0.55, 0.5))
+
+
+func _add_secret(cx: float, top: float, n: int) -> void:
+	total_coins += n
+	var hint := Sprite2D.new()  # a faint shimmer: curious players will jump into it
+	hint.texture = Effects.glow_texture(Color(1.0, 0.95, 0.6))
+	hint.position = Vector2(cx, top + 40)
+	hint.modulate.a = 0.28
+	hint.scale = Vector2(1.4, 1.4)
+	_world.add_child(hint)
+	var a := _bump_area(cx, top + 81.0)
+	a.body_entered.connect(func(b):
+		if b != player or a.has_meta("open"):
+			return
+		a.set_meta("open", true)
+		hint.queue_free()
+		_add_block("res://assets/sprites/bricks.png", Vector2(cx, top + 40.5), Vector2(110, 81))
+		for i in n:
+			get_tree().create_timer(0.07 * i, false).timeout.connect(func(): _pop_coin(Vector2(cx + randf_range(-30, 30), top - 20)))
+		hud.show_toast("گنج پنهان! +%s سکه" % Game.fa(n), Color(1.0, 0.9, 0.4))
+		Effects.burst(_fx, Vector2(cx, top + 40), Color(1.0, 0.88, 0.35), 22, 300.0, 0.6, 1.0, 200.0)
+		shake(5.0))
+
+
+func _add_mud(x0: float, x1: float) -> void:
+	var poly := Polygon2D.new()
+	var pts := PackedVector2Array()
+	var steps := int((x1 - x0) / 40.0)
+	for i in steps + 1:  # wobbly top edge
+		var x := x0 + (x1 - x0) * i / steps
+		pts.append(Vector2(x, GY - 6 - sin(i * 1.7) * 3.0 - (0.0 if i == 0 or i == steps else 4.0)))
+	pts.append(Vector2(x1 + 10, GY + 16))
+	pts.append(Vector2(x0 - 10, GY + 16))
+	poly.polygon = pts
+	poly.color = Color(0.36, 0.25, 0.15)
+	poly.z_index = 2
+	_world.add_child(poly)
+	var shine := Polygon2D.new()  # wet highlight
+	shine.polygon = PackedVector2Array([Vector2(x0 + 30, GY - 6), Vector2(x1 - 30, GY - 8), Vector2(x1 - 60, GY - 2), Vector2(x0 + 60, GY - 1)])
+	shine.color = Color(0.62, 0.72, 0.78, 0.45)
+	shine.z_index = 2
+	_world.add_child(shine)
+
+
 # ------------------------------------------------------------------ pickups / goal
 
 func _add_tea(pos: Vector2) -> void:
@@ -499,6 +636,7 @@ func _win() -> void:
 		stars += 1
 	if not hearts_lost:
 		stars += 1
+	Game.unlock_level(Game.current_level + 1)
 	Game.last_result = {"coins": coins, "total": total_coins, "time": elapsed, "stars": stars}
 	get_tree().create_timer(1.6).timeout.connect(func(): hud.show_victory(coins, total_coins, elapsed, stars))
 

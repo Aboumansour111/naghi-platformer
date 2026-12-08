@@ -48,7 +48,7 @@ func _run() -> void:
 	_check(menu.find_child("PlayButton", true, false) != null, "play button missing")
 	await _shot("01_main_menu")
 
-	Game.goto_level()
+	Game.goto_level(1)
 	await _wait(1.0)
 	var level := get_tree().current_scene
 	_check(level != null and level.name == "Level", "level not loaded")
@@ -110,9 +110,14 @@ func _run() -> void:
 	await _wait(2.4)
 	_check(Game.last_result.has("stars"), "no level result")
 	await _shot("05_victory")
+	_check(level.hud.find_child("NextButton", true, false) != null, "next-level button missing after level 1")
+	_check(Game.unlocked >= 2, "level 2 not unlocked")
+
+	await _level2_checks()
 
 	if shots_dir == "":
-		await _bot_playthrough()
+		await _bot_playthrough(1)
+		await _bot_playthrough(2)
 
 	if _fail == "":
 		print("SMOKE OK result=", Game.last_result)
@@ -122,10 +127,72 @@ func _run() -> void:
 		get_tree().quit(1)
 
 
+func _place(player: CharacterBody2D, pos: Vector2) -> void:
+	player.global_position = pos
+	player.velocity = Vector2.ZERO
+	player.reset_physics_interpolation()
+	player.camera.reset_smoothing()
+
+
+func _level2_checks() -> void:
+	Game.goto_level(2)
+	await _wait(1.0)
+	var level := get_tree().current_scene
+	_check(level != null and level.name == "Level" and Game.current_level == 2, "level 2 not loaded")
+	var player: CharacterBody2D = level.get("player")
+	_check(player != null, "level 2 player missing")
+	if player == null:
+		return
+	print("LEVEL2 coins total=", level.total_coins)
+	_check(level.total_coins >= 80, "level 2 too few coins: %d" % level.total_coins)
+	await _shot("07_level2_start")
+	# golden coin brick pays out when bumped from below
+	_place(player, Vector2(810, level.GY - 5))
+	await _wait(0.4)
+	var c0: int = level.coins
+	Input.action_press("jump")
+	await _wait(0.45)
+	Input.action_release("jump")
+	await _wait(0.5)
+	print("LEVEL2 coin brick: ", c0, " -> ", level.coins)
+	_check(level.coins == c0 + 1, "coin brick did not pay out")
+	# hidden bonus block
+	_place(player, Vector2(1500, level.GY - 5))
+	await _wait(0.4)
+	c0 = level.coins
+	Input.action_press("jump")
+	await _wait(0.45)
+	Input.action_release("jump")
+	await _wait(0.8)
+	print("LEVEL2 secret: ", c0, " -> ", level.coins)
+	_check(level.coins >= c0 + 5, "secret block did not reveal")
+	await _shot("08_level2_secret")
+	# mud slows the hero down
+	_place(player, Vector2(2320, level.GY - 5))
+	Input.action_press("move_right")
+	await _wait(0.5)
+	var mud_v := absf(player.velocity.x)
+	Input.action_release("move_right")
+	print("LEVEL2 mud speed=", int(mud_v))
+	_check(mud_v > 50.0 and mud_v < 300.0, "mud did not slow the hero (%d)" % int(mud_v))
+	_place(player, Vector2(4150, 300))
+	await _wait(0.6)
+	await _shot("09_level2_sheep_sky")
+	# goal of the last level: no next-level button
+	_place(player, Vector2(level.GOAL_X - 300, level.GY - 20))
+	Input.action_press("move_right")
+	await _wait(2.0)
+	Input.action_release("move_right")
+	_check(level.finished, "level 2 victory not triggered")
+	await _wait(2.4)
+	_check(level.hud.find_child("NextButton", true, false) == null, "next button shown on last level")
+	await _shot("10_level2_victory")
+
+
 ## Simple auto-player: holds right and jumps at pits, walls and geese. Damage is
 ## disabled so this only checks the level geometry can be completed.
-func _bot_playthrough() -> void:
-	Game.goto_level()
+func _bot_playthrough(n: int) -> void:
+	Game.goto_level(n)
 	await _wait(0.6)
 	var level := get_tree().current_scene
 	var player: CharacterBody2D = level.player
@@ -156,7 +223,7 @@ func _bot_playthrough() -> void:
 		await _wait(0.6)
 		Input.action_release("move_right")
 		var ok: bool = player.hearts == h0 and player.global_position.x > level.GROUND[i + 1][0]
-		print("PIT ", i + 1, " edge=", edge, " cleared=", ok, " landed_x=", int(player.global_position.x))
+		print("PIT L", n, " ", i + 1, " edge=", edge, " cleared=", ok, " landed_x=", int(player.global_position.x))
 		_check(ok, "pit %d not jumpable" % (i + 1))
 		player.hearts = 3
 		await _wait(0.3)
@@ -211,5 +278,5 @@ func _bot_playthrough() -> void:
 	Input.action_release("move_right")
 	Input.action_release("jump")
 	Engine.time_scale = 1.0
-	print("BOT finished=", level.finished, " x=", int(player.global_position.x), " game_time=", snappedf(t, 0.1), "s coins=", level.coins, "/", level.total_coins, " falls=", falls[0])
-	_check(level.finished, "bot could not reach the goal")
+	print("BOT level=", n, " finished=", level.finished, " x=", int(player.global_position.x), " game_time=", snappedf(t, 0.1), "s coins=", level.coins, "/", level.total_coins, " falls=", falls[0])
+	_check(level.finished, "bot could not reach the goal of level %d" % n)
