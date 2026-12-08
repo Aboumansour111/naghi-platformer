@@ -20,7 +20,7 @@ func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	root = Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	Game.full(root)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
@@ -49,36 +49,22 @@ func _ready() -> void:
 	coin_box.add_child(coin_label)
 
 	time_label = Game.make_label("۰:۰۰", 34, Color(1, 1, 1), 8)
-	time_label.anchor_left = 0.5
-	time_label.anchor_right = 0.5
-	time_label.offset_left = -100
-	time_label.offset_right = 100
-	time_label.offset_top = 14
-	time_label.offset_bottom = 64
 	root.add_child(time_label)
+	Game.place(time_label, [0.5, 0, 0.5, 0], [-100, 14, 100, 64])
 
 	toast = Game.make_label("", 46, Color(1, 0.9, 0.4), 12)
-	toast.anchor_left = 0
-	toast.anchor_right = 1
-	toast.anchor_top = 0.22
-	toast.anchor_bottom = 0.22
-	toast.offset_bottom = 70
 	toast.modulate.a = 0.0
 	root.add_child(toast)
+	Game.place(toast, [0, 0.22, 1, 0.22], [0, 0, 0, 70])
 
 	# --- top-right: pause ---
 	pause_btn = TextureButton.new()
 	pause_btn.texture_normal = load("res://assets/ui/btn_pause.png")
 	pause_btn.ignore_texture_size = true
 	pause_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	pause_btn.anchor_left = 1
-	pause_btn.anchor_right = 1
-	pause_btn.offset_left = -112
-	pause_btn.offset_right = -20
-	pause_btn.offset_top = 12
-	pause_btn.offset_bottom = 104
 	pause_btn.pressed.connect(func(): set_paused(true))
 	root.add_child(pause_btn)
+	Game.place(pause_btn, [1, 0, 1, 0], [-112, 12, -20, 104])
 
 	# --- touch controls ---
 	btn_left = _touch("res://assets/ui/btn_left.png", "move_left")
@@ -162,7 +148,7 @@ func set_controls_visible(v: bool) -> void:
 func _build_pause() -> void:
 	pause_layer = _overlay_base()
 	pause_layer.visible = false
-	var panel := Game.make_panel(Vector2(560, 470))
+	var panel := Game.make_panel(Vector2(520, 500))
 	_center(panel, pause_layer)
 	var box := _vbox(panel)
 	box.add_child(Game.make_label("مکث", 64, Color(1, 0.88, 0.45), 12))
@@ -193,37 +179,28 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _overlay_base() -> Control:
 	var c := Control.new()
-	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(c)
+	Game.full(c)
 	var dim := ColorRect.new()
 	dim.color = Color(0.08, 0.05, 0.02, 0.55)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	c.add_child(dim)
-	root.add_child(c)
+	Game.full(dim)
 	return c
 
 
 func _center(panel: Control, parent: Control) -> void:
-	panel.anchor_left = 0.5
-	panel.anchor_right = 0.5
-	panel.anchor_top = 0.5
-	panel.anchor_bottom = 0.5
-	panel.offset_left = -panel.size.x / 2
-	panel.offset_right = panel.size.x / 2
-	panel.offset_top = -panel.size.y / 2
-	panel.offset_bottom = panel.size.y / 2
-	parent.add_child(panel)
+	var cc := CenterContainer.new()
+	parent.add_child(cc)
+	Game.full(cc)
+	cc.add_child(panel)
 
 
 func _vbox(panel: Control) -> VBoxContainer:
 	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	box.offset_left = 40
-	box.offset_right = -40
-	box.offset_top = 30
-	box.offset_bottom = -30
+	panel.add_child(box)
+	Game.place(box, [0, 0, 1, 1], [40, 30, -40, -30])
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 14)
-	panel.add_child(box)
 	return box
 
 
@@ -233,10 +210,10 @@ func show_victory(coins: int, total: int, time_s: float, stars: int) -> void:
 	set_controls_visible(false)
 	var o := _overlay_base()
 	o.modulate.a = 0.0
-	var panel := Game.make_panel(Vector2(640, 560))
+	var panel := Game.make_panel(Vector2(620, 500))
 	_center(panel, o)
 	var box := _vbox(panel)
-	box.add_child(Game.make_label("آفرین نقی!", 70, Color(1, 0.86, 0.35), 14))
+	box.add_child(Game.make_label("آفرین نقی!", 60, Color(1, 0.86, 0.35), 14))
 	var star_row := HBoxContainer.new()
 	star_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	star_row.add_theme_constant_override("separation", 10)

@@ -102,6 +102,18 @@ func goto_level() -> void:
 	get_tree().change_scene_to_file("res://scenes/level.tscn")
 
 
+## Sets anchors and offsets explicitly (anchors first, without Godot re-deriving offsets).
+func place(c: Control, anchors: Array, offsets := [0, 0, 0, 0]) -> void:
+	for i in 4:
+		c.set_anchor(i, anchors[i], true, false)
+	for i in 4:
+		c.set_offset(i, offsets[i])
+
+
+func full(c: Control) -> void:
+	place(c, [0, 0, 1, 1])
+
+
 # ---------- small UI factory helpers shared by menus/overlays ----------
 
 func make_label(text: String, size: int, color := Color.WHITE, outline := 10) -> Label:
@@ -127,7 +139,7 @@ func make_button(text: String, size := Vector2(340, 96)) -> TextureButton:
 	b.pivot_offset = size / 2
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var l := make_label(text, int(size.y * 0.38), Color(1, 0.97, 0.85), 8)
-	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	full(l)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(l)
 	b.button_down.connect(func():

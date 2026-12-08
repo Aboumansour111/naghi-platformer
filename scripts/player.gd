@@ -166,6 +166,8 @@ func _physics_process(delta: float) -> void:
 	# camera look-ahead
 	var look := 140.0 if not sprite.flip_h else -60.0
 	camera.position.x = lerpf(camera.position.x, look, delta * 2.0)
+	# keep the camera vertically still for normal jumps; follow only big bounces
+	camera.position.y = minf(360.0, global_position.y + 40.0) - global_position.y
 
 	_update_anim()
 	_update_flash()
