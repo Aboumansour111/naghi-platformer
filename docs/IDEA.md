@@ -39,8 +39,25 @@ cousin's blue pickup truck.
 ## Tech
 - Godot 4.3 (GDScript), GL Compatibility renderer, 1280×720 canvas_items/expand, landscape.
 - Level is data-driven (tables at the top of `scripts/level.gd`).
-- Offline, no ads, no internet permission. Package `ir.mamooli.naghi`, v0.1.0 (code 1).
+- Offline, no ads, no internet permission. Package `ir.mamooli.naghi`, v0.1.1 (code 2).
 - UI font: Vazirmatn (OFL) — Persian shaping/RTL via Godot's TextServerAdvanced.
+
+## Audio (v0.1.1)
+- Music is an ORIGINAL 38.4 s seamless 6/8 loop (dotted-quarter = 100 bpm, 32 bars) with a
+  Mazandarani / northern-Iranian folk feel: bowed kamancheh-like lead (saw partials, delayed
+  vibrato, slides), hammered santur-like arpeggios, dayereh/tombak-like dum/tak/jingle pattern.
+  Dastgah Mahur on D with a middle section in Shur on D (mild koron Eb, -30 cents).
+  It deliberately quotes no existing tune (not Mario, not the Paytakht theme, nothing else).
+- SFX re-made so none resemble Mario's chiptune sounds: rubbery "boing" jump, santur
+  double-strike coin (falling fifth), santur runs for power-up/checkpoint, kamancheh flourish victory.
+- All produced by `tools/synth.py` (numpy + ffmpeg).
+
+## Smoothness (v0.1.1)
+- Physics interpolation on (60 ticks/s, jitter fix 0) so movement is smooth on 90/120 Hz phones;
+  Camera2D follows on physics ticks; teleports call `reset_physics_interpolation()`.
+- Geese: movement only in `_physics_process`; a per-frame procedural waddle (hop/sway/skew) is added
+  to the 2 walk frames; overlap re-check only when the player is near.
+- Coins: one loop animates only on-screen coins (was 76 always-running tweens).
 
 ## QA
 - Headless smoke test + per-pit jump check + auto-play bot that finishes the level (~50–70 s game time) run in CI on every push.

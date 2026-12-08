@@ -82,6 +82,8 @@ func _ready() -> void:
 	camera.position = Vector2(140, -180)
 	camera.position_smoothing_enabled = true
 	camera.position_smoothing_speed = 7.0
+	# follow the body on physics ticks; with physics interpolation on, the view is smoothed per frame
+	camera.process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS
 	camera.limit_top = -120
 	camera.limit_bottom = 720
 	camera.limit_left = 0
@@ -283,6 +285,7 @@ func fell_in_pit() -> void:
 	global_position = spawn_point
 	velocity = Vector2.ZERO
 	invuln = 1.6
+	reset_physics_interpolation()
 	camera.reset_smoothing()
 
 
@@ -290,7 +293,7 @@ func _die() -> void:
 	_dead = true
 	controls_enabled = false
 	sprite.play("hurt")
-	var tw := create_tween()
+	var tw := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tw.tween_property(self, "position:y", position.y - 120, 0.35).set_ease(Tween.EASE_OUT)
 	tw.tween_property(self, "position:y", position.y + 700, 0.8).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func(): died.emit())

@@ -41,6 +41,7 @@ var _fx: Node2D
 var _goal_reached := false
 var _checkpoint_flag: Sprite2D
 var _checkpoint_done := false
+var _coin_sprs: Array[Sprite2D] = []  # spin/bob driven from one loop, only near the camera
 
 
 func _ready() -> void:
@@ -97,6 +98,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_animate_coins()
 	if not finished:
 		elapsed += delta
 		hud.set_time(elapsed)
@@ -105,6 +107,18 @@ func _process(delta: float) -> void:
 		player.camera.offset = Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake))
 	else:
 		player.camera.offset = Vector2.ZERO
+
+
+func _animate_coins() -> void:
+	var cx := player.camera.get_screen_center_position().x
+	var v := Time.get_ticks_msec() * 0.001 * TAU / 1.6
+	for spr in _coin_sprs:
+		var x := spr.get_parent().position.x
+		if absf(x - cx) > 900.0:
+			continue
+		var phase := x * 0.01
+		spr.scale.x = 0.25 + 0.75 * absf(cos(v + phase))
+		spr.position.y = sin(v * 0.5 + phase) * 5.0
 
 
 # ------------------------------------------------------------------ build
@@ -363,11 +377,8 @@ func _add_coin(pos: Vector2) -> void:
 	spr.texture = load("res://assets/sprites/coin.png")
 	a.add_child(spr)
 	_world.add_child(a)
-	var phase := pos.x * 0.01
-	var tw := a.create_tween().set_loops()
-	tw.tween_method(func(v: float):
-		spr.scale.x = 0.25 + 0.75 * absf(cos(v + phase))
-		spr.position.y = sin(v * 0.5 + phase) * 5.0, 0.0, TAU, 1.6)
+	spr.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # animated per frame
+	_coin_sprs.append(spr)
 	a.body_entered.connect(func(b):
 		if b != player or a.get_meta("taken", false):
 			return
@@ -376,7 +387,8 @@ func _add_coin(pos: Vector2) -> void:
 		hud.set_coins(coins)
 		Game.play_sfx("coin", 0.04, -3.0)
 		Effects.burst(_fx, a.position, Color(1.0, 0.86, 0.3), 12, 220.0, 0.45, 0.7, 200.0)
-		tw.kill()
+		_coin_sprs.erase(spr)
+		spr.scale.x = 1.0
 		var t2 := a.create_tween()
 		t2.tween_property(spr, "position:y", -60.0, 0.25).set_ease(Tween.EASE_OUT)
 		t2.parallel().tween_property(spr, "modulate:a", 0.0, 0.25)

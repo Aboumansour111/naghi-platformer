@@ -5,7 +5,7 @@ config_version=5
 
 config/name="نقی معمولی"
 config/description="Naghi Mamooli - a village platformer (level 1 vertical slice)"
-config/version="0.1.0"
+config/version="0.1.1"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 boot_splash/bg_color=Color(0.96, 0.78, 0.5, 1)
@@ -23,6 +23,7 @@ window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
+window/vsync/vsync_mode=1
 
 [gui]
 
@@ -39,6 +40,9 @@ locale/include_text_server_data=true
 [physics]
 
 common/physics_ticks_per_second=60
+common/max_physics_steps_per_frame=4
+common/physics_jitter_fix=0.0
+common/physics_interpolation=true
 
 [rendering]
 

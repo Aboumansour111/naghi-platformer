@@ -12,6 +12,8 @@ var sprite: AnimatedSprite2D
 var area: Area2D
 var ledge_ray: RayCast2D
 var _honk_t := 0.0
+var _walk_phase := 0.0
+var _awake := true
 
 
 func _ready() -> void:
@@ -29,7 +31,7 @@ func _ready() -> void:
 	var f := SpriteFrames.new()
 	f.add_frame("default", load("res://assets/sprites/goose_walk1.png"))
 	f.add_frame("default", load("res://assets/sprites/goose_walk2.png"))
-	f.set_animation_speed("default", 5.0)
+	f.set_animation_speed("default", 5.0)  # matches the 2.5 Hz waddle in _process
 	f.add_animation("squash")
 	f.add_frame("squash", load("res://assets/sprites/goose_squash.png"))
 	sprite.sprite_frames = f
@@ -38,6 +40,9 @@ func _ready() -> void:
 	add_child(sprite)
 	sprite.play("default")
 	sprite.frame = randi() % 2
+	# the sprite gets a per-frame procedural waddle on top of the interpolated body motion
+	sprite.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_walk_phase = randf() * TAU
 
 	area = Area2D.new()
 	area.collision_layer = 0
@@ -53,6 +58,7 @@ func _ready() -> void:
 
 	ledge_ray = RayCast2D.new()
 	ledge_ray.target_position = Vector2(0, 40)
+	ledge_ray.position = Vector2(-40, -10)
 	ledge_ray.collision_mask = 1
 	add_child(ledge_ray)
 	_honk_t = randf_range(1.0, 3.0)
@@ -62,11 +68,13 @@ func _physics_process(delta: float) -> void:
 	if dead:
 		return
 	# sleep when far from the player to save work
-	if player and absf(player.global_position.x - global_position.x) > 1500.0:
+	var dx := absf(player.global_position.x - global_position.x) if player else 0.0
+	_awake = dx <= 1500.0
+	if not _awake:
 		return
 	velocity.y = minf(velocity.y + GRAVITY * delta, 1200.0)
 	velocity.x = dir * SPEED
-	ledge_ray.position = Vector2(dir * 40.0, -10)
+	ledge_ray.position.x = dir * 40.0
 	move_and_slide()
 	if is_on_wall() or (is_on_floor() and not ledge_ray.is_colliding()):
 		dir = -dir
@@ -78,12 +86,25 @@ func _physics_process(delta: float) -> void:
 		var tw := create_tween()
 		tw.tween_property(sprite, "scale", Vector2(1.08, 0.92), 0.08)
 		tw.tween_property(sprite, "scale", Vector2.ONE, 0.15)
-	for b in area.get_overlapping_bodies():
-		_on_body(b)
-		if dead:
-			return
+	# body_entered only fires once; re-check overlaps only when the player is close
+	if dx < 140.0:
+		for b in area.get_overlapping_bodies():
+			_on_body(b)
+			if dead:
+				return
 	if global_position.y > 1000.0:
 		queue_free()
+
+
+func _process(delta: float) -> void:
+	if dead or not _awake:
+		return
+	# procedural waddle between the two walk frames: hop, sway and a soft squash each step
+	_walk_phase = fmod(_walk_phase + delta * TAU * 2.5, TAU * 2.0)
+	var s := sin(_walk_phase)
+	sprite.position.y = 2.0 - absf(s) * 4.0
+	sprite.rotation = s * 0.05
+	sprite.skew = cos(_walk_phase) * 0.04
 
 
 func _on_body(body: Node) -> void:
@@ -99,6 +120,9 @@ func _on_body(body: Node) -> void:
 func squash(by: Node) -> void:
 	dead = true
 	sprite.play("squash")
+	sprite.position = Vector2(0, 2)
+	sprite.rotation = 0.0
+	sprite.skew = 0.0
 	sprite.scale = Vector2(1.3, 0.7)
 	var tw := create_tween()
 	tw.tween_property(sprite, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK)
