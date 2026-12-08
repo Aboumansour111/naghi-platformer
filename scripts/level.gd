@@ -12,13 +12,13 @@ const GROUND_TOP_INSET := 28.0  # distance from the ground tile's top edge to th
 const LEVEL_END := 11700.0
 
 # Solid ground segments [x_from, x_to]; gaps between them are pits.
-const GROUND := [[0, 1950], [2200, 3550], [3800, 5300], [5550, 7400], [7650, 9700], [9950, 11700]]
+const GROUND := [[0, 1950], [2160, 3550], [3800, 5300], [5510, 7400], [7650, 9700], [9910, 11700]]
 # One-way floating grass platforms [center_x, top_y].
 const PLATFORMS := [[1720, 420], [3675, 470], [4020, 450], [4330, 330], [7525, 460], [9220, 430], [9480, 320]]
 # Rock pillars standing on the ground [center_x]; optional sheep on top.
 const PILLARS := [[2520, true], [6820, false], [7120, true], [10700, false]]
 # Crates [center_x, stack_height].
-const CRATES := [[900, 1], [1150, 1], [1246, 2], [2370, 1], [5120, 1], [5216, 2], [10350, 1], [10446, 2], [10542, 3]]
+const CRATES := [[900, 1], [1150, 1], [1246, 2], [2370, 1], [5020, 1], [5116, 2], [10350, 1], [10446, 2], [10542, 3]]
 # Floating brick blocks [center_x, top_y] (solid).
 const BRICKS := [[3000, 370], [3110, 370], [3220, 370], [8000, 519], [8110, 519], [8110, 438], [8220, 519], [8220, 438], [8220, 357], [8330, 519], [8330, 438], [8440, 519]]
 const GEESE := [1520, 2900, 3250, 4450, 4700, 4950, 6200, 6550, 8700, 8950, 9100, 10150, 10900]
@@ -308,7 +308,7 @@ func _build_coins() -> void:
 	# floating platform
 	for i in 3:
 		pts.append(Vector2(1650 + i * 70, 360))
-	_arc(pts, 2075, GY - 140, 3, 90.0)       # pit 1
+	_arc(pts, 2055, GY - 140, 3, 90.0)       # pit 1
 	# sheep bounce reward (high)
 	for i in 6:
 		pts.append(Vector2(2420 + i * 70, 150))
@@ -319,7 +319,7 @@ func _build_coins() -> void:
 		pts.append(Vector2(3960 + i * 60, 390))
 	for i in 5:
 		pts.append(Vector2(4500 + i * 80, GY - 60))
-	_arc(pts, 5425, GY - 150, 3, 90.0)       # pit 3
+	_arc(pts, 5405, GY - 150, 3, 90.0)       # pit 3
 	for i in 4:
 		pts.append(Vector2(6250 + i * 70, GY - 60))
 	for i in 3:
@@ -333,7 +333,7 @@ func _build_coins() -> void:
 		pts.append(Vector2(9160 + i * 60, 370))
 	for i in 3:
 		pts.append(Vector2(9420 + i * 60, 260))
-	_arc(pts, 9825, GY - 170, 4, 80.0)       # pit 5
+	_arc(pts, 9805, GY - 170, 4, 80.0)       # pit 5
 	for i in 6:
 		pts.append(Vector2(10500 + i * 70, 270 - (40 if i < 3 else 0)))
 	for i in 4:

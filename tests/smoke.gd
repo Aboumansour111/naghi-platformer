@@ -18,7 +18,7 @@ func _ready() -> void:
 
 
 func _wait(sec: float) -> void:
-	await get_tree().create_timer(sec, true, false, true).timeout
+	await get_tree().create_timer(sec, true, false, false).timeout
 
 
 func _shot(name: String) -> void:
@@ -92,6 +92,13 @@ func _run() -> void:
 	await _wait(0.4)
 	await _shot("04_tea_powerup")
 
+	# sheep + geese area for a screenshot
+	player.global_position = Vector2(2250, level.GY - 10)
+	player.velocity = Vector2.ZERO
+	player.camera.reset_smoothing()
+	await _wait(0.6)
+	await _shot("06_sheep_geese")
+
 	# goal
 	player.global_position = Vector2(level.GOAL_X - 300, level.GY - 20)
 	player.velocity = Vector2.ZERO
@@ -104,9 +111,105 @@ func _run() -> void:
 	_check(Game.last_result.has("stars"), "no level result")
 	await _shot("05_victory")
 
+	if shots_dir == "":
+		await _bot_playthrough()
+
 	if _fail == "":
 		print("SMOKE OK result=", Game.last_result)
 		get_tree().quit(0)
 	else:
 		print("SMOKE FAIL: ", _fail)
 		get_tree().quit(1)
+
+
+## Simple auto-player: holds right and jumps at pits, walls and geese. Damage is
+## disabled so this only checks the level geometry can be completed.
+func _bot_playthrough() -> void:
+	Game.goto_level()
+	await _wait(0.6)
+	var level := get_tree().current_scene
+	var player: CharacterBody2D = level.player
+	Engine.time_scale = 4.0
+	# deterministic pit-jump check: run up to each pit edge and jump late
+	for i in range(level.GROUND.size() - 1):
+		var edge: float = level.GROUND[i][1]
+		player.global_position = Vector2(edge - 110, level.GY - 5)
+		player.velocity = Vector2(player.RUN_SPEED, 0)
+		player.spawn_point = player.global_position
+		var h0: int = player.hearts
+		Input.action_press("move_right")
+		var frames := 0
+		while player.global_position.x < edge - 22 and frames < 600:
+			frames += 1
+			player.invuln = 5.0
+			if player.is_on_wall() and player.is_on_floor():
+				Input.action_press("jump")
+			elif player.velocity.y > 0.0:
+				Input.action_release("jump")
+			await get_tree().physics_frame
+		Input.action_release("jump")
+		await get_tree().physics_frame
+		Input.action_press("jump")
+		player.invuln = 5.0
+		await _wait(0.5)
+		Input.action_release("jump")
+		await _wait(0.6)
+		Input.action_release("move_right")
+		var ok: bool = player.hearts == h0 and player.global_position.x > level.GROUND[i + 1][0]
+		print("PIT ", i + 1, " edge=", edge, " cleared=", ok, " landed_x=", int(player.global_position.x))
+		_check(ok, "pit %d not jumpable" % (i + 1))
+		player.hearts = 3
+		await _wait(0.3)
+	player.global_position = Vector2(220, level.GY - 5)
+	player.spawn_point = player.global_position
+	player.velocity = Vector2.ZERO
+	await _wait(0.3)
+	Input.action_press("move_right")
+	var t := 0.0
+	var holding := 0.0
+	var last_x := 0.0
+	var stuck := 0.0
+	var falls := [0]
+	player.hurt.connect(func(_h):
+		falls[0] += 1
+		print("BOT hurt at x=", int(player.global_position.x), " hearts=", player.hearts))
+	while t < 150.0 and not level.finished:
+		await get_tree().physics_frame
+		var dt := get_physics_process_delta_time()
+		t += dt
+		player.invuln = 5.0
+		if player.hearts < 3:
+			player.hearts = 3
+		var x := player.global_position.x
+		var want := false
+		if player.is_on_floor():
+			var ahead := x + 60.0
+			var over_pit := true
+			for seg in level.GROUND:
+				if ahead >= seg[0] and ahead <= seg[1]:
+					over_pit = false
+			if over_pit or player.is_on_wall():
+				want = true
+			for g in get_tree().get_nodes_in_group("geese"):
+				if is_instance_valid(g) and g.global_position.x - x > 0 and g.global_position.x - x < 170 and absf(g.global_position.y - player.global_position.y) < 60:
+					want = true
+		if want and holding <= 0.0:
+			Input.action_press("jump")
+			holding = 0.5
+		if holding > 0.0:
+			holding -= dt
+			if holding <= 0.0:
+				Input.action_release("jump")
+		if absf(x - last_x) < 0.5:
+			stuck += dt
+		else:
+			stuck = 0.0
+		last_x = x
+		_check(stuck < 6.0, "bot stuck at x=%d" % int(x))
+		if stuck >= 6.0:
+			break
+	Input.action_release("move_right")
+	Input.action_release("jump")
+	Engine.time_scale = 1.0
+	print("BOT finished=", level.finished, " x=", int(player.global_position.x), " game_time=", snappedf(t, 0.1), "s coins=", level.coins, "/", level.total_coins, " falls=", falls[0])
+	_check(level.finished, "bot could not reach the goal")

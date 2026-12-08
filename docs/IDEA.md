@@ -16,7 +16,7 @@ cousin's blue pickup truck.
   platforms, wooden crates, clay bricks, gold coins, glowing tea glass (استکان چای).
 
 ## Core loop (level 1, ~60–90 s)
-- Run right, collect gold coins (76 in level 1), avoid pits.
+- Run right, collect gold coins (76 in level 1), jump 5 pits (≈210–250 px; two have a floating platform).
 - **Geese** patrol the ground: stomp from above to squash them (screen shake + bounce),
   touching them from the side costs a heart.
 - **Sheep** stand on rock pillars: landing on a sheep's back is a super bounce to
@@ -41,6 +41,9 @@ cousin's blue pickup truck.
 - Level is data-driven (tables at the top of `scripts/level.gd`).
 - Offline, no ads, no internet permission. Package `ir.mamooli.naghi`, v0.1.0 (code 1).
 - UI font: Vazirmatn (OFL) — Persian shaping/RTL via Godot's TextServerAdvanced.
+
+## QA
+- Headless smoke test + per-pit jump check + auto-play bot that finishes the level (~50–70 s game time) run in CI on every push.
 
 ## Future ideas (not built yet)
 - More levels: rice paddies, the bazaar, Tehran rooftops; boss = rival باجناق.
