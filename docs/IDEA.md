@@ -106,7 +106,7 @@ Status: level 2 complete, CI green (bot finishes both levels).
 - Analysis (`tools/analyze_music.py`, magnitude-spectrum metrics, 44.1 kHz):
   before: 38.4 s, peak 0.65, centroid 1963 Hz (review measured 2126), 1–2.6 kHz share 23.9 %, bass 20–120 Hz 7.3 %, seam RMS ratio 2.33;
   after: 76.8 s, peak 0.86, 0 clipped, centroid 1681 Hz, 1–2.6 kHz 10.3 %, bass 29.2 %, seam ratio 1.03.
-- Game: music on/off + SFX on/off (main menu top-right and pause menu), saved in `user://progress.cfg [settings]`;
+- Game: music on/off + SFX on/off (main menu top-left and pause menu), saved in `user://progress.cfg [settings]`;
   menu music at −15 dB vs −9 dB in levels; music ducks ~4 dB under each SFX.
 ### Geese smoothness
 - Goose hop/sway/squash and the honk squash are computed on physics ticks; the sprite now INHERITS physics

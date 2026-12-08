@@ -86,7 +86,7 @@ func _ready() -> void:
 
 	var snd := Game.make_sound_toggles(Vector2(200, 64))
 	snd.name = "SoundToggles"
-	Game.place(snd, [1, 0, 1, 0], [-440, 12, -16, 80])
+	Game.place(snd, [0, 0, 0, 0], [12, 40, 436, 104])  # top-left, under the version (clear of the title)
 	add_child(snd)
 
 	Game.play_music(true)
