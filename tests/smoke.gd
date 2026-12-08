@@ -174,10 +174,13 @@ func _run() -> void:
 
 	await _goose_edge_check()
 	await _level2_checks()
+	await _level3_checks()
+	await _brick_rule_check()
 
 	if shots_dir == "":
 		await _bot_playthrough(1)
 		await _bot_playthrough(2)
+		await _bot_playthrough(3)
 
 	if _fail == "":
 		print("GEESE max turns in any 1 s window (all levels): ", _max_goose_turns)
@@ -284,8 +287,70 @@ func _level2_checks() -> void:
 	Input.action_release("move_right")
 	_check(level.finished, "level 2 victory not triggered")
 	await _wait(2.4)
-	_check(level.hud.find_child("NextButton", true, false) == null, "next button shown on last level")
+	_check(level.hud.find_child("NextButton", true, false) != null, "next button missing after level 2")
+	_check(Game.unlocked >= 3, "level 3 not unlocked after level 2")
 	await _shot("10_level2_victory")
+
+
+## v0.1.3 level 3 "bazaar": awning spring, moving cart, last-level victory, brick rule.
+func _level3_checks() -> void:
+	Game.goto_level(3)
+	await _wait(1.0)
+	var level := get_tree().current_scene
+	_check(level != null and level.name == "Level" and Game.current_level == 3, "level 3 not loaded")
+	var player: CharacterBody2D = level.get("player")
+	_check(player != null, "level 3 player missing")
+	if player == null:
+		return
+	print("LEVEL3 coins total=", level.total_coins, " geese=", level.GEESE.size())
+	_check(level.total_coins >= 80, "level 3 too few coins: %d" % level.total_coins)
+	await _shot("11_level3_start")
+	# awning spring: drop onto the first awning, must launch far higher than a normal jump
+	var aw: Array = level.AWNINGS[0]
+	_place(player, Vector2(aw[0], aw[1] - 120))
+	var min_y := 9999.0
+	for k in 70:
+		await get_tree().physics_frame
+		min_y = minf(min_y, player.global_position.y)
+	print("LEVEL3 awning bounce: min_y=", int(min_y), " awning_top=", aw[1])
+	_check(min_y < aw[1] - 330, "awning did not spring (min_y=%d)" % int(min_y))
+	# hand cart moves and carries the hero
+	var carts := get_tree().get_nodes_in_group("carts")
+	_check(carts.size() == level.CARTS.size(), "carts missing")
+	if carts.size() > 0:
+		var c: Node2D = carts[0]
+		await _wait(0.2)
+		_place(player, c.global_position + Vector2(0, -40))
+		await _wait(0.5)
+		var x0 := player.global_position.x
+		var cx0 := c.global_position.x
+		await _wait(0.6)
+		print("LEVEL3 cart: cart dx=", int(c.global_position.x - cx0), " hero dx=", int(player.global_position.x - x0), " on_floor=", player.is_on_floor())
+		_check(absf(c.global_position.x - cx0) > 20.0, "cart does not move")
+		_check(absf((player.global_position.x - x0) - (c.global_position.x - cx0)) < 25.0, "cart does not carry the hero")
+	await _shot("12_level3_cart")
+	# goal of the last level: no next-level button
+	_place(player, Vector2(level.GOAL_X - 300, level.GY - 20))
+	Input.action_press("move_right")
+	await _wait(2.0)
+	Input.action_release("move_right")
+	_check(level.finished, "level 3 victory not triggered")
+	await _wait(2.4)
+	_check(level.hud.find_child("NextButton", true, false) == null, "next button shown on last level")
+	await _shot("13_level3_victory")
+
+
+## rule kept since 0.1.1: no brick right above the run-up of a pit (>= 150 px clear before the edge)
+func _brick_rule_check() -> void:
+	for n in range(1, Game.LEVEL_COUNT + 1):
+		Game.goto_level(n)
+		await _wait(0.4)
+		var level := get_tree().current_scene
+		for i in range(level.GROUND.size() - 1):
+			var edge: float = level.GROUND[i][1]
+			for b in level.BRICKS:
+				_check(not (b[0] + 55.0 > edge - 110.0 - 150.0 and b[0] - 55.0 < edge + 20.0),
+					"L%d brick at x=%d over the run-up of pit %d" % [n, b[0], i + 1])
 
 
 ## Simple auto-player: holds right and jumps at pits, walls and geese. Damage is

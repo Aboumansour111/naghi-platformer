@@ -38,6 +38,10 @@ var COIN_BRICKS: Array = []
 var SECRETS: Array = []
 # Sticky paddy mud on the ground [x_from, x_to]: slows Naghi down.
 var MUD: Array = []
+# v0.1.3 (level 3 bazaar): shop awnings = springy one-way platforms [center_x, top_y]
+var AWNINGS: Array = []
+# hand carts = moving one-way platforms [x_from, x_to, top_y, seconds_one_way]
+var CARTS: Array = []
 var FAR_BG := "res://assets/bg/bg_far.jpg"
 var MID_TINT := Color(0.92, 0.95, 1.0)
 var START_TOAST := "برو که رفتیم!"
@@ -92,6 +96,10 @@ func _ready() -> void:
 		_add_mud(m[0], m[1])
 	for t in TEA:
 		_add_tea(t)
+	for a in AWNINGS:
+		_add_awning(a[0], a[1])
+	for c in CARTS:
+		_add_cart(c[0], c[1], c[2], c[3])
 	_add_checkpoint()
 	_add_goal()
 	_add_walls()
@@ -353,6 +361,102 @@ func _add_sheep(feet: Vector2) -> void:
 			var tw := spr.create_tween()
 			tw.tween_property(spr, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 			spawn_puff(feet + Vector2(0, -70), 1.2))
+
+
+## Shop awning: a striped canvas roof; landing on it from above launches Naghi high.
+func _add_awning(cx: float, top: float) -> void:
+	const W := 210.0
+	var body := StaticBody2D.new()
+	body.position = Vector2(cx, top)
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(W, 18)
+	cs.shape = r
+	cs.position = Vector2(0, 9)
+	cs.one_way_collision = true
+	body.add_child(cs)
+	var vis := Node2D.new()
+	body.add_child(vis)
+	# poles down to the ground so it reads as a stall
+	for sx in [-W / 2 + 14, W / 2 - 14]:
+		var pole := Line2D.new()
+		pole.points = PackedVector2Array([Vector2(sx, 10), Vector2(sx, GY - top)])
+		pole.width = 9
+		pole.default_color = Color(0.42, 0.26, 0.13)
+		body.add_child(pole)
+		body.move_child(pole, 0)
+	var n := 7
+	var sw := W / n
+	for i in n:
+		var stripe := Polygon2D.new()
+		var x0 := -W / 2 + i * sw
+		stripe.polygon = PackedVector2Array([Vector2(x0 + 6, -14), Vector2(x0 + sw + 6, -14),
+			Vector2(x0 + sw, 16), Vector2(x0 + sw * 0.5, 26), Vector2(x0, 16)])
+		stripe.color = Color(0.86, 0.2, 0.17) if i % 2 == 0 else Color(0.98, 0.93, 0.8)
+		vis.add_child(stripe)
+	var edge := Line2D.new()
+	edge.points = PackedVector2Array([Vector2(-W / 2 + 6, -14), Vector2(W / 2 + 6, -14)])
+	edge.width = 6
+	edge.default_color = Color(0.45, 0.12, 0.08)
+	vis.add_child(edge)
+	_world.add_child(body)
+	var area := Area2D.new()
+	area.collision_layer = 0
+	area.collision_mask = 2
+	var acs := CollisionShape2D.new()
+	var ar := RectangleShape2D.new()
+	ar.size = Vector2(W - 20, 16)
+	acs.shape = ar
+	acs.position = Vector2(0, -10)
+	area.add_child(acs)
+	body.add_child(area)
+	area.body_entered.connect(func(b):
+		if b == player and player.velocity.y >= 0.0:
+			player.spring_bounce(1.28)
+			Game.play_sfx("jump", 0.1, 0.0)
+			vis.scale = Vector2(1.12, 0.6)
+			var tw := vis.create_tween()
+			tw.tween_property(vis, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT))
+	body.add_to_group("awnings")
+
+
+## Hand cart: a wooden cart that rolls back and forth; Naghi rides on it (AnimatableBody2D).
+func _add_cart(x_from: float, x_to: float, top: float, secs: float) -> void:
+	var cart := AnimatableBody2D.new()
+	cart.sync_to_physics = true
+	cart.position = Vector2(x_from, top)
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(190, 20)
+	cs.shape = r
+	cs.position = Vector2(0, 10)
+	cs.one_way_collision = true
+	cart.add_child(cs)
+	var bed := Sprite2D.new()
+	bed.texture = load("res://assets/sprites/crate.png")
+	bed.scale = Vector2(2.0, 0.55)
+	bed.position = Vector2(0, 26)
+	cart.add_child(bed)
+	for wx in [-62, 62]:
+		var wheel := Polygon2D.new()
+		var pts := PackedVector2Array()
+		for k in 14:
+			pts.append(Vector2(cos(k * TAU / 14), sin(k * TAU / 14)) * 22)
+		wheel.polygon = pts
+		wheel.color = Color(0.3, 0.18, 0.09)
+		wheel.position = Vector2(wx, 62)
+		var hub := Polygon2D.new()
+		hub.polygon = PackedVector2Array([Vector2(-6, -6), Vector2(6, -6), Vector2(6, 6), Vector2(-6, 6)])
+		hub.color = Color(0.75, 0.6, 0.3)
+		wheel.add_child(hub)
+		cart.add_child(wheel)
+	_world.add_child(cart)
+	cart.add_to_group("carts")
+	var tw := cart.create_tween().set_loops().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.tween_property(cart, "position:x", x_to, secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_interval(0.5)
+	tw.tween_property(cart, "position:x", x_from, secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_interval(0.5)
 
 
 func _add_block(tex_path: String, center: Vector2, size: Vector2) -> void:

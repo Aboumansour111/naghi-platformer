@@ -8,7 +8,7 @@ var sfx: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var music_player: AudioStreamPlayer
 var last_result: Dictionary = {}
-const LEVEL_COUNT := 2
+const LEVEL_COUNT := 3
 const SAVE_PATH := "user://progress.cfg"
 var current_level := 1
 var unlocked := 1
@@ -42,7 +42,7 @@ func _ready() -> void:
 	if cfg.load(SAVE_PATH) == OK:
 		unlocked = clampi(int(cfg.get_value("progress", "unlocked", 1)), 1, LEVEL_COUNT)
 		for n in range(1, LEVEL_COUNT + 1):
-			var b = cfg.get_value("best", "level%d" % n, null)
+			var b = cfg.get_value("best", "level%d" % n, {})
 			if b is Dictionary:
 				best[n] = b
 		music_on = bool(cfg.get_value("settings", "music", true))

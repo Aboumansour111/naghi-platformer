@@ -161,6 +161,20 @@ Status: level 2 complete, CI green (bot finishes both levels).
   boom), low-pass 6 kHz, soft-clip, peak 0.84, 0 clipped, 44.1 kHz stereo, Vorbis q4 (~0.9 MB).
 - `tools/synth.py` now builds SFX only (old synth music only with `old-music`).
 
+### Level 3 «بازار» (scripts/level3.gd + scenes/level3.tscn, LEVEL_COUNT = 3)
+- Covered bazaar of a northern town; one new painted image `assets/bg/bg_far_bazaar.jpg` (mirrored to tile
+  seamlessly); hills layer hidden (MID_TINT alpha 0); crates read as goods.
+- New mechanics (generic tables in level.gd): `AWNINGS [cx, top]` striped shop awnings = one-way spring
+  platforms (`player.spring_bounce(1.28)`, ~425 px rise), and `CARTS [x_from, x_to, top, secs]` hand carts =
+  one-way AnimatableBody2D platforms on a physics tween (carry the hero).
+- Teach-then-test: awning 1 + cart 1 on safe ground (coin column / coin line), then awning 2 lifts to a 12-coin
+  sky path over pit 2, carts roll over pits 1, 3, 5 as the safe slow way. Sheep stall, brick pyramid + tea,
+  two secret blocks, goose parade, stair climb + jump-off trail before the truck. 17 geese, 100 coins,
+  checkpoint 5850. Unlocks after level 2; menu builds level buttons + records in a loop.
+- Smoke: awning spring height, cart moves and carries the hero, last-level victory has no Next button,
+  level 2 victory unlocks 3, brick rule (no brick within 150 px of any pit run-up) for all levels, bot reaches
+  the truck in level 3. Crow enemy not built (budget).
+
 ## Future ideas (not built yet)
 - More levels: rice paddies, the bazaar, Tehran rooftops; boss = rival باجناق.
 - Wrestling-move special (grab & throw a goose), collectible "junk treasures".

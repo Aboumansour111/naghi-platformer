@@ -52,8 +52,10 @@ func _ready() -> void:
 	var title := Game.make_label(Game.title(), 112, Color(1.0, 0.86, 0.35), 18)
 	box.add_child(title)
 	var sub_text := "مرحلهٔ ۱ — روستای سرسبز"
-	if Game.unlocked >= 2:
-		sub_text = "%s مرحله — روستا و شالیزار" % Game.fa(Game.LEVEL_COUNT)
+	if Game.unlocked >= 3:
+		sub_text = "%s مرحله — روستا، شالیزار و بازار" % Game.fa(Game.LEVEL_COUNT)
+	elif Game.unlocked >= 2:
+		sub_text = "مرحلهٔ ۱ و ۲ — روستا و شالیزار"
 	var sub := Game.make_label(sub_text, 38, Color(1, 0.98, 0.9), 10)
 	sub.name = "Subtitle"
 	box.add_child(sub)
@@ -67,14 +69,17 @@ func _ready() -> void:
 	box.add_child(play)
 	if Game.best.has(1):
 		box.add_child(Game.make_label(Game.best_text(1), 24, Color(1, 0.95, 0.75), 6))
-	if Game.unlocked >= 2:
-		var l2 := Game.make_button("مرحلهٔ ۲: شالیزار", Vector2(340, 80))
-		l2.name = "Level2Button"
-		l2.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		l2.pressed.connect(func(): Game.goto_level(2))
-		box.add_child(l2)
-		if Game.best.has(2):
-			box.add_child(Game.make_label(Game.best_text(2), 24, Color(1, 0.95, 0.75), 6))
+	const LEVEL_NAMES := {2: "مرحلهٔ ۲: شالیزار", 3: "مرحلهٔ ۳: بازار"}
+	for n in range(2, Game.LEVEL_COUNT + 1):
+		if Game.unlocked < n:
+			break
+		var lb := Game.make_button(LEVEL_NAMES.get(n, "مرحلهٔ %s" % Game.fa(n)), Vector2(340, 80))
+		lb.name = "Level%dButton" % n
+		lb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		lb.pressed.connect(func(): Game.goto_level(n))
+		box.add_child(lb)
+		if Game.best.has(n):
+			box.add_child(Game.make_label(Game.best_text(n), 24, Color(1, 0.95, 0.75), 6))
 
 	var hint := Game.make_label("سکه جمع کن، روی غازها بپر، چای بخور و به وانت برس!", 26, Color(1, 1, 1, 0.95), 7)
 	Game.place(hint, [0, 1, 1, 1], [0, -60, 0, -14])

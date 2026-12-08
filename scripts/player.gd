@@ -280,6 +280,12 @@ func super_bounce() -> void:
 	_squash(Vector2(0.75, 1.3))
 
 
+## Shop awning spring (level 3): stronger than the sheep, never weaker than a normal jump.
+func spring_bounce(mult: float) -> void:
+	velocity.y = JUMP_VELOCITY * mult
+	_squash(Vector2(0.7, 1.35))
+
+
 func _squash(s: Vector2) -> void:
 	_sq = s
 	_sq_t = 0.0
