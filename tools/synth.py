@@ -1,62 +1,86 @@
-"""Procedural audio for Naghi Mamooli (v0.1.1). Run: python3 tools/synth.py
-Everything here is ORIGINAL: no melody or sound is copied from any game, show or song.
-Music: a northern-Iranian (Mazandarani) folk-flavoured 6/8 loop - bowed kamancheh-like lead,
-hammered santur-like arpeggios, dayereh/tombak-like percussion. Mahur on D, middle part in
-Shur on D with a mild koron Eb (about -30 cents)."""
-import numpy as np, wave, subprocess, os
-SR = 22050
+"""Procedural audio for Naghi Mamooli (v0.1.2). Run: python3 tools/synth.py
+Everything here is ORIGINAL: no melody or sound is copied from any game, show or song
+(no Mario, no Paytakht theme).
+Music: a northern-Iranian (Mazandarani) folk-flavoured 6/8 loop - warm bowed kamancheh-like lead,
+hammered santur-like arpeggios, a soft bass, dayereh/tombak-like percussion, light Schroeder reverb.
+Mahur on D, middle parts in Shur on D with a mild koron Eb (about -30 cents).
+v0.1.2: 44.1 kHz stereo, darker lead (harmonics 1-5 + sine body, lowpass 1.8 kHz), real bass,
+two passes (~77 s) with a second B section, drops/builds and varied percussion, seamless loop
+(rendered with wrap=False, reverb computed circularly, short crossfade of the tail onto the start).
+Check with: python3 tools/analyze_music.py assets/audio/music.ogg"""
+import numpy as np, wave, subprocess, os, sys
+from scipy.signal import lfilter
+SR = 44100
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "audio")
 rng = np.random.default_rng(7)
 
 def m2f(m): return 440.0 * 2 ** ((m - 69) / 12.0)
 
 def lowpass(x, fc):
-    a = np.exp(-2 * np.pi * fc / SR); y = np.empty_like(x); s = 0.0
-    for i in range(len(x)): s = (1 - a) * x[i] + a * s; y[i] = s
-    return y
+    """one-pole lowpass"""
+    a = np.exp(-2 * np.pi * fc / SR)
+    return lfilter([1 - a], [1, -a], x)
+
+def lp2(x, fc):  # two poles = gentler but steeper roll-off
+    return lowpass(lowpass(x, fc), fc)
 
 def adsr(n, a, d, s, r):
-    e = np.full(n, s); ia, idd, ir = int(a*SR), int(d*SR), int(r*SR)
+    e = np.full(n, float(s)); ia, idd, ir = int(a*SR), int(d*SR), int(r*SR)
     ia = min(ia, n); e[:ia] = np.linspace(0, 1, ia, endpoint=False)
     k = min(idd, n - ia); e[ia:ia+k] = np.linspace(1, s, k, endpoint=False)
     if ir > 0 and ir < n: e[n-ir:] *= np.linspace(1, 0, ir)
     return e
 
-def santur(f, dur, vol=0.3):
+def santur(f, dur, vol=0.3, bright=1.0):
     """hammered dulcimer: doubled detuned strings, slightly inharmonic partials, fast decay."""
     n = int(dur * SR); t = np.arange(n) / SR; w = np.zeros(n)
-    for k, amp in [(1, 1.0), (2, 0.55), (3, 0.3), (4, 0.18), (5, 0.08)]:
+    for k, amp in [(1, 1.0), (2, 0.5 * bright), (3, 0.25 * bright), (4, 0.12 * bright), (5, 0.05 * bright)]:
         fk = f * k * (1 + 0.0008 * k * k)
+        if fk > 7000: continue
         for det in (-0.6, 0.6):
             w += amp * np.sin(2 * np.pi * (fk + det) * t) * np.exp(-t * (3.5 + 2.2 * k))
-    hit = rng.uniform(-1, 1, n) * np.exp(-t * 300) * 0.25
+    hit = lowpass(rng.uniform(-1, 1, n), 4000) * np.exp(-t * 300) * 0.25
     return (w * 0.5 + hit) * np.minimum(1, t / 0.002) * vol
 
-def bowed(notes, vol=0.32):
-    """kamancheh-like lead: band-limited saw-ish tone, delayed vibrato, glissando into notes,
-    bow-pressure swells. notes = [(midi or None, seconds)]"""
-    n = int(sum(d for _, d in notes) * SR); f = np.zeros(n); amp = np.zeros(n); vib = np.zeros(n)
+def bowed(notes, vol=0.25):
+    """kamancheh-like lead: harmonics 1-5 (rolloff 0.85) + warm sine body at the fundamental,
+    delayed vibrato, glissando into notes, bow swells, lowpass ~1.8 kHz. notes = [(midi|None, s)]"""
+    n = int(round(sum(d for _, d in notes) * SR)); f = np.zeros(n); amp = np.zeros(n); vib = np.zeros(n)
     i = 0; prev = None
     for m, d in notes:
-        k = int(d * SR)
+        k = int(round(d * SR)); k = min(k, n - i)
         if m is None:
             prev = None; i += k; continue
         tgt = m2f(m); seg = np.full(k, tgt)
-        if prev is not None:  # slide from previous note
+        if prev is not None:
             g = min(int(0.045 * SR), k // 3)
             seg[:g] = np.geomspace(prev, tgt, g)
         f[i:i+k] = seg
         tt = np.arange(k) / SR
-        vib[i:i+k] = np.clip((tt - 0.12) / 0.15, 0, 1) * 0.011
-        amp[i:i+k] = adsr(k, 0.03, 0.08, 0.8, min(0.05, d * 0.3)) * (1 + 0.12 * np.sin(np.pi * tt / max(d, 0.01)))
+        vib[i:i+k] = np.clip((tt - 0.12) / 0.15, 0, 1) * 0.010
+        amp[i:i+k] = adsr(k, 0.035, 0.08, 0.8, min(0.06, d * 0.3)) * (1 + 0.10 * np.sin(np.pi * tt / max(d, 0.01)))
         prev = tgt; i += k
+    f[f == 0] = 300.0
     t = np.arange(n) / SR
-    f = f * (1 + vib * np.sin(2 * np.pi * 5.6 * t))
+    f = f * (1 + vib * np.sin(2 * np.pi * 5.4 * t))
     ph = 2 * np.pi * np.cumsum(f) / SR
-    w = sum(np.sin(k * ph) / k * (0.9 ** k) for k in range(1, 9))
-    w += rng.uniform(-1, 1, n) * 0.04  # bow noise
-    w = lowpass(w, 2600)
+    w = sum(np.sin(k * ph) / k * (0.85 ** k) for k in range(1, 6))
+    w = w + 0.15 / 0.25 * np.sin(ph) * 0.85          # warm sine body (~0.15 of the 0.25 lead)
+    w += lp2(rng.uniform(-1, 1, n), 2500) * 0.05     # soft bow noise
+    w = lp2(w, 1800)
     return w * amp * vol
+
+def bass(notes, vol=0.25):
+    """soft triangle-ish bass (fundamental + a little 3rd harmonic), plucked-sustain envelope"""
+    n = int(round(sum(d for _, d in notes) * SR)); out = np.zeros(n); i = 0
+    for m, d in notes:
+        k = min(int(round(d * SR)), n - i)
+        if m is not None:
+            t = np.arange(k) / SR; fr = m2f(m)
+            w = np.sin(2 * np.pi * fr * t) - np.sin(2 * np.pi * 3 * fr * t) / 9 * 0.6
+            out[i:i+k] = w * np.minimum(1, t / 0.012) * (0.35 + 0.65 * np.exp(-t * 4)) * adsr(k, 0, 0, 1, min(0.05, d * 0.3))
+        i += k
+    return lowpass(out, 400) * vol
 
 def dum(vol=0.6):
     n = int(0.22 * SR); t = np.arange(n) / SR
@@ -65,16 +89,16 @@ def dum(vol=0.6):
 
 def tak(vol=0.35):
     n = int(0.08 * SR); t = np.arange(n) / SR
-    x = rng.uniform(-1, 1, n); x = x - lowpass(x, 1200)
+    x = rng.uniform(-1, 1, n); x = x - lowpass(x, 1200); x = lowpass(x, 6000)
     return (x * 0.8 + 0.4 * np.sin(2 * np.pi * 820 * t)) * np.exp(-t * 60) * vol
 
 def jingle(vol=0.12):
     n = int(0.12 * SR); t = np.arange(n) / SR
-    x = rng.uniform(-1, 1, n); x = x - lowpass(x, 5000)
-    return x * np.exp(-t * 35) * vol
+    x = rng.uniform(-1, 1, n); x = x - lowpass(x, 4000); x = lp2(x, 7000)
+    return x * np.exp(-t * 35) * vol * 1.6
 
 def place(buf, x, at, wrap=True):
-    i = int(at * SR) % len(buf); e = i + len(x)
+    i = int(round(at * SR)) % len(buf); e = i + len(x)
     if e <= len(buf): buf[i:e] += x
     else:
         k = len(buf) - i; buf[i:] += x[:k]
@@ -84,10 +108,12 @@ def norm(x, peak=0.89):
     return x / max(1e-9, np.abs(x).max()) * peak
 
 def save(name, x, q=2):
-    x = norm(x); d = (x * 32767).astype(np.int16)
+    x = norm(x); stereo = x.ndim == 2
+    d = (x * 32767).astype(np.int16)
     wav = f"/tmp/{name}.wav"
     with wave.open(wav, "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(d.tobytes())
+        w.setnchannels(2 if stereo else 1); w.setsampwidth(2); w.setframerate(SR)
+        w.writeframes(d.tobytes())
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "libvorbis", "-q:a", str(q),
                     os.path.join(OUT, name + ".ogg")], check=True)
 
@@ -96,6 +122,33 @@ def mix(*xs):
     n = max(len(x) for x in xs); o = np.zeros(n)
     for x in xs: o[:len(x)] += x
     return o
+
+def _circ_comb(x, D, g, lp=0.3):
+    """feedback comb with damping, run on a block-recursive basis (vectorised per D samples)"""
+    y = np.zeros(len(x) + D); s = 0.0
+    for k in range(0, len(x), D):
+        prev = y[k:k+D]          # y[n-D]
+        seg = x[k:k+D] + g * prev[:len(x[k:k+D])]
+        y[k+D:k+D+len(seg)] = seg
+    return y[D:D+len(x)]
+
+def _allpass(x, D, g=0.5):
+    y = np.zeros(len(x)); xd = np.concatenate([np.zeros(D), x])[:len(x)]
+    for k in range(0, len(x), D):
+        e = min(k + D, len(x))
+        yd = y[k-D:e-D] if k >= D else np.zeros(e - k)
+        y[k:e] = -g * x[k:e] + xd[k:e] + g * yd
+    return y
+
+def reverb_loop(x, wet=0.15):
+    """Schroeder reverb (4 combs + 2 allpass) computed on the loop tiled 3x so the tail of the end
+    flows into the start exactly as when the game loops it."""
+    N = len(x); t3 = np.concatenate([x, x, x])
+    r = sum(_circ_comb(lowpass(t3, 5000), int(D * SR / 44100), g)
+            for D, g in [(1557, 0.80), (1617, 0.79), (1491, 0.81), (1422, 0.78)]) / 4
+    r = _allpass(_allpass(r, 225), 556)
+    r = r[N:2*N]
+    return x * (1 - wet) + r * wet * 2.2
 
 # ------------------------------------------------------------------ SFX (deliberately not chiptune)
 def sfx():
@@ -138,44 +191,112 @@ B = [[(67,2),(69,1),(70,2),(69,1)], [(67,1),(65,1),(K,1),(62,3)],
      [(65,1),(67,1),(69,1),(72,2),(70,1)], [(69,3),(67,3)],
      [(70,1),(72,1),(74,2),(72,1),(70,1)], [(69,1),(70,1),(69,1),(67,2),(65,1)],
      [(K,1),(65,1),(67,1),(65,1),(K,1),(62,1)], [(62,3),(69,1),(71,1),(73,1)]]
+# second-pass B section (new, original): lower Shur phrase that climbs back to Mahur
+B2 = [[(62,1),(K,1),(65,1),(67,2),(65,1)], [(K,1),(62,1),(60,1),(62,3)],
+      [(69,2),(67,1),(65,1),(67,1),(69,1)], [(70,3),(69,3)],
+      [(72,1),(70,1),(69,1),(67,1),(65,1),(67,1)], [(69,2),(65,1),(K,2),(62,1)],
+      [(60,1),(62,1),(K,1),(65,1),(67,1),(69,1)], [(70,2),(69,1),(71,1),(73,1),(74,1)]]
 A3 = [[(74,2),(73,1),(71,1),(69,1),(71,1)], [(73,1),(71,1),(69,1),(67,3)],
       [(66,1),(67,1),(69,1),(71,2),(69,1)], [(67,2),(66,1),(64,3)],
       [(69,2),(71,1),(73,1),(74,1),(76,1)], [(74,1),(73,1),(71,1),(69,2),(67,1)],
       [(66,1),(64,1),(66,1),(67,1),(66,1),(64,1)], [(62,4),(None,2)]]
-BARS = A1 + A2 + B + A3
-# chord per bar for santur/bass (root, third, fifth) - Mahur: D, A, G ; Shur part: Dm(koron), Bb, C, Gm
+A3_END = A3[:7] + [[(62,3),(66,1),(67,1),(68,1)]]   # pickup back into the loop start (A)
+# pass 1: A1 A2 B A3 | pass 2: A1 (drop) A2 B2 A3 (build into the loop start)
+BARS = A1 + A2 + B + A3 + A1 + A2 + B2 + A3_END
 CH_A = [(62,66,69),(57,61,64),(55,59,62),(57,61,64),(62,66,69),(55,59,62),(57,61,64),(62,66,69)]
 CH_B = [(55,58,62),(62,65,69),(58,62,65),(60,64,67),(58,62,65),(55,58,62),(62,65,69),(57,61,64)]
-CHORDS = CH_A + CH_A + CH_B + CH_A
+CH_B2 = [(62,65,69),(60,64,67),(62,65,69),(58,62,65),(60,64,67),(58,62,65),(60,64,67),(57,61,64)]
+CHORDS = CH_A + CH_A + CH_B + CH_A + CH_A + CH_A + CH_B2 + CH_A
+
+# per-bar section energy 0..1 : drops and builds
+def energy(b):
+    if 32 <= b < 36: return 0.35          # drop: lead + bass + soft dum only
+    if 36 <= b < 40: return 0.55 + 0.1 * (b - 36)
+    if b >= 60: return 1.0                 # final build
+    if 16 <= b < 24 or 48 <= b < 56: return 0.85   # B sections a bit lighter
+    return 0.9
+
+def bass_root(r):
+    m = 24 + r % 12
+    return m + 12 if m < 31 else m           # 49-93 Hz: D=73, A=55, G=49, Bb=58, C=65
 
 def music():
-    nb = len(BARS); L = nb * 6 * E; N = int(round(L * SR)); out = np.zeros(N)
+    nb = len(BARS); L = nb * 6 * E; N = int(round(L * SR))
     notes = [(m, d * E) for bar in BARS for m, d in bar]
     assert abs(sum(d for _, d in notes) - L) < 1e-6
-    lead = bowed(notes, 0.30)
-    # make the lead seamless: crossfade its tiny release tail into the start
-    out[:len(lead)] += lead[:N]
-    pat = [0, 2, 1, 2, 0, 2]  # santur arpeggio indices over the 6 eighths (root-fifth-third...)
+    lead = np.zeros(N); san = np.zeros(N); perc = np.zeros(N); jing = np.zeros(N)
+    TAIL = int(3 * SR)
+    lead_r = bowed(notes, 0.25); lead[:len(lead_r)] += lead_r[:N]
+    bn = []
     for b, ch in enumerate(CHORDS):
-        t0 = b * 6 * E
-        for k in range(6):
-            m = ch[pat[k]] + 12 + (12 if k == 3 else 0)
-            place(out, santur(m2f(m), 0.6, 0.11 if k else 0.14), t0 + k * E)
-        place(out, santur(m2f(ch[0] - 12), 1.1, 0.16), t0)          # low drone strike
-        place(out, santur(m2f(ch[2] - 12), 0.9, 0.10), t0 + 3 * E)
-        # dayereh 6/8: DUM . tak DUM tak jingle  (bar 8 of each phrase gets a small fill)
-        fill = (b % 8 == 7)
-        place(out, dum(0.55), t0); place(out, tak(0.3), t0 + 2 * E)
-        place(out, dum(0.4), t0 + 3 * E); place(out, tak(0.3), t0 + 4 * E)
-        place(out, jingle(), t0 + 5 * E); place(out, jingle(0.07), t0 + 1 * E)
-        if fill:
-            for k in range(6): place(out, tak(0.2 + 0.03 * k), t0 + 3 * E + k * E / 2)
-    # gentle overall low-shelf cut of mud + normalise
-    out = out - 0.3 * lowpass(out, 60)
-    save("music", out, q=1)
-    return out, L
+        r = bass_root(ch[0]); fifth = r + 7 if r + 7 <= 40 else r - 5
+        if energy(b) < 0.5: bn += [(r, 6 * E)]
+        elif b % 4 == 3: bn += [(r, 3 * E), (fifth, 2 * E), (r, E)]
+        else: bn += [(r, 3 * E), (fifth, 3 * E)]
+    bs = bass(bn, 0.25)
+    sanb = np.zeros(N + TAIL); percb = np.zeros(N + TAIL); jb = np.zeros(N + TAIL)
+    pats = [[0, 2, 1, 2, 0, 2], [0, 1, 2, 1, 2, 1], [2, 1, 0, 2, 1, 0], [0, 2, 1, 0, 2, 1]]
+    # percussion patterns (DUM=d, tak=t, jingle=j) over 6 eighths
+    P = ["d.tdtj", "d.tdjt", "dttdtj", "d.jdtt", "dt.dtj", "d.tdtt"]
+    for b, ch in enumerate(CHORDS):
+        t0 = b * 6 * E; en = energy(b); sec = b // 8
+        if en >= 0.5:
+            pat = pats[(sec + (b % 2)) % len(pats)]
+            for k in range(6):
+                if en < 0.7 and k % 2: continue
+                m = ch[pat[k]] + 12 + (12 if k == 3 else 0)
+                place(sanb, santur(m2f(m), 0.6, (0.10 if k else 0.13) * en, 0.8), t0 + k * E, wrap=False)
+            place(sanb, santur(m2f(ch[0] - 12), 1.1, 0.13 * en, 0.6), t0, wrap=False)
+            place(sanb, santur(m2f(ch[2] - 12), 0.9, 0.08 * en, 0.6), t0 + 3 * E, wrap=False)
+        # percussion: pattern varies by phrase and bar, fills every 4th bar differ
+        if en < 0.5:
+            place(percb, dum(0.35), t0, wrap=False)
+            if b % 2: place(percb, tak(0.12), t0 + 4 * E, wrap=False)
+            continue
+        p = P[(b * 7 + sec * 3) % len(P)] if b % 4 != 3 else None
+        if p:
+            for k, c in enumerate(p):
+                at = t0 + k * E
+                if c == "d": place(percb, dum(0.5 if k == 0 else 0.38) * en, at, wrap=False)
+                elif c == "t": place(percb, tak(0.26) * en, at, wrap=False)
+                elif c == "j": place(jb, jingle() * en, at, wrap=False)
+            if b % 2 == 0: place(jb, jingle(0.06) * en, t0 + E, wrap=False)
+        else:   # fill bars: four different fills
+            place(percb, dum(0.5) * en, t0, wrap=False)
+            kind = (b // 4) % 4
+            if kind == 0:
+                for k in range(6): place(percb, tak(0.16 + 0.03 * k) * en, t0 + 3 * E + k * E / 2, wrap=False)
+            elif kind == 1:
+                for k in range(3): place(percb, dum(0.3 + 0.08 * k) * en, t0 + (3 + k) * E, wrap=False)
+            elif kind == 2:
+                for k in range(9): place(percb if k % 3 else jb, (tak(0.12 + 0.02 * k) if k % 3 else jingle(0.1)) * en, t0 + 1.5 * E + k * E / 2, wrap=False)
+            else:
+                place(percb, tak(0.3) * en, t0 + 2 * E, wrap=False); place(percb, dum(0.4) * en, t0 + 3 * E, wrap=False)
+                for k in range(4): place(percb, tak(0.18 + 0.04 * k) * en, t0 + 4 * E + k * E / 2, wrap=False)
+    # tails that run past the loop end are crossfaded onto the start (fade-out), never hard-wrapped
+    def fold(buf):
+        x = buf[:N].copy(); tail = buf[N:]; fo = np.linspace(1, 0, len(tail)) ** 2
+        x[:len(tail)] += tail * fo; return x
+    san = fold(sanb); perc = fold(percb); jing = fold(jb)
+    # Light stereo: santur slightly right (+ Haas 11 ms on the left), jingle slightly left, lead centre
+    # with a 7 ms Haas widening, bass/drums centre. np.roll keeps it loop-circular.
+    h1, h2 = int(0.011 * SR), int(0.007 * SR)
+    Lc = lead * 0.95 + bs + perc + np.roll(san, h1) * 0.75 + jing * 0.9
+    Rc = np.roll(lead, h2) * 0.95 + bs + perc + san * 0.95 + jing * 0.6
+    # master dynamics: the drop is quieter, the second-pass build swells back up (smoothed per bar)
+    gb = np.array([0.72 if energy(b) < 0.5 else 0.8 + 0.2 * min(1, energy(b)) for b in range(nb)])
+    env = lowpass(np.repeat(gb, int(round(6 * E * SR)))[:N], 2.0)
+    env = np.concatenate([env, np.full(N - len(env), gb[-1])]) if len(env) < N else env
+    env = lowpass(np.concatenate([env, env]), 2.0)[N:]          # circular smoothing
+    st = np.stack([Lc * env, Rc * env], 1)
+    st = np.stack([reverb_loop(st[:, 0]), reverb_loop(np.roll(st[:, 1], 37))], 1)
+    st[:, 1] = np.roll(st[:, 1], -37)
+    st = st - 0.25 * np.stack([lowpass(st[:, 0], 35), lowpass(st[:, 1], 35)], 1)   # rumble trim
+    save("music", st, q=4)
+    return st, L
 
 if __name__ == "__main__":
-    sfx()
+    if "music" not in sys.argv[1:]:
+        sfx()
     x, L = music()
     print("music seconds", round(L, 2))

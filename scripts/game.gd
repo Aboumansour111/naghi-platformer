@@ -14,6 +14,19 @@ var current_level := 1
 var unlocked := 1
 var best: Dictionary = {}  # level number -> {"stars", "time", "coins"}
 var screenshot_mode := false  # set by tests/screenshot tooling to freeze random juice
+# sound settings (saved in user://progress.cfg, section "settings")
+var music_on := true
+var sfx_on := true
+const MUSIC_DB_GAME := -9.0
+const MUSIC_DB_MENU := -15.0   # calmer under the menu
+const DUCK_DB := 4.0           # music dips a little while an SFX plays
+var _music_base_db := MUSIC_DB_GAME
+var _duck := 0.0
+var _fps_layer: CanvasLayer
+var _fps_label: Label
+var _fps_acc := 0.0
+var _fps_frames := 0
+var _fps_worst := 0.0
 
 
 func _ready() -> void:
@@ -32,6 +45,10 @@ func _ready() -> void:
 			var b = cfg.get_value("best", "level%d" % n, null)
 			if b is Dictionary:
 				best[n] = b
+		music_on = bool(cfg.get_value("settings", "music", true))
+		sfx_on = bool(cfg.get_value("settings", "sfx", true))
+		if bool(cfg.get_value("settings", "fps_overlay", false)):
+			set_fps_overlay(true)
 	music_player = AudioStreamPlayer.new()
 	music_player.volume_db = -9.0
 	add_child(music_player)
@@ -62,8 +79,9 @@ func _setup_input() -> void:
 
 
 func play_sfx(name: String, pitch_jitter := 0.0, volume_db := 0.0) -> void:
-	if not sfx.has(name):
+	if not sfx_on or not sfx.has(name):
 		return
+	_duck = 1.0
 	for p in _players:
 		if not p.playing:
 			p.stream = sfx[name]
@@ -73,13 +91,96 @@ func play_sfx(name: String, pitch_jitter := 0.0, volume_db := 0.0) -> void:
 			return
 
 
-func play_music() -> void:
-	if music_player.playing:
+## menu = true plays it quieter (calmer menu). Does nothing while music is switched off.
+func play_music(menu := false) -> void:
+	_music_base_db = MUSIC_DB_MENU if menu else MUSIC_DB_GAME
+	music_player.volume_db = _music_base_db
+	if not music_on or music_player.playing:
 		return
-	var s: AudioStreamOggVorbis = load("res://assets/audio/music.ogg")
-	s.loop = true
-	music_player.stream = s
+	if music_player.stream == null:
+		var s: AudioStreamOggVorbis = load("res://assets/audio/music.ogg")
+		s.loop = true
+		music_player.stream = s
 	music_player.play()
+
+
+func _process(delta: float) -> void:
+	if _duck > 0.0:
+		_duck = maxf(0.0, _duck - delta * 2.5)
+		music_player.volume_db = _music_base_db - DUCK_DB * minf(1.0, _duck * 1.5)
+	if _fps_label and _fps_layer.visible:
+		_fps_acc += delta
+		_fps_frames += 1
+		_fps_worst = maxf(_fps_worst, delta)
+		if _fps_acc >= 0.5:
+			_fps_label.text = "FPS %d  ·  %.1f ms avg  ·  %.1f ms worst  ·  phys %d Hz" % [
+				Engine.get_frames_per_second(), _fps_acc / _fps_frames * 1000.0, _fps_worst * 1000.0,
+				Engine.physics_ticks_per_second]
+			_fps_acc = 0.0; _fps_frames = 0; _fps_worst = 0.0
+
+
+func set_music_on(on: bool) -> void:
+	music_on = on
+	if not on:
+		music_player.stop()
+	_save()
+
+
+func set_sfx_on(on: bool) -> void:
+	sfx_on = on
+	_save()
+
+
+## Lightweight FPS / frame-time overlay (hidden by default). Toggle: long-press the pause button.
+func set_fps_overlay(on: bool) -> void:
+	if _fps_layer == null:
+		_fps_layer = CanvasLayer.new()
+		_fps_layer.layer = 100
+		add_child(_fps_layer)
+		_fps_label = Label.new()
+		_fps_label.position = Vector2(12, 680)
+		_fps_label.add_theme_font_size_override("font_size", 22)
+		_fps_label.add_theme_color_override("font_color", Color(0.6, 1.0, 0.6))
+		_fps_label.add_theme_color_override("font_outline_color", Color.BLACK)
+		_fps_label.add_theme_constant_override("outline_size", 6)
+		_fps_label.text = "FPS …"
+		_fps_layer.add_child(_fps_label)
+	_fps_layer.visible = on
+	_save()
+
+
+func fps_overlay_on() -> bool:
+	return _fps_layer != null and _fps_layer.visible
+
+
+## Two toggle buttons (music / sound effects) for the main menu and the pause menu.
+func make_sound_toggles(size := Vector2(230, 76)) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	var mus := make_button("", size)
+	mus.name = "MusicToggle"
+	var fx := make_button("", size)
+	fx.name = "SfxToggle"
+	var refresh := func():
+		(mus.get_child(0) as Label).text = "موسیقی: " + ("روشن" if music_on else "خاموش")
+		(fx.get_child(0) as Label).text = "صدا: " + ("روشن" if sfx_on else "خاموش")
+		mus.modulate = Color.WHITE if music_on else Color(0.7, 0.7, 0.7)
+		fx.modulate = Color.WHITE if sfx_on else Color(0.7, 0.7, 0.7)
+	(mus.get_child(0) as Label).add_theme_font_size_override("font_size", int(size.y * 0.34))
+	(fx.get_child(0) as Label).add_theme_font_size_override("font_size", int(size.y * 0.34))
+	mus.pressed.connect(func():
+		set_music_on(not music_on)
+		if music_on:
+			play_music(get_tree().current_scene != null and get_tree().current_scene.name == "MainMenu")
+		refresh.call())
+	fx.pressed.connect(func():
+		set_sfx_on(not sfx_on)
+		refresh.call())
+	refresh.call()
+	row.add_child(mus)
+	row.add_child(fx)
+	return row
 
 
 func stop_music() -> void:
@@ -158,6 +259,9 @@ func best_text(n: int) -> String:
 func _save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("progress", "unlocked", unlocked)
+	cfg.set_value("settings", "music", music_on)
+	cfg.set_value("settings", "sfx", sfx_on)
+	cfg.set_value("settings", "fps_overlay", fps_overlay_on())
 	for n in best:
 		cfg.set_value("best", "level%d" % n, best[n])
 	cfg.save(SAVE_PATH)

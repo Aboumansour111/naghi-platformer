@@ -13,6 +13,8 @@ var btn_right: TouchScreenButton
 var btn_jump: TouchScreenButton
 var pause_btn: TextureButton
 var pause_layer: Control
+var _pause_down_ms := 0
+var bonus_label: Label
 var root: Control
 
 
@@ -47,6 +49,9 @@ func _ready() -> void:
 	coin_box.add_child(ci)
 	coin_label = Game.make_label("۰", 40, Color(1, 0.93, 0.6), 9)
 	coin_box.add_child(coin_label)
+	bonus_label = Game.make_label("", 28, Color(1, 0.8, 0.35), 7)  # combo bonus, separate from coins
+	bonus_label.name = "BonusLabel"
+	coin_box.add_child(bonus_label)
 
 	time_label = Game.make_label("۰:۰۰", 34, Color(1, 1, 1), 8)
 	root.add_child(time_label)
@@ -62,7 +67,13 @@ func _ready() -> void:
 	pause_btn.texture_normal = load("res://assets/ui/btn_pause.png")
 	pause_btn.ignore_texture_size = true
 	pause_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	pause_btn.pressed.connect(func(): set_paused(true))
+	# tap = pause; long-press (>= 0.8 s) = toggle the FPS / frame-time debug overlay
+	pause_btn.button_down.connect(func(): _pause_down_ms = Time.get_ticks_msec())
+	pause_btn.pressed.connect(func():
+		if Time.get_ticks_msec() - _pause_down_ms >= 800:
+			Game.set_fps_overlay(not Game.fps_overlay_on())
+		else:
+			set_paused(true))
 	root.add_child(pause_btn)
 	Game.place(pause_btn, [1, 0, 1, 0], [-112, 12, -20, 104])
 
@@ -120,6 +131,10 @@ func set_coins(n: int) -> void:
 	tw.tween_property(coin_label, "scale", Vector2.ONE, 0.12)
 
 
+func set_bonus(n: int) -> void:
+	bonus_label.text = "+%s جایزه" % Game.fa(n) if n > 0 else ""
+
+
 func set_time(t: float) -> void:
 	time_label.text = Game.fa_time(t)
 
@@ -148,7 +163,7 @@ func set_controls_visible(v: bool) -> void:
 func _build_pause() -> void:
 	pause_layer = _overlay_base()
 	pause_layer.visible = false
-	var panel := Game.make_panel(Vector2(520, 500))
+	var panel := Game.make_panel(Vector2(560, 600))
 	_center(panel, pause_layer)
 	var box := _vbox(panel)
 	box.add_child(Game.make_label("مکث", 64, Color(1, 0.88, 0.45), 12))
@@ -161,6 +176,9 @@ func _build_pause() -> void:
 	var menu := Game.make_button("منوی اصلی")
 	menu.pressed.connect(Game.goto_menu)
 	box.add_child(menu)
+	var snd := Game.make_sound_toggles(Vector2(220, 70))
+	snd.name = "SoundToggles"
+	box.add_child(snd)
 
 
 func set_paused(p: bool) -> void:
@@ -206,7 +224,7 @@ func _vbox(panel: Control) -> VBoxContainer:
 
 # ---------------- end screens ----------------
 
-func show_victory(coins: int, total: int, time_s: float, stars: int, record := false) -> void:
+func show_victory(coins: int, total: int, time_s: float, stars: int, record := false, bonus := 0) -> void:
 	set_controls_visible(false)
 	var o := _overlay_base()
 	o.modulate.a = 0.0
@@ -227,7 +245,12 @@ func show_victory(coins: int, total: int, time_s: float, stars: int, record := f
 		s.modulate = Color(0.25, 0.2, 0.15, 0.6)
 		star_row.add_child(s)
 		star_nodes.append(s)
-	box.add_child(Game.make_label("سکه‌ها: %s از %s" % [Game.fa(coins), Game.fa(total)], 38, Color(1, 0.97, 0.88), 9))
+	var ct := "سکه‌ها: %s از %s" % [Game.fa(mini(coins, total)), Game.fa(total)]
+	if bonus > 0:
+		ct += "  ·  جایزهٔ کمبو: +%s" % Game.fa(bonus)
+	var cl := Game.make_label(ct, 36, Color(1, 0.97, 0.88), 9)
+	cl.name = "CoinsLabel"
+	box.add_child(cl)
 	box.add_child(Game.make_label("زمان: %s" % Game.fa_time(time_s), 38, Color(1, 0.97, 0.88), 9))
 	var best := Game.best_text(Game.current_level)
 	if record:
@@ -268,7 +291,7 @@ func show_game_over() -> void:
 	var panel := Game.make_panel(Vector2(600, 420))
 	_center(panel, o)
 	var box := _vbox(panel)
-	box.add_child(Game.make_label("مگه داریم؟ مگه میشه؟", 52, Color(1, 0.7, 0.5), 12))
+	box.add_child(Game.make_label("مگه میشه؟ مگه داریم؟", 52, Color(1, 0.7, 0.5), 12))
 	var again := Game.make_button("فقط بذارین برم من!", Vector2(420, 96))
 	again.pressed.connect(Game.goto_level)
 	box.add_child(again)

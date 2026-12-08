@@ -5,7 +5,7 @@ config_version=5
 
 config/name="نقی معمولی"
 config/description="Naghi Mamooli - a village platformer (level 1 vertical slice)"
-config/version="0.1.1"
+config/version="0.1.2"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 boot_splash/bg_color=Color(0.96, 0.78, 0.5, 1)

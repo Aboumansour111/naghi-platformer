@@ -12,8 +12,14 @@ var sprite: AnimatedSprite2D
 var area: Area2D
 var ledge_ray: RayCast2D
 var _honk_t := 0.0
+var _honk_k := 0.0  # 1 -> 0 after a honk: drives a procedural squash (no per-honk tween)
 var _walk_phase := 0.0
-var _awake := true
+var _awake := false
+## Geese wake well before they can be on screen (screen is 1280 px wide, wider on long phones,
+## camera looks ahead) and sleep again only further out (hysteresis), so a goose is always
+## already walking when it scrolls into view.
+const WAKE_DIST := 2000.0
+const SLEEP_DIST := 2300.0
 
 
 func _ready() -> void:
@@ -40,8 +46,9 @@ func _ready() -> void:
 	add_child(sprite)
 	sprite.play("default")
 	sprite.frame = randi() % 2
-	# the sprite gets a per-frame procedural waddle on top of the interpolated body motion
-	sprite.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	# hop/sway/squash are computed on physics ticks too, so the sprite simply inherits the body's
+	# physics interpolation (nothing fights it between ticks)
+	sprite.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 	_walk_phase = randf() * TAU
 
 	area = Area2D.new()
@@ -67,11 +74,14 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if dead:
 		return
-	# sleep when far from the player to save work
 	var dx: float = 0.0
 	if player:
 		dx = absf(player.global_position.x - global_position.x)
-	_awake = dx <= 1500.0
+	if _awake and dx > SLEEP_DIST:
+		_awake = false
+	elif not _awake and dx <= WAKE_DIST:
+		_awake = true
+		reset_physics_interpolation()
 	if not _awake:
 		return
 	velocity.y = minf(velocity.y + GRAVITY * delta, 1200.0)
@@ -81,13 +91,19 @@ func _physics_process(delta: float) -> void:
 	if is_on_wall() or (is_on_floor() and not ledge_ray.is_colliding()):
 		dir = -dir
 	sprite.flip_h = dir > 0.0
-	# little honk-bob
+	# procedural waddle (hop, sway, soft squash) + timer-driven honk squash, all on the physics tick
+	_walk_phase = fmod(_walk_phase + delta * TAU * 2.5, TAU * 2.0)
+	var s := sin(_walk_phase)
 	_honk_t -= delta
 	if _honk_t <= 0.0:
 		_honk_t = randf_range(2.0, 4.0)
-		var tw := create_tween()
-		tw.tween_property(sprite, "scale", Vector2(1.08, 0.92), 0.08)
-		tw.tween_property(sprite, "scale", Vector2.ONE, 0.15)
+		_honk_k = 1.0
+	_honk_k = maxf(0.0, _honk_k - delta / 0.23)
+	var hk := sin(_honk_k * PI) * 0.08
+	sprite.position.y = 2.0 - absf(s) * 4.0
+	sprite.rotation = s * 0.05
+	sprite.skew = cos(_walk_phase) * 0.04
+	sprite.scale = Vector2(1.0 + hk, 1.0 - hk)
 	# body_entered only fires once; re-check overlaps only when the player is close
 	if dx < 140.0:
 		for b in area.get_overlapping_bodies():
@@ -98,15 +114,8 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 
 
-func _process(delta: float) -> void:
-	if dead or not _awake:
-		return
-	# procedural waddle between the two walk frames: hop, sway and a soft squash each step
-	_walk_phase = fmod(_walk_phase + delta * TAU * 2.5, TAU * 2.0)
-	var s := sin(_walk_phase)
-	sprite.position.y = 2.0 - absf(s) * 4.0
-	sprite.rotation = s * 0.05
-	sprite.skew = cos(_walk_phase) * 0.04
+func is_awake() -> bool:
+	return _awake
 
 
 func _on_body(body: Node) -> void:

@@ -51,7 +51,11 @@ func _ready() -> void:
 
 	var title := Game.make_label(Game.title(), 112, Color(1.0, 0.86, 0.35), 18)
 	box.add_child(title)
-	var sub := Game.make_label("مرحلهٔ ۱ — روستای سرسبز", 38, Color(1, 0.98, 0.9), 10)
+	var sub_text := "مرحلهٔ ۱ — روستای سرسبز"
+	if Game.unlocked >= 2:
+		sub_text = "%s مرحله — روستا و شالیزار" % Game.fa(Game.LEVEL_COUNT)
+	var sub := Game.make_label(sub_text, 38, Color(1, 0.98, 0.9), 10)
+	sub.name = "Subtitle"
 	box.add_child(sub)
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 24)
@@ -80,7 +84,12 @@ func _ready() -> void:
 	ver.position = Vector2(16, 10)
 	add_child(ver)
 
-	Game.play_music()
+	var snd := Game.make_sound_toggles(Vector2(200, 64))
+	snd.name = "SoundToggles"
+	Game.place(snd, [1, 0, 1, 0], [-440, 12, -16, 80])
+	add_child(snd)
+
+	Game.play_music(true)
 	resized.connect(_layout)
 	_layout()
 

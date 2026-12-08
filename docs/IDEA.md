@@ -39,7 +39,7 @@ cousin's blue pickup truck.
 ## Tech
 - Godot 4.3 (GDScript), GL Compatibility renderer, 1280×720 canvas_items/expand, landscape.
 - Level is data-driven (tables at the top of `scripts/level.gd`).
-- Offline, no ads, no internet permission. Package `ir.mamooli.naghi`, v0.1.1 (code 2).
+- Offline, no ads, no internet permission. Package `ir.mamooli.naghi`, v0.1.2 (code 3).
 - UI font: Vazirmatn (OFL) — Persian shaping/RTL via Godot's TextServerAdvanced.
 
 ## Audio (v0.1.1)
@@ -82,7 +82,7 @@ Status: level 2 complete, CI green (bot finishes both levels).
 - Best result per level (stars, best time, most coins) in `user://progress.cfg`; shown on the victory
   panel ("رکورد تازه!" when improved) and under the level buttons in the main menu.
 - Naghi's real catchphrases (verified list only), as text toasts, no actor audio: «ایشه!» when hit,
-  «مگه داریم؟ مگه میشه؟» when falling into a pit and as the game-over title, «فقط بذارین برم من!» retry
+  «مگه میشه؟ مگه داریم؟» when falling into a pit and as the game-over title, «فقط بذارین برم من!» retry
   button, «فدایی داری» at the checkpoint and as the 3-star victory title, «من نوکرتم» on tea and as the
   1–2-star victory title, «رو به رشدی؟» in the combo toast. On a 3-star win the crowd cheers
   «پلنگ مازندران، معمولیِ قهرمان!» as a toast (others say it about Naghi in the series, not his own line).
@@ -92,6 +92,38 @@ Status: level 2 complete, CI green (bot finishes both levels).
 - Display name in one place: `application/config/name` (menu title via `Game.title()`; Android label
   falls back to it because `package/name` is empty). Version label reads `application/config/version`.
 - Short haptics (`Game.buzz`) on stomp (40 ms) and hurt (120 ms); VIBRATE permission enabled.
+
+## v0.1.2 — owner phone test: "music sounds bad, geese still laggy" + two external reviews
+### Music (tools/synth.py, same original melody/mode: Mahur on D, Shur middle with koron Eb)
+- Lead: harmonics 1–5 (rolloff 0.85) + warm sine body at the fundamental, 2-pole lowpass 1.8 kHz,
+  lead volume 0.25; bow noise, santur hammer, tak and jingle low-passed (nothing harsh above ~8 kHz).
+- Real bass: soft triangle-ish sine 49–73 Hz on each bar's chord root (root/fifth, walk on every 4th bar), vol 0.25.
+- Schroeder reverb (4 damped combs + 2 allpass, ~15 % wet), computed on the loop tiled 3× so the tail is loop-correct.
+- 76.8 s loop = two passes: A1 A2 B A3 | A1 (drop: lead+bass+soft dum) A2 **B2 (new Shur phrase)** A3 (build,
+  pickup into the loop start). 6 rotating dayereh patterns + 4 different fill types every 4th bar, per-bar energy/master envelope.
+- Seam: notes placed with wrap=False; tails past the end are faded and crossfaded onto the start.
+- 44.1 kHz stereo (santur right + 11 ms Haas, jingle left, lead 7 ms Haas), Vorbis q=4 (~1 MB).
+- Analysis (`tools/analyze_music.py`, magnitude-spectrum metrics, 44.1 kHz):
+  before: 38.4 s, peak 0.65, centroid 1963 Hz (review measured 2126), 1–2.6 kHz share 23.9 %, bass 20–120 Hz 7.3 %, seam RMS ratio 2.33;
+  after: 76.8 s, peak 0.86, 0 clipped, centroid 1681 Hz, 1–2.6 kHz 10.3 %, bass 29.2 %, seam ratio 1.03.
+- Game: music on/off + SFX on/off (main menu top-right and pause menu), saved in `user://progress.cfg [settings]`;
+  menu music at −15 dB vs −9 dB in levels; music ducks ~4 dB under each SFX.
+### Geese smoothness
+- Goose hop/sway/squash and the honk squash are computed on physics ticks; the sprite now INHERITS physics
+  interpolation (nothing fights it between ticks). No per-honk tween any more (timer-driven offset).
+- Wake at 2000 px / sleep at 2300 px (hysteresis) instead of a hard 1500 px switch, so geese are walking before
+  they scroll into view; `reset_physics_interpolation()` on wake.
+- Coins: sorted by x once; the animation loop binary-searches the camera window instead of scanning all coins.
+- Debug: long-press the pause button (≥ 0.8 s) toggles an FPS / frame-time overlay (hidden by default, remembered).
+### Bugs
+- Combo bonus coins are tracked separately (`bonus_coins`), shown as "+n جایزه" and on the victory screen;
+  collected coins never exceed the total and the 75 % star threshold uses collected coins only.
+- Catchphrase order everywhere: «مگه میشه؟ مگه داریم؟».
+- Menu subtitle shows both levels once level 2 is unlocked. README updated (0.1.2, 2 levels, artifact name).
+- Victory screen delay is a tween bound to the level node + `is_instance_valid(hud)` guard.
+- Secret block: physics body is added with call_deferred (removed "flushing queries" errors).
+- Smoke test covers settings save/restore, combo bonus not counted/not exceeding total, geese awake before on-screen,
+  coin window, sound toggles present.
 
 ## Future ideas (not built yet)
 - More levels: rice paddies, the bazaar, Tehran rooftops; boss = rival باجناق.

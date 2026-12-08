@@ -54,6 +54,8 @@ var _checkpoint_flag: Sprite2D
 var _checkpoint_done := false
 var _combo := 0  # geese stomped since Naghi last touched the ground
 var _coin_sprs: Array[Sprite2D] = []  # spin/bob driven from one loop, only near the camera
+var _coin_x := PackedFloat32Array()     # sorted x of _coin_sprs (window lookup by binary search)
+var bonus_coins := 0  # combo bonus: shown separately, never counts toward total / the 75% star
 
 
 ## Override in later levels to replace the data tables above.
@@ -90,6 +92,7 @@ func _ready() -> void:
 	_add_checkpoint()
 	_add_goal()
 	_add_walls()
+	_index_coins()
 
 	player = PlayerScript.new()
 	player.name = "Player"
@@ -133,17 +136,39 @@ func _process(delta: float) -> void:
 		player.camera.offset = Vector2.ZERO
 
 
+func _index_coins() -> void:
+	var pairs := []
+	for spr in _coin_sprs:
+		pairs.append([(spr.get_parent() as Node2D).position.x, spr])
+	pairs.sort_custom(func(p, q): return p[0] < q[0])
+	_coin_sprs.clear()
+	_coin_x.resize(pairs.size())
+	for i in pairs.size():
+		_coin_x[i] = pairs[i][0]
+		_coin_sprs.append(pairs[i][1])
+
+
+## Number of coin sprites the last _animate_coins() touched (smoke test / debug overlay).
+var coins_animated := 0
+
+
 func _animate_coins() -> void:
 	var cam: Camera2D = player.camera
 	var cx: float = cam.get_screen_center_position().x
 	var v := Time.get_ticks_msec() * 0.001 * TAU / 1.6
-	for spr in _coin_sprs:
-		var x: float = (spr.get_parent() as Node2D).position.x
-		if absf(x - cx) > 900.0:
+	coins_animated = 0
+	# only the coins inside the camera window [cx-900, cx+900]: binary search, then walk right
+	var i := _coin_x.bsearch(cx - 900.0)
+	var n := _coin_x.size()
+	while i < n and _coin_x[i] <= cx + 900.0:
+		var spr := _coin_sprs[i]
+		i += 1
+		if spr == null:
 			continue
-		var phase: float = x * 0.01
+		var phase: float = _coin_x[i - 1] * 0.01
 		spr.scale.x = 0.25 + 0.75 * absf(cos(v + phase))
 		spr.position.y = sin(v * 0.5 + phase) * 5.0
+		coins_animated += 1
 
 
 # ------------------------------------------------------------------ build
@@ -412,7 +437,9 @@ func _add_coin(pos: Vector2) -> void:
 		hud.set_coins(coins)
 		Game.play_sfx("coin", 0.04, -3.0)
 		Effects.burst(_fx, a.position, Color(1.0, 0.86, 0.3), 12, 220.0, 0.45, 0.7, 200.0)
-		_coin_sprs.erase(spr)
+		var ci := _coin_sprs.find(spr)
+		if ci >= 0:
+			_coin_sprs[ci] = null  # keep indices aligned with _coin_x
 		spr.scale.x = 1.0
 		var t2 := a.create_tween()
 		t2.tween_property(spr, "position:y", -60.0, 0.25).set_ease(Tween.EASE_OUT)
@@ -453,9 +480,13 @@ func _bump_area(cx: float, bottom: float) -> Area2D:
 	return a
 
 
-func _pop_coin(pos: Vector2) -> void:
-	coins += 1
-	hud.set_coins(coins)
+func _pop_coin(pos: Vector2, bonus := false) -> void:
+	if bonus:
+		bonus_coins += 1
+		hud.set_bonus(bonus_coins)
+	else:
+		coins = mini(coins + 1, total_coins)
+		hud.set_coins(coins)
 	Game.play_sfx("coin", 0.04, -3.0)
 	var spr := Sprite2D.new()
 	spr.texture = load("res://assets/sprites/coin.png")
@@ -510,7 +541,8 @@ func _add_secret(cx: float, top: float, n: int) -> void:
 			return
 		a.set_meta("open", true)
 		hint.queue_free()
-		_add_block("res://assets/sprites/bricks.png", Vector2(cx, top + 40.5), Vector2(110, 81))
+		# adding a physics body inside a physics callback must be deferred
+		_add_block.call_deferred("res://assets/sprites/bricks.png", Vector2(cx, top + 40.5), Vector2(110, 81))
 		for i in n:
 			get_tree().create_timer(0.07 * i, false).timeout.connect(func(): _pop_coin(Vector2(cx + randf_range(-30, 30), top - 20)))
 		hud.show_toast("گنج پنهان! +%s سکه" % Game.fa(n), Color(1.0, 0.9, 0.4))
@@ -645,8 +677,16 @@ func _win() -> void:
 		hud.show_toast("پلنگ مازندران، معمولیِ قهرمان!", Color(1.0, 0.9, 0.4))
 	Game.unlock_level(Game.current_level + 1)
 	var record := Game.record_result(Game.current_level, coins, elapsed, stars)
-	Game.last_result = {"coins": coins, "total": total_coins, "time": elapsed, "stars": stars, "record": record}
-	get_tree().create_timer(1.6).timeout.connect(func(): hud.show_victory(coins, total_coins, elapsed, stars, record))
+	Game.last_result = {"coins": coins, "total": total_coins, "bonus": bonus_coins, "time": elapsed, "stars": stars, "record": record}
+	# a tween bound to this level node dies with it (scene change during the 1.6 s is safe)
+	var tw := create_tween()
+	tw.tween_interval(1.6)
+	tw.tween_callback(_show_victory_delayed)
+
+
+func _show_victory_delayed() -> void:
+	if is_instance_valid(hud) and hud.is_inside_tree():
+		hud.show_victory(coins, total_coins, elapsed, Game.last_result.get("stars", 1), Game.last_result.get("record", false), bonus_coins)
 
 
 # ------------------------------------------------------------------ events / juice
@@ -656,7 +696,7 @@ func _on_player_hurt(hearts_left: int) -> void:
 	_combo = 0
 	hud.set_hearts(hearts_left)
 	if hearts_left > 0:
-		var line := "ایشه!" if player.last_hurt == "hit" else "مگه داریم؟ مگه میشه؟"
+		var line := "ایشه!" if player.last_hurt == "hit" else "مگه میشه؟ مگه داریم؟"
 		hud.show_toast(line, Color(1.0, 0.65, 0.5))
 
 
@@ -672,7 +712,7 @@ func on_goose_stomped(pos: Vector2) -> void:
 	_combo += 1
 	if _combo >= 2:  # chain stomps without landing: x2 gives 2 bonus coins, x3 gives 3...
 		for i in _combo:
-			get_tree().create_timer(0.06 * i, false).timeout.connect(func(): _pop_coin(pos + Vector2(0, -60)))
+			get_tree().create_timer(0.06 * i, false).timeout.connect(func(): _pop_coin(pos + Vector2(0, -60), true))
 		hud.show_toast("کمبو ×%s — رو به رشدی؟" % Game.fa(_combo), Color(1.0, 0.85, 0.35))
 	Effects.burst(_fx, pos + Vector2(0, -30), Color(1, 1, 1), 14, 260.0, 0.5, 1.0, 300.0)
 

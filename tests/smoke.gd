@@ -47,6 +47,23 @@ func _run() -> void:
 	_check(menu != null and menu.name == "MainMenu", "main menu not loaded")
 	_check(menu.find_child("PlayButton", true, false) != null, "play button missing")
 	await _shot("01_main_menu")
+	# sound settings: toggles exist in the menu and are saved in user://progress.cfg
+	_check(menu.find_child("SoundToggles", true, false) != null, "sound toggles missing in menu")
+	var m0 := Game.music_on
+	var s0 := Game.sfx_on
+	Game.set_music_on(false)
+	Game.set_sfx_on(false)
+	var cfg := ConfigFile.new()
+	_check(cfg.load(Game.SAVE_PATH) == OK, "progress.cfg not written")
+	_check(cfg.get_value("settings", "music", true) == false and cfg.get_value("settings", "sfx", true) == false,
+		"sound settings not saved")
+	_check(not Game.music_player.playing, "music still playing after switching it off")
+	Game.set_music_on(m0)
+	Game.set_sfx_on(s0)
+	cfg = ConfigFile.new()
+	cfg.load(Game.SAVE_PATH)
+	_check(cfg.get_value("settings", "music", false) == m0 and cfg.get_value("settings", "sfx", false) == s0, "sound settings not restored")
+	print("SETTINGS saved/restored OK")
 
 	Game.goto_level(1)
 	await _wait(1.0)
@@ -57,6 +74,21 @@ func _run() -> void:
 	_check(level.total_coins >= 60, "too few coins: %d" % level.total_coins)
 	var x0 := player.global_position.x
 	_check(player.is_on_floor(), "player not on floor at start")
+	_check(level.hud.find_child("SoundToggles", true, false) != null, "sound toggles missing in pause menu")
+	# geese must already be awake (walking) before they can scroll into view, far ones asleep
+	var near_awake := 0
+	var far_asleep := 0
+	for g in get_tree().get_nodes_in_group("geese"):
+		var gdx := absf(g.global_position.x - player.global_position.x)
+		if gdx <= 1400.0:
+			_check(g.is_awake(), "goose at dx=%d (could be on screen) is asleep" % int(gdx))
+			near_awake += 1
+		elif gdx > 2400.0 and not g.is_awake():
+			far_asleep += 1
+	print("GEESE near-awake ", near_awake, " far-asleep ", far_asleep)
+	_check(far_asleep > 0, "far geese never sleep")
+	_check(level.coins_animated < level._coin_x.size(), "coin loop animates every coin (%d)" % level.coins_animated)
+	print("COINS animated in window ", level.coins_animated, " of ", level._coin_x.size())
 
 	# run right and hop over the first obstacles
 	Input.action_press("move_right")
@@ -116,11 +148,19 @@ func _run() -> void:
 	print("BEST L1 ", Game.best_text(1))
 	# stomp combo: two geese in a row without landing pays bonus coins
 	var c_before: int = level.coins
+	var b_before: int = level.bonus_coins
 	level.on_goose_stomped(player.global_position)
 	level.on_goose_stomped(player.global_position)
 	await _wait(0.5)
-	print("COMBO coins ", c_before, " -> ", level.coins)
-	_check(level.coins == c_before + 2, "stomp combo bonus missing")
+	print("COMBO coins ", c_before, " -> ", level.coins, " bonus ", b_before, " -> ", level.bonus_coins, " total ", level.total_coins)
+	_check(level.bonus_coins == b_before + 2, "stomp combo bonus missing")
+	_check(level.coins == c_before, "combo bonus counted toward collected coins")
+	_check(level.coins <= level.total_coins, "collected coins exceed total")
+	# a full combo spree can never push collected coins over the total / the star threshold
+	for k in 6:
+		level.on_goose_stomped(player.global_position)
+	await _wait(0.8)
+	_check(level.coins == c_before and level.coins <= level.total_coins, "combo spree changed collected coins")
 
 	await _level2_checks()
 
