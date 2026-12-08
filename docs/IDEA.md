@@ -84,7 +84,9 @@ Status: level 2 complete, CI green (bot finishes both levels).
 - Naghi's real catchphrases (verified list only), as text toasts, no actor audio: «ایشه!» when hit,
   «مگه داریم؟ مگه میشه؟» when falling into a pit and as the game-over title, «فقط بذارین برم من!» retry
   button, «فدایی داری» at the checkpoint and as the 3-star victory title, «من نوکرتم» on tea and as the
-  1–2-star victory title, «رو به رشدی؟» in the combo toast.
+  1–2-star victory title, «رو به رشدی؟» in the combo toast. On a 3-star win the crowd cheers
+  «پلنگ مازندران، معمولیِ قهرمان!» as a toast (others say it about Naghi in the series, not his own line).
+  The game keeps its current name (no rename).
 - Stomp combo: geese stomped without touching the ground; the 2nd pays 2 bonus coins, the 3rd 3, ...
   with a «کمبو ×n» toast (bonus coins can push the count above the level total).
 - Display name in one place: `application/config/name` (menu title via `Game.title()`; Android label

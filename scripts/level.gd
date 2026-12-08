@@ -641,6 +641,8 @@ func _win() -> void:
 		stars += 1
 	if not hearts_lost:
 		stars += 1
+	if stars == 3:  # the crowd cheers (a line others shout about Naghi in the series)
+		hud.show_toast("پلنگ مازندران، معمولیِ قهرمان!", Color(1.0, 0.9, 0.4))
 	Game.unlock_level(Game.current_level + 1)
 	var record := Game.record_result(Game.current_level, coins, elapsed, stars)
 	Game.last_result = {"coins": coins, "total": total_coins, "time": elapsed, "stars": stars, "record": record}
