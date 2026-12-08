@@ -76,6 +76,8 @@ cousin's blue pickup truck.
 - Progress: `Game.unlocked` saved in `user://progress.cfg`; victory screen shows "مرحلهٔ بعد" when a next
   level exists; main menu shows a "مرحلهٔ ۲" button once unlocked.
 
+Status: level 2 complete, CI green (bot finishes both levels).
+
 ## Future ideas (not built yet)
 - More levels: rice paddies, the bazaar, Tehran rooftops; boss = rival باجناق.
 - Wrestling-move special (grab & throw a goose), collectible "junk treasures".
