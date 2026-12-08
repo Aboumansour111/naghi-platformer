@@ -52,6 +52,7 @@ var _fx: Node2D
 var _goal_reached := false
 var _checkpoint_flag: Sprite2D
 var _checkpoint_done := false
+var _combo := 0  # geese stomped since Naghi last touched the ground
 var _coin_sprs: Array[Sprite2D] = []  # spin/bob driven from one loop, only near the camera
 
 
@@ -422,7 +423,11 @@ func _add_coin(pos: Vector2) -> void:
 # ------------------------------------------------------------------ bonus bricks / secrets / mud
 
 func _physics_process(_delta: float) -> void:
-	if MUD.is_empty() or player == null:
+	if player == null:
+		return
+	if _combo > 0 and player.is_on_floor():
+		_combo = 0
+	if MUD.is_empty():
 		return
 	var mul := 1.0
 	if player.is_on_floor():
@@ -562,7 +567,7 @@ func _add_tea(pos: Vector2) -> void:
 		if b != player:
 			return
 		player.power_up()
-		hud.show_toast("چای قندپهلو! قدرت نقی دوبرابر شد", Color(1.0, 0.8, 0.35))
+		hud.show_toast("من نوکرتم! چای قندپهلو، قدرت دوبرابر", Color(1.0, 0.8, 0.35))
 		Effects.burst(_fx, a.position, Color(1.0, 0.7, 0.3), 26, 320.0, 0.7, 1.2, 100.0)
 		a.queue_free())
 
@@ -590,7 +595,7 @@ func _add_checkpoint() -> void:
 		_checkpoint_done = true
 		player.spawn_point = Vector2(CHECKPOINT_X, GY - 10)
 		Game.play_sfx("checkpoint")
-		hud.show_toast("ایست بازرسی! ذخیره شد", Color(0.7, 1.0, 0.6))
+		hud.show_toast("فدایی داری! ایست بازرسی ذخیره شد", Color(0.7, 1.0, 0.6))
 		_checkpoint_flag.modulate = Color.WHITE
 		_checkpoint_flag.scale = Vector2(1.2, 0.8)
 		var tw := _checkpoint_flag.create_tween()
@@ -637,15 +642,20 @@ func _win() -> void:
 	if not hearts_lost:
 		stars += 1
 	Game.unlock_level(Game.current_level + 1)
-	Game.last_result = {"coins": coins, "total": total_coins, "time": elapsed, "stars": stars}
-	get_tree().create_timer(1.6).timeout.connect(func(): hud.show_victory(coins, total_coins, elapsed, stars))
+	var record := Game.record_result(Game.current_level, coins, elapsed, stars)
+	Game.last_result = {"coins": coins, "total": total_coins, "time": elapsed, "stars": stars, "record": record}
+	get_tree().create_timer(1.6).timeout.connect(func(): hud.show_victory(coins, total_coins, elapsed, stars, record))
 
 
 # ------------------------------------------------------------------ events / juice
 
 func _on_player_hurt(hearts_left: int) -> void:
 	hearts_lost = true
+	_combo = 0
 	hud.set_hearts(hearts_left)
+	if hearts_left > 0:
+		var line := "ایشه!" if player.last_hurt == "hit" else "مگه داریم؟ مگه میشه؟"
+		hud.show_toast(line, Color(1.0, 0.65, 0.5))
 
 
 func _on_player_died() -> void:
@@ -656,6 +666,12 @@ func _on_player_died() -> void:
 
 func on_goose_stomped(pos: Vector2) -> void:
 	shake(9.0)
+	Game.buzz(40)
+	_combo += 1
+	if _combo >= 2:  # chain stomps without landing: x2 gives 2 bonus coins, x3 gives 3...
+		for i in _combo:
+			get_tree().create_timer(0.06 * i, false).timeout.connect(func(): _pop_coin(pos + Vector2(0, -60)))
+		hud.show_toast("کمبو ×%s — رو به رشدی؟" % Game.fa(_combo), Color(1.0, 0.85, 0.35))
 	Effects.burst(_fx, pos + Vector2(0, -30), Color(1, 1, 1), 14, 260.0, 0.5, 1.0, 300.0)
 
 

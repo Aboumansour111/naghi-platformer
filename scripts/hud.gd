@@ -206,15 +206,15 @@ func _vbox(panel: Control) -> VBoxContainer:
 
 # ---------------- end screens ----------------
 
-func show_victory(coins: int, total: int, time_s: float, stars: int) -> void:
+func show_victory(coins: int, total: int, time_s: float, stars: int, record := false) -> void:
 	set_controls_visible(false)
 	var o := _overlay_base()
 	o.modulate.a = 0.0
 	var has_next := Game.current_level < Game.LEVEL_COUNT
-	var panel := Game.make_panel(Vector2(620, 610 if has_next else 500))
+	var panel := Game.make_panel(Vector2(660, 670 if has_next else 560))
 	_center(panel, o)
 	var box := _vbox(panel)
-	box.add_child(Game.make_label("آفرین نقی!", 60, Color(1, 0.86, 0.35), 14))
+	box.add_child(Game.make_label("فدایی داری!" if stars == 3 else "من نوکرتم!", 56, Color(1, 0.86, 0.35), 14))
 	var star_row := HBoxContainer.new()
 	star_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	star_row.add_theme_constant_override("separation", 10)
@@ -229,6 +229,12 @@ func show_victory(coins: int, total: int, time_s: float, stars: int) -> void:
 		star_nodes.append(s)
 	box.add_child(Game.make_label("سکه‌ها: %s از %s" % [Game.fa(coins), Game.fa(total)], 38, Color(1, 0.97, 0.88), 9))
 	box.add_child(Game.make_label("زمان: %s" % Game.fa_time(time_s), 38, Color(1, 0.97, 0.88), 9))
+	var best := Game.best_text(Game.current_level)
+	if record:
+		best = "رکورد تازه! " + best
+	var best_l := Game.make_label(best, 26, Color(0.75, 1.0, 0.6) if record else Color(1, 0.92, 0.75), 7)
+	best_l.name = "BestLabel"
+	box.add_child(best_l)
 	if has_next:
 		var nxt := Game.make_button("مرحلهٔ بعد", Vector2(340, 90))
 		nxt.name = "NextButton"
@@ -262,8 +268,8 @@ func show_game_over() -> void:
 	var panel := Game.make_panel(Vector2(600, 420))
 	_center(panel, o)
 	var box := _vbox(panel)
-	box.add_child(Game.make_label("ای وای! نقی خسته شد", 52, Color(1, 0.7, 0.5), 12))
-	var again := Game.make_button("یه بار دیگه")
+	box.add_child(Game.make_label("مگه داریم؟ مگه میشه؟", 52, Color(1, 0.7, 0.5), 12))
+	var again := Game.make_button("فقط بذارین برم من!", Vector2(420, 96))
 	again.pressed.connect(Game.goto_level)
 	box.add_child(again)
 	var menu := Game.make_button("منوی اصلی")

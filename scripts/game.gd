@@ -12,6 +12,7 @@ const LEVEL_COUNT := 2
 const SAVE_PATH := "user://progress.cfg"
 var current_level := 1
 var unlocked := 1
+var best: Dictionary = {}  # level number -> {"stars", "time", "coins"}
 var screenshot_mode := false  # set by tests/screenshot tooling to freeze random juice
 
 
@@ -27,6 +28,10 @@ func _ready() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) == OK:
 		unlocked = clampi(int(cfg.get_value("progress", "unlocked", 1)), 1, LEVEL_COUNT)
+		for n in range(1, LEVEL_COUNT + 1):
+			var b = cfg.get_value("best", "level%d" % n, null)
+			if b is Dictionary:
+				best[n] = b
 	music_player = AudioStreamPlayer.new()
 	music_player.volume_db = -9.0
 	add_child(music_player)
@@ -113,13 +118,55 @@ func goto_level(n := 0) -> void:
 	get_tree().change_scene_to_file(path)
 
 
+## The game's display name lives in ONE place: application/config/name in project.godot
+## (the Android label falls back to it because package/name is empty in export_presets.cfg).
+func title() -> String:
+	return str(ProjectSettings.get_setting("application/config/name", ""))
+
+
 func unlock_level(n: int) -> void:
 	if n <= unlocked or n > LEVEL_COUNT:
 		return
 	unlocked = n
+	_save()
+
+
+## Stores the best stars / time / coins of a level. Returns true when anything improved.
+func record_result(n: int, coins: int, time_s: float, stars: int) -> bool:
+	var b: Dictionary = best.get(n, {})
+	var improved := b.is_empty()
+	var nb := b.duplicate()
+	if b.is_empty() or stars > int(b.stars):
+		nb.stars = stars; improved = true
+	if b.is_empty() or time_s < float(b.time):
+		nb.time = time_s; improved = true
+	if b.is_empty() or coins > int(b.coins):
+		nb.coins = coins; improved = true
+	best[n] = nb
+	if improved:
+		_save()
+	return improved
+
+
+func best_text(n: int) -> String:
+	if not best.has(n):
+		return ""
+	var b: Dictionary = best[n]
+	return "رکورد: %s ستاره · %s · %s سکه" % [fa(int(b.stars)), fa_time(float(b.time)), fa(int(b.coins))]
+
+
+func _save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("progress", "unlocked", unlocked)
+	for n in best:
+		cfg.set_value("best", "level%d" % n, best[n])
 	cfg.save(SAVE_PATH)
+
+
+## Short haptic tick on phones (VIBRATE permission is enabled in the Android preset).
+func buzz(ms: int) -> void:
+	if OS.has_feature("mobile") and not screenshot_mode:
+		Input.vibrate_handheld(ms)
 
 
 ## Sets anchors and offsets explicitly (anchors first, without Godot re-deriving offsets).

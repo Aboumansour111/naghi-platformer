@@ -112,6 +112,15 @@ func _run() -> void:
 	await _shot("05_victory")
 	_check(level.hud.find_child("NextButton", true, false) != null, "next-level button missing after level 1")
 	_check(Game.unlocked >= 2, "level 2 not unlocked")
+	_check(Game.best.has(1) and level.hud.find_child("BestLabel", true, false) != null, "best result not saved/shown")
+	print("BEST L1 ", Game.best_text(1))
+	# stomp combo: two geese in a row without landing pays bonus coins
+	var c_before: int = level.coins
+	level.on_goose_stomped(player.global_position)
+	level.on_goose_stomped(player.global_position)
+	await _wait(0.5)
+	print("COMBO coins ", c_before, " -> ", level.coins)
+	_check(level.coins == c_before + 2, "stomp combo bonus missing")
 
 	await _level2_checks()
 

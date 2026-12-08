@@ -49,7 +49,7 @@ func _ready() -> void:
 	Game.place(box, [0.42, 0.0, 1.0, 0.78])
 	add_child(box)
 
-	var title := Game.make_label("نقی معمولی", 112, Color(1.0, 0.86, 0.35), 18)
+	var title := Game.make_label(Game.title(), 112, Color(1.0, 0.86, 0.35), 18)
 	box.add_child(title)
 	var sub := Game.make_label("مرحلهٔ ۱ — روستای سرسبز", 38, Color(1, 0.98, 0.9), 10)
 	box.add_child(sub)
@@ -61,12 +61,16 @@ func _ready() -> void:
 	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	play.pressed.connect(_on_play)
 	box.add_child(play)
+	if Game.best.has(1):
+		box.add_child(Game.make_label(Game.best_text(1), 24, Color(1, 0.95, 0.75), 6))
 	if Game.unlocked >= 2:
 		var l2 := Game.make_button("مرحلهٔ ۲: شالیزار", Vector2(340, 80))
 		l2.name = "Level2Button"
 		l2.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		l2.pressed.connect(func(): Game.goto_level(2))
 		box.add_child(l2)
+		if Game.best.has(2):
+			box.add_child(Game.make_label(Game.best_text(2), 24, Color(1, 0.95, 0.75), 6))
 
 	var hint := Game.make_label("سکه جمع کن، روی غازها بپر، چای بخور و به وانت برس!", 26, Color(1, 1, 1, 0.95), 7)
 	Game.place(hint, [0, 1, 1, 1], [0, -60, 0, -14])

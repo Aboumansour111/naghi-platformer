@@ -76,7 +76,20 @@ cousin's blue pickup truck.
 - Progress: `Game.unlocked` saved in `user://progress.cfg`; victory screen shows "مرحلهٔ بعد" when a next
   level exists; main menu shows a "مرحلهٔ ۲" button once unlocked.
 
-Status: level 2 complete, CI green (bot finishes both levels); level unlock is saved, best scores not yet.
+Status: level 2 complete, CI green (bot finishes both levels).
+
+## Review fixes (v0.1.1)
+- Best result per level (stars, best time, most coins) in `user://progress.cfg`; shown on the victory
+  panel ("رکورد تازه!" when improved) and under the level buttons in the main menu.
+- Naghi's real catchphrases (verified list only), as text toasts, no actor audio: «ایشه!» when hit,
+  «مگه داریم؟ مگه میشه؟» when falling into a pit and as the game-over title, «فقط بذارین برم من!» retry
+  button, «فدایی داری» at the checkpoint and as the 3-star victory title, «من نوکرتم» on tea and as the
+  1–2-star victory title, «رو به رشدی؟» in the combo toast.
+- Stomp combo: geese stomped without touching the ground; the 2nd pays 2 bonus coins, the 3rd 3, ...
+  with a «کمبو ×n» toast (bonus coins can push the count above the level total).
+- Display name in one place: `application/config/name` (menu title via `Game.title()`; Android label
+  falls back to it because `package/name` is empty). Version label reads `application/config/version`.
+- Short haptics (`Game.buzz`) on stomp (40 ms) and hurt (120 ms); VIBRATE permission enabled.
 
 ## Future ideas (not built yet)
 - More levels: rice paddies, the bazaar, Tehran rooftops; boss = rival باجناق.

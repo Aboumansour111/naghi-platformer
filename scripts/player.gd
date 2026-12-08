@@ -26,6 +26,7 @@ var controls_enabled := true
 var powered := 0.0
 var invuln := 0.0
 var spawn_point := Vector2.ZERO
+var last_hurt := ""  # "hit" or "pit", read by the level for the right catchphrase
 var speed_mul := 1.0  # set by the level (mud)
 var level  # reference to level.gd (for camera shake / effects)
 
@@ -263,7 +264,9 @@ func take_hit(from_x: float) -> void:
 	if is_invincible() or _victory or _dead:
 		return
 	hearts -= 1
+	last_hurt = "hit"
 	Game.play_sfx("hurt")
+	Game.buzz(120)
 	if level:
 		level.shake(10.0)
 	invuln = 1.6
@@ -278,7 +281,9 @@ func fell_in_pit() -> void:
 	if _dead or _victory:
 		return
 	hearts -= 1
+	last_hurt = "pit"
 	Game.play_sfx("hurt")
+	Game.buzz(120)
 	hurt.emit(hearts)
 	if hearts <= 0:
 		_die()
