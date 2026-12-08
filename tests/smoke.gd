@@ -59,6 +59,43 @@ func _run() -> void:
 		_check(menu.find_child("AboutPanel", true, false) != null, "about panel did not open")
 		menu.find_child("AboutClose", true, false).pressed.emit()
 		await get_tree().process_frame
+	# daily challenge: button + panel in the menu, goal stable within a day, streak logic
+	var db: Node = menu.find_child("DailyButton", true, false)
+	_check(db != null, "daily button missing")
+	if db:
+		db.pressed.emit()
+		await get_tree().process_frame
+		var dg: Node = menu.find_child("DailyGoal", true, false)
+		_check(dg != null and str(dg.text) != "", "daily panel / goal missing")
+		menu.find_child("DailyClose", true, false).pressed.emit()
+		await get_tree().process_frame
+	var d_last := Game.daily_last
+	var d_streak := Game.daily_streak
+	Game.daily_last = ""
+	Game.daily_streak = 0
+	Game.daily_date_override = "2026-12-09"
+	var dc := Game.daily_challenge()
+	_check(dc == Game.daily_challenge(), "daily challenge not stable within a day")
+	_check(int(dc.level) >= 1 and int(dc.level) <= Game.unlocked, "daily level out of range")
+	var lvl0 := Game.current_level
+	for day in ["2026-12-09", "2026-12-10"]:
+		Game.daily_date_override = day
+		Game.current_level = int(Game.daily_challenge().level)
+		Game.daily_active = true
+		_check(Game.daily_check(100, 100, 1.0, true) == 1, "daily goal not accepted on " + day)
+	_check(Game.daily_streak == 2 and Game.current_streak() == 2, "streak not 2 after two days in a row")
+	Game.daily_active = true
+	Game.current_level = int(Game.daily_challenge().level)
+	Game.daily_check(100, 100, 1.0, true)
+	_check(Game.daily_streak == 2, "streak counted twice on one day")
+	Game.daily_date_override = "2026-12-12"
+	_check(Game.current_streak() == 0, "streak not reset after a missed day")
+	Game.daily_date_override = ""
+	Game.daily_active = false
+	Game.current_level = lvl0
+	Game.daily_last = d_last
+	Game.daily_streak = d_streak
+	print("DAILY challenge/streak OK: ", dc.text)
 	var m0 := Game.music_on
 	var s0 := Game.sfx_on
 	Game.set_music_on(false)

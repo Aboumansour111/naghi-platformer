@@ -13,6 +13,12 @@ const SAVE_PATH := "user://progress.cfg"
 var current_level := 1
 var unlocked := 1
 var best: Dictionary = {}  # level number -> {"stars", "time", "coins"}
+# --- daily challenge (one goal per calendar day, same for the whole day) + streak of days in a row
+var daily_active := false       # true while the player is playing today's challenge
+var daily_last := ""            # "YYYY-MM-DD" of the last completed daily challenge
+var daily_streak := 0
+var daily_date_override := ""   # tests only
+const DAILY_PAR := {1: 120.0, 2: 70.0, 3: 110.0}  # seconds for the "finish fast" goal
 var screenshot_mode := false  # set by tests/screenshot tooling to freeze random juice
 # sound settings (saved in user://progress.cfg, section "settings")
 var music_on := true
@@ -45,6 +51,8 @@ func _ready() -> void:
 			var b = cfg.get_value("best", "level%d" % n, {})
 			if b is Dictionary:
 				best[n] = b
+		daily_last = str(cfg.get_value("daily", "last", ""))
+		daily_streak = int(cfg.get_value("daily", "streak", 0))
 		music_on = bool(cfg.get_value("settings", "music", true))
 		sfx_on = bool(cfg.get_value("settings", "sfx", true))
 		if bool(cfg.get_value("settings", "fps_overlay", false)):
@@ -206,6 +214,7 @@ func fa_time(seconds: float) -> String:
 
 
 func goto_menu() -> void:
+	daily_active = false
 	get_tree().paused = false
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
@@ -213,6 +222,8 @@ func goto_menu() -> void:
 ## n = 0 restarts the current level.
 func goto_level(n := 0) -> void:
 	if n > 0:
+		if daily_active and n != int(daily_challenge().level):
+			daily_active = false
 		current_level = clampi(n, 1, LEVEL_COUNT)
 	get_tree().paused = false
 	var path := "res://scenes/level.tscn" if current_level == 1 else "res://scenes/level%d.tscn" % current_level
@@ -264,7 +275,79 @@ func _save() -> void:
 	cfg.set_value("settings", "fps_overlay", fps_overlay_on())
 	for n in best:
 		cfg.set_value("best", "level%d" % n, best[n])
+	cfg.set_value("daily", "last", daily_last)
+	cfg.set_value("daily", "streak", daily_streak)
 	cfg.save(SAVE_PATH)
+
+
+func today_key() -> String:
+	if daily_date_override != "":
+		return daily_date_override
+	var d := Time.get_date_dict_from_system()
+	return "%04d-%02d-%02d" % [d.year, d.month, d.day]
+
+
+func _day_number(key: String) -> int:
+	return int(Time.get_unix_time_from_datetime_string(key + "T12:00:00") / 86400)
+
+
+## Today's challenge: {"level", "kind" ("coins" | "time" | "nohit"), "value", "text"}.
+## Seeded by the date, so it stays the same all day and changes at midnight.
+func daily_challenge() -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(today_key() + "naghi")
+	var level := rng.randi_range(1, unlocked)
+	var kind: String = ["coins", "time", "nohit"][rng.randi_range(0, 2)]
+	var c := {"level": level, "kind": kind, "value": 0.0}
+	var where := "مرحلهٔ %s" % fa(level)
+	match kind:
+		"coins":
+			c.value = [60.0, 70.0, 80.0][rng.randi_range(0, 2)]
+			c.text = "%s را با دست‌کم %s٪ سکه‌ها تمام کن" % [where, fa(int(c.value))]
+		"time":
+			c.value = float(DAILY_PAR.get(level, 120.0))
+			c.text = "%s را زیر %s تمام کن" % [where, fa_time(c.value)]
+		_:
+			c.text = "%s را بدون از دست دادن حتی یک دل تمام کن" % where
+	return c
+
+
+func daily_done_today() -> bool:
+	return daily_last == today_key()
+
+
+## Streak as it stands today: it survives while the last success was today or yesterday.
+func current_streak() -> int:
+	if daily_last == "":
+		return 0
+	return daily_streak if _day_number(today_key()) - _day_number(daily_last) <= 1 else 0
+
+
+func start_daily() -> void:
+	daily_active = true
+	goto_level(int(daily_challenge().level))
+
+
+## Called on a win. -1 = not playing the daily, 0 = goal missed, 1 = goal met.
+func daily_check(coins: int, total: int, time_s: float, no_hit: bool) -> int:
+	if not daily_active:
+		return -1
+	var c := daily_challenge()
+	if int(c.level) != current_level:
+		return -1
+	var ok := false
+	match c.kind:
+		"coins": ok = coins * 100.0 >= total * float(c.value)
+		"time": ok = time_s <= float(c.value)
+		_: ok = no_hit
+	if not ok:
+		return 0
+	daily_active = false
+	if not daily_done_today():
+		daily_streak = current_streak() + 1
+		daily_last = today_key()
+		_save()
+	return 1
 
 
 ## Short haptic tick on phones (VIBRATE permission is enabled in the Android preset).

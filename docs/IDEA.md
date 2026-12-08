@@ -185,6 +185,13 @@ Status: level 2 complete, CI green (bot finishes both levels).
   −9 dB above 6.5 kHz: >8 kHz energy 42% → 9%; high-pass 75 Hz; circular filtering keeps the loop seamless).
   53.3 s (below the old 60 s target — owner's own track). Folk generator + CC0 samples kept in tools/.
 
+### Daily challenge + streak (after v0.1.3b)
+- Menu button «چالش روزانه» (top-left, pulses until today's is done) opens today's goal; one goal per calendar
+  day, seeded by the date: a level among the unlocked ones and one of: ≥60/70/80% coins, finish under par
+  (L1 2:00, L2 1:10, L3 1:50), or finish without losing a heart. Streak = days in a row with the goal met;
+  survives until the end of the next day. Saved in progress.cfg [daily] last/streak. Victory panel shows the
+  outcome. Smoke tests stability within a day, streak 1→2, no double count, reset after a missed day.
+
 ## Future ideas (not built yet)
 - More levels: rice paddies, the bazaar, Tehran rooftops; boss = rival باجناق.
 - Wrestling-move special (grab & throw a goose), collectible "junk treasures".

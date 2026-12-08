@@ -100,6 +100,19 @@ func _ready() -> void:
 	about.pressed.connect(_show_about)
 	add_child(about)
 
+	var streak := Game.current_streak()
+	var dtext := "چالش روزانه" + ("  ·  %s روز" % Game.fa(streak) if streak > 0 else "")
+	var daily := Game.make_button(dtext, Vector2(300, 64))
+	daily.name = "DailyButton"
+	Game.place(daily, [0, 0, 0, 0], [12, 114, 312, 178])  # top-left, under the sound toggles (clear of title + hero)
+	daily.pressed.connect(_show_daily)
+	add_child(daily)
+	if not Game.daily_done_today():
+		var tw := daily.create_tween().set_loops()
+		daily.pivot_offset = Vector2(150, 32)
+		tw.tween_property(daily, "scale", Vector2(1.05, 1.05), 0.6).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(daily, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_SINE)
+
 	Game.play_music(true)
 	resized.connect(_layout)
 	_layout()
@@ -149,6 +162,47 @@ func _show_about() -> void:
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	close.pressed.connect(dim.queue_free)
 	box.add_child(close)
+
+
+func _show_daily() -> void:
+	if find_child("DailyPanel", true, false):
+		return
+	var dim := ColorRect.new()
+	dim.name = "DailyPanel"
+	dim.color = Color(0, 0, 0, 0.55)
+	Game.full(dim)
+	add_child(dim)
+	var panel := Game.make_panel(Vector2(900, 470))
+	Game.place(panel, [0.5, 0.5, 0.5, 0.5], [-450, -235, 450, 235])
+	dim.add_child(panel)
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 14)
+	Game.place(box, [0, 0, 1, 1], [40, 30, -40, -30])
+	panel.add_child(box)
+	box.add_child(Game.make_label("چالش امروز", 46, Color(1.0, 0.86, 0.35), 10))
+	var c := Game.daily_challenge()
+	var goal := Game.make_label(str(c.text), 32, Color.WHITE, 8)
+	goal.name = "DailyGoal"
+	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	goal.custom_minimum_size = Vector2(800, 0)
+	box.add_child(goal)
+	var streak := Game.current_streak()
+	var st := "امروز انجامش دادی! فردا یک چالش تازه." if Game.daily_done_today() \
+		else ("%s روز پشت‌سرهم؛ امروز هم بزن که قطع نشه!" % Game.fa(streak) if streak > 0 else "هر روز یکی بزن تا رکورد روزهای پشت‌سرهمت بالا بره.")
+	box.add_child(Game.make_label(st, 26, Color(1, 0.92, 0.75), 6))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 18)
+	box.add_child(row)
+	var go := Game.make_button("بزن بریم!", Vector2(260, 84))
+	go.name = "DailyStart"
+	go.pressed.connect(Game.start_daily)
+	row.add_child(go)
+	var close := Game.make_button("بعداً", Vector2(200, 84))
+	close.name = "DailyClose"
+	close.pressed.connect(dim.queue_free)
+	row.add_child(close)
 
 
 func _on_play() -> void:

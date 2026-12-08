@@ -229,7 +229,8 @@ func show_victory(coins: int, total: int, time_s: float, stars: int, record := f
 	var o := _overlay_base()
 	o.modulate.a = 0.0
 	var has_next := Game.current_level < Game.LEVEL_COUNT
-	var panel := Game.make_panel(Vector2(660, 670 if has_next else 560))
+	var daily: int = Game.last_result.get("daily", -1)
+	var panel := Game.make_panel(Vector2(660, (670 if has_next else 560) + (44 if daily >= 0 else 0)))
 	_center(panel, o)
 	var box := _vbox(panel)
 	box.add_child(Game.make_label("فدایی داری!" if stars == 3 else "من نوکرتم!", 56, Color(1, 0.86, 0.35), 14))
@@ -258,6 +259,12 @@ func show_victory(coins: int, total: int, time_s: float, stars: int, record := f
 	var best_l := Game.make_label(best, 26, Color(0.75, 1.0, 0.6) if record else Color(1, 0.92, 0.75), 7)
 	best_l.name = "BestLabel"
 	box.add_child(best_l)
+	if daily >= 0:
+		var dt := "چالش روزانه انجام شد! %s روز پشت‌سرهم" % Game.fa(Game.current_streak()) if daily == 1 \
+			else "چالش روزانه: این بار نشد، دوباره بزن!"
+		var dl := Game.make_label(dt, 28, Color(1.0, 0.8, 0.35) if daily == 1 else Color(1, 0.75, 0.6), 7)
+		dl.name = "DailyLabel"
+		box.add_child(dl)
 	if has_next:
 		var nxt := Game.make_button("مرحلهٔ بعد", Vector2(340, 90))
 		nxt.name = "NextButton"
