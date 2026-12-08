@@ -46,6 +46,7 @@ var _run_phase := 0.0         # advanced by distance run, drives run frames + pr
 var _cam_pos := Vector2.ZERO
 var _cam_look := 140.0
 var _cam_ready := false
+const CAM_ZOOM := 0.9
 var _phys_prev := Vector2.ZERO  # body position at the previous / current physics tick: the camera
 var _phys_cur := Vector2.ZERO   # follows their lerp by Engine.get_physics_interpolation_fraction()
 const CAM_SMOOTH := 7.0       # same feel as the old position_smoothing_speed
@@ -103,8 +104,10 @@ func _ready() -> void:
 	camera.position_smoothing_enabled = false
 	camera.process_callback = Camera2D.CAMERA2D_PROCESS_IDLE
 	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	camera.limit_top = -120
-	camera.limit_bottom = 720
+	# v0.1.3b: ground sits at ~72% of the screen (was on the bottom edge), pits show their depth
+	camera.zoom = Vector2(CAM_ZOOM, CAM_ZOOM)
+	camera.limit_top = 0
+	camera.limit_bottom = 820
 	camera.limit_left = 0
 	add_child(camera)
 	camera.make_current()
@@ -202,7 +205,7 @@ func _process(delta: float) -> void:
 
 func _target_cam(p: Vector2) -> Vector2:
 	# keep the camera vertically still for normal jumps; follow only big bounces
-	return Vector2(p.x + _cam_look, minf(360.0, p.y + 40.0) - 180.0)
+	return Vector2(p.x + _cam_look, minf(400.0, p.y + 40.0))
 
 
 func _update_camera(delta: float) -> void:

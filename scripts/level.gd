@@ -226,6 +226,28 @@ func _build_parallax() -> void:
 
 func _build_ground() -> void:
 	var tex: Texture2D = load("res://assets/sprites/ground.png")
+	# v0.1.3b: the lower camera shows what is under the ground strip: soil below each segment
+	# and a dark shaded depth inside each pit (otherwise the sky colour would show through).
+	var deep := ColorRect.new()
+	deep.color = Color(0.07, 0.045, 0.03)
+	deep.position = Vector2(-200, GY + 230)
+	deep.size = Vector2(LEVEL_END + 400, 400)
+	_world.add_child(deep)
+	for i in range(GROUND.size() - 1):
+		var a: float = GROUND[i][1]
+		var b: float = GROUND[i + 1][0]
+		var pit := Polygon2D.new()
+		pit.polygon = PackedVector2Array([Vector2(a, GY + 20), Vector2(b, GY + 20), Vector2(b, GY + 240), Vector2(a, GY + 240)])
+		var top_c := Color(0.22, 0.15, 0.1, 0.0)
+		var bot_c := Color(0.07, 0.045, 0.03, 1.0)
+		pit.vertex_colors = PackedColorArray([top_c, top_c, bot_c, bot_c])
+		_world.add_child(pit)
+	for seg in GROUND:
+		var soil := ColorRect.new()
+		soil.color = Color(0.33, 0.21, 0.13)
+		soil.position = Vector2(seg[0] + 4, GY - GROUND_TOP_INSET + 150)
+		soil.size = Vector2(seg[1] - seg[0] - 8, 120)
+		_world.add_child(soil)
 	for seg in GROUND:
 		var x0: float = seg[0]
 		var x1: float = seg[1]

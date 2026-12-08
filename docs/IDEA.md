@@ -175,6 +175,16 @@ Status: level 2 complete, CI green (bot finishes both levels).
   level 2 victory unlocks 3, brick rule (no brick within 150 px of any pit run-up) for all levels, bot reaches
   the truck in level 3. Crow enemy not built (budget).
 
+### v0.1.3b — third review: "camera too high, music too sad"
+- Camera: ground was exactly on the bottom screen edge (centre clamped to y 240 by limit_top −120, only
+  ~28 px of ground visible, pit depth invisible). Now centre y = min(400, feet + 40), zoom 0.9 (view 800 px
+  tall), limits top 0 / bottom 820: ground at ~72% of the screen. Soil is drawn under each ground segment and
+  a dark gradient inside each pit so the lower view never shows sky colour.
+- Music: the folk track (Shur, 92 bpm, long ney/kamancheh notes) read as sad. Replaced by the owner-supplied
+  original sporty loop (144 bpm, D major, 4/4) from tools/music_src/, tamed by tools/tame_music.py (hi-hats
+  −9 dB above 6.5 kHz: >8 kHz energy 42% → 9%; high-pass 75 Hz; circular filtering keeps the loop seamless).
+  53.3 s (below the old 60 s target — owner's own track). Folk generator + CC0 samples kept in tools/.
+
 ## Future ideas (not built yet)
 - More levels: rice paddies, the bazaar, Tehran rooftops; boss = rival باجناق.
 - Wrestling-move special (grab & throw a goose), collectible "junk treasures".

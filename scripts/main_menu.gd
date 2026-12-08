@@ -117,11 +117,9 @@ func _process(delta: float) -> void:
 	_hero.scale = Vector2(1.0 + sin(_t * 3.0) * 0.015, 1.0 - sin(_t * 3.0) * 0.015)
 
 
-const ABOUT_TEXT := """موسیقی: نغمه‌ای تازه برای همین بازی، در حال‌وهوای نغمه‌های قدیمی و بی‌نام مازندرانی (امیری و کتولی)، دستگاه شور.
-سازها (همه با مجوز CC0 / مالکیت عمومی، از Freesound):
-لله‌وا/نی: aliaref (۵۸۰۷۵۹) — کمانچه: mrsjones (۳۶۵۱۸۴)
-دایره: cabled_mess (۳۴۵۶۳۶)، HarpDave (۵۱۸۹۴۳)، subax (۵۴۸۲۵۸) — دوتار: سنتز سیم زخمه‌ای
-متن کامل مجوز: assets/audio/LICENSE-music.txt
+const ABOUT_TEXT := """موسیقی: آهنگ ورزشی و شاد که مخصوص همین بازی ساخته شده (۱۴۴ ضرب، ر ماژور)؛ بدون استفاده از ضبط یا ملودی کس دیگر.
+نسخهٔ محلی مازندرانی قبلی با سامپل‌های CC0 از Freesound (نی: aliaref، کمانچه: mrsjones، دایره: cabled_mess، HarpDave، subax) در پوشهٔ tools نگه داشته شده.
+متن کامل: assets/audio/LICENSE-music.txt
 فونت: Vazirmatn (مجوز OFL)"""
 
 
