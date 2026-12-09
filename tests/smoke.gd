@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 0: _moves_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 0: _moves_checks}
 			if n == 0:
 				await _moves_checks()
 				print("SMOKE ONLY moves ", "OK" if _fail == "" else "FAIL: " + _fail)
@@ -302,6 +302,8 @@ func _run() -> void:
 		await _level18_checks()
 	if Game.LEVEL_COUNT >= 19:
 		await _level19_checks()
+	if Game.LEVEL_COUNT >= 20:
+		await _level20_checks()
 	await _moves_checks()
 	await _brick_rule_check()
 
@@ -574,6 +576,68 @@ func _level19_checks() -> void:
 	player.invuln = 0.0
 	await _finish_level(level, player, 19)
 	await _shot("64_level19_victory")
+
+
+## v0.7 level 20 "شوشتر و دزفول": wall jump on; the first chimney can not be climbed with plain
+## jumps but can with wall jumps (scripted kicks), souvenir, victory.
+func _level20_checks() -> void:
+	var level = await _load_level(20)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("65_level20_start")
+	_check(player.skin_prefix() == "suit_" and player.can_dash and player.can_wall_jump, "level 20: suit / moves setup wrong")
+	var c: Array = level.CHIMNEYS[0]
+	player.invuln = 60.0
+	for use_wj in [false, true]:
+		_place(player, Vector2((c[0] + c[1]) / 2.0, level.GY - 5))
+		await _wait(0.4)
+		var dir := 1.0
+		var best := player.global_position.y
+		var t := 0.0
+		var cool := 0.0
+		Input.action_press("move_right")
+		Input.action_press("jump")
+		await _wait(0.05)
+		while t < 4.0:
+			await get_tree().physics_frame
+			var dt := get_physics_process_delta_time()
+			t += dt
+			cool = maxf(cool - dt, 0.0)
+			best = minf(best, player.global_position.y)
+			if player.global_position.y < c[2] - 10.0:
+				break
+			if use_wj and not player.is_on_floor() and player.wall_dir != 0.0 and cool <= 0.0:
+				if Input.is_action_pressed("jump"):
+					Input.action_release("jump")
+				else:
+					Input.action_press("jump")
+					dir = -player.wall_dir
+					cool = 0.12
+					Input.action_release("move_left" if dir > 0.0 else "move_right")
+					Input.action_press("move_right" if dir > 0.0 else "move_left")
+			elif not use_wj and player.is_on_floor() and t > 0.3:
+				Input.action_release("jump")
+				await get_tree().physics_frame
+				Input.action_press("jump")
+			if use_wj and t > 0.6 and t < 0.7:
+				await _shot("66_level20_wall_jump")
+		Input.action_release("jump")
+		Input.action_release("move_right")
+		Input.action_release("move_left")
+		var out: bool = best < c[2] - 10.0
+		print("LEVEL20 chimney wall_jump=%s best_y=%d top=%d out=%s" % [use_wj, int(best), int(c[2]), out])
+		_check(out == use_wj, "level 20: chimney %s with wall_jump=%s" % ["climbed" if out else "not climbed", use_wj])
+		await _wait(1.2)
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	_check(sv != null, "souvenir missing in level 20")
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 20))
+		await _wait(0.4)
+		_check(level.souvenir_got and Game.souvenirs.has(20), "souvenir 20 not collected")
+	player.invuln = 0.0
+	await _finish_level(level, player, 20)
+	await _shot("67_level20_victory")
 
 
 func _tap_action(action: String, hold := 0.1) -> void:
@@ -1441,6 +1505,8 @@ func _bot_playthrough(n: int) -> void:
 	var falls := [0]
 	var dash_used := false
 	var dash_hold := 0.0
+	var ch_dir := 1.0
+	var wj_cool := 0.0
 	player.hurt.connect(func(_h):
 		falls[0] += 1
 		print("BOT hurt at x=", int(player.global_position.x), " hearts=", player.hearts))
@@ -1519,6 +1585,29 @@ func _bot_playthrough(n: int) -> void:
 			dash_hold -= dt
 			if dash_hold <= 0.0:
 				Input.action_release("dash")
+		# v0.7: a wall-jump chimney: jump at the tall wall, then kick from wall to wall until above it
+		var ch: Array = []
+		for c in level.CHIMNEYS:
+			if x >= c[0] - 30.0 and x <= c[1] + 30.0 and player.global_position.y > c[2] - 20.0:
+				ch = c
+		if not ch.is_empty():
+			want = false
+			wj_cool = maxf(wj_cool - dt, 0.0)
+			if player.is_on_floor():
+				ch_dir = 1.0
+				if x > ch[0] + 20.0:
+					want = true
+			elif player.wall_dir != 0.0 and wj_cool <= 0.0:
+				if Input.is_action_pressed("jump"):
+					Input.action_release("jump")
+				else:
+					Input.action_press("jump")   # keep pushing into the wall on this frame; turn once kicked
+					holding = 0.3
+					wj_cool = 0.12
+			if not player.is_on_floor() and player.wall_dir == 0.0 and absf(player.velocity.x) > 200.0:
+				ch_dir = signf(player.velocity.x)
+			Input.action_release("move_left" if ch_dir > 0.0 else "move_right")
+			Input.action_press("move_right" if ch_dir > 0.0 else "move_left")
 		if want and holding <= 0.0:
 			Input.action_press("jump")
 			holding = 0.5

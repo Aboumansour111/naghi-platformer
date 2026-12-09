@@ -150,6 +150,11 @@ var FAR_Y := -140.0
 var _far2: Parallax2D
 ## STONE_WALLS = [[x0, x1, top]]: solid castle masonry from `top` down to the ground (stairs, ramparts)
 var STONE_WALLS: Array = []
+## v0.7 HANG_WALLS = [[x0, x1, top, bottom]]: masonry hanging from `top` to `bottom` (Naghi walks
+## under it); with a STONE_WALL beside it, it makes a wall-jump chimney with a safe floor
+var HANG_WALLS: Array = []
+## CHIMNEYS = [[x0, x1, top]]: wall-jump shaft interiors (data only: the bot and the smoke use them)
+var CHIMNEYS: Array = []
 ## v0.7 world 6 moves: per-level switches (older levels keep them off, so nothing changes there)
 var DASH := false
 ## v0.7: hero outfit for the level ("" = red singlet, "suit" = dark suit + yellow tie, world 6)
@@ -234,6 +239,8 @@ func _ready() -> void:
 				prev = tops[k]
 	for w in STONE_WALLS:
 		_add_stone_wall(w[0], w[1], w[2])
+	for w in HANG_WALLS:
+		_add_hang_wall(w[0], w[1], w[2], w[3])
 	_build_coins()
 	for c in COIN_BRICKS:
 		_add_coin_brick(c[0], c[1], c[2])
@@ -2381,6 +2388,19 @@ func _add_stone_wall(x0: float, x1: float, top: float) -> void:
 	spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	spr.region_enabled = true
 	spr.region_rect = Rect2(0, 0, x1 - x0, GY + 20.0 - top)
+	spr.position = Vector2(x0, top)
+	spr.z_index = 1
+	_world.add_child(spr)
+
+
+func _add_hang_wall(x0: float, x1: float, top: float, bottom: float) -> void:
+	_add_solid(Vector2((x0 + x1) / 2.0, (top + bottom) / 2.0), Vector2(x1 - x0, bottom - top))
+	var spr := Sprite2D.new()
+	spr.texture = load("res://assets/sprites/stone_block.png")
+	spr.centered = false
+	spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	spr.region_enabled = true
+	spr.region_rect = Rect2(0, 0, x1 - x0, bottom - top)
 	spr.position = Vector2(x0, top)
 	spr.z_index = 1
 	_world.add_child(spr)

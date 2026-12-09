@@ -447,4 +447,7 @@ you go down into for coins and a reward."
   Then matched to the owner's reference photo (separate commit): shirt recoloured light blue, jacket darker
   black-navy (pixel masks below the head; no repaint). Level 19 «اهواز» DONE: Karun bg (bg_far_ahvaz.jpg), suit, DASH on; dash teach line, 400 px river gaps
   that need jump + dash (smoke proves a plain jump falls short), boat ferry, gulls, falafel souvenir, Paykan.
-  New generic HINTS [[x, text]] one-time popups. Bot dashes over wide no-boat gaps. Next: level 20.
+  New generic HINTS [[x, text]] one-time popups. Bot dashes over wide no-boat gaps. Level 20 «شوشتر و دزفول» DONE: Shushtar falls bg, WALL_JUMP + DASH; new HANG_WALLS (masonry you walk
+  under) + STONE_WALLS make wall-jump chimneys with a safe floor (CHIMNEYS data for bot/smoke); smoke proves
+  plain jumps can't leave the chimney and wall jumps can; ram, crows, Dezful bridge dash gaps, basket souvenir,
+  Khavar. Next: level 21 (donkey auto-run).
