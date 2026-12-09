@@ -365,3 +365,9 @@ you go down into for coins and a reward."
   (turquoise/pink water, flamingos, causeway bridge). Ice grip tuned 0.22 -> 0.14 (stop distance 104 -> 166 px;
   snow 20 px). Bot: 76 s, 42/85 coins, 4 falls.
 - Owner rule for world 5: every level shows recognizable local sights (cartoon, no writing/flags/religious buildings).
+- Level 16 «سرعین»: hot-spring geysers - teach on flat ground with a coin column, then a 4-block stone wall
+  (384 px, higher than a jump) passable only on its geyser (wait for the steam), a geyser to a high shelf + a
+  second wall, two out-of-step geysers to the hidden ledge with the Sarein towel. 3 rams, a crow; goal Khavar.
+  Backdrop: Sarein's terraced hot-spring pools with steam, Sabalan behind. Smoke: steam >= 0.8 s before the
+  eruption (0.92), launch 552 px without damage, wall crossed by holding right (1.4 s). Bot 53 s, 46/86, 1 fall.
+  Lesson: end-of-level decor bricks must end before GOAL_X - 300 (the victory test places Naghi there).

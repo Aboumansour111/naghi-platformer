@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks}
 			if m.has(n):
 				await m[n].call()
 			await _bot_playthrough(n)
@@ -285,6 +285,8 @@ func _run() -> void:
 		await _level14_checks()
 	if Game.LEVEL_COUNT >= 15:
 		await _level15_checks()
+	if Game.LEVEL_COUNT >= 16:
+		await _level16_checks()
 	await _brick_rule_check()
 
 	if shots_dir == "":
@@ -989,6 +991,64 @@ func _level15_checks() -> void:
 	player.invuln = 0.0
 	await _finish_level(level, player, 15)
 	await _shot("49_level15_victory")
+
+
+## v0.6 level 16 "سرعین": a geyser steams (warning) before it erupts, the eruption launches Naghi
+## high, and the wall that cannot be jumped is passed with its geyser.
+func _level16_checks() -> void:
+	var level = await _load_level(16)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("50_level16_start")
+	player.invuln = 60.0
+	var gx: float = level.GEYSERS[0][0]
+	_place(player, Vector2(gx, level.GY - 5))
+	var warn_t := 0.0
+	var top_y: float = player.global_position.y
+	var t := 0.0
+	var n0: int = level.geyser_launches
+	while t < 4.5:
+		await get_tree().physics_frame
+		var dt := get_physics_process_delta_time()
+		t += dt
+		var st: String = level.geyser_state(0)
+		if st == "warn" and level.geyser_launches == n0:
+			warn_t += dt
+		top_y = minf(top_y, player.global_position.y)
+		if level.geyser_launches > n0 and player.is_on_floor() and t > 1.0:
+			break
+	print("LEVEL16 geyser warn=", snappedf(warn_t, 0.01), " launches=", level.geyser_launches - n0, " rise=", int(level.GY - top_y))
+	_check(level.geyser_launches > n0, "geyser did not launch Naghi")
+	_check(warn_t >= 0.8, "geyser erupted without a steam warning")
+	_check(level.GY - top_y > 420.0, "geyser launch too weak")
+	_check(player.hearts == 3, "geyser hurt Naghi")
+	await _shot("51_level16_geyser")
+	# the tall wall: only its geyser gets you over (hold right and keep hopping)
+	var wall: Array = level.CRATES[0]
+	_place(player, Vector2(float(wall[0]) - 300.0, level.GY - 5))
+	Input.action_press("move_right")
+	t = 0.0
+	while t < 6.0 and player.global_position.x < float(wall[0]) + 80.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		if player.is_on_floor() and player.is_on_wall():
+			Input.action_press("jump")
+		elif player.velocity.y > 0.0:
+			Input.action_release("jump")
+	Input.action_release("move_right")
+	Input.action_release("jump")
+	print("LEVEL16 wall passed=", player.global_position.x > float(wall[0]) + 80.0, " after ", snappedf(t, 0.1), "s")
+	_check(player.global_position.x > float(wall[0]) + 80.0, "could not get over the geyser wall")
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	_check(sv != null, "souvenir missing in level 16")
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 20))
+		await _wait(0.4)
+		_check(level.souvenir_got and Game.souvenirs.has(16), "souvenir 16 not collected")
+	player.invuln = 0.0
+	await _finish_level(level, player, 16)
+	await _shot("52_level16_victory")
 
 
 ## rule kept since 0.1.1: no brick right above the run-up of a pit (>= 150 px clear before the edge)
