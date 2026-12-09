@@ -60,6 +60,24 @@ func _run() -> void:
 	_check(menu != null and menu.name == "MainMenu", "main menu not loaded")
 	_check(menu.find_child("PlayButton", true, false) != null, "play button missing")
 	await _shot("01_main_menu")
+	var lsb: Node = menu.find_child("LevelsButton", true, false)
+	_check(lsb != null, "levels button missing")
+	if lsb:
+		lsb.pressed.emit()
+		await _wait(0.4)
+		_check(menu.find_child("Level1Button", true, false) != null, "level select: level 1 medallion missing")
+		await _shot("01b_level_select")
+		var nw: Node = menu.find_child("NextWorld", true, false)
+		_check(nw != null, "level select: next-world arrow missing")
+		for _i in 3:
+			nw = menu.find_child("NextWorld", true, false)
+			if nw:
+				nw.pressed.emit()
+				await _wait(0.3)
+		_check(menu.find_child("Level14Button", true, false) != null, "level select: world 4 page missing level 14")
+		await _shot("01c_level_select_syria")
+		menu.find_child("LevelSelectClose", true, false).pressed.emit()
+		await _wait(0.3)
 	# sound settings: toggles exist in the menu and are saved in user://progress.cfg
 	_check(menu.find_child("SoundToggles", true, false) != null, "sound toggles missing in menu")
 	_check(FileAccess.file_exists("res://assets/audio/LICENSE-music.txt"), "music license file missing")

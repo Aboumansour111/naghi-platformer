@@ -71,43 +71,11 @@ func _ready() -> void:
 	spacer2.custom_minimum_size = Vector2(0, 6)
 	box.add_child(spacer2)
 
-	# v0.2: up to 4 cards per row (7 levels = two rows), centred
-	var row := GridContainer.new()
-	row.name = "LevelRow"
-	row.columns = 5 if Game.LEVEL_COUNT > 12 else 6 if Game.LEVEL_COUNT > 10 else 5 if Game.LEVEL_COUNT > 8 else mini(4, Game.LEVEL_COUNT)  # v0.3: 10 levels = two rows of 5
-	row.add_theme_constant_override("h_separation", 12)
-	row.add_theme_constant_override("v_separation", 4)
-	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(row)
-	for n in range(1, Game.LEVEL_COUNT + 1):
-		var card := VBoxContainer.new()
-		card.add_theme_constant_override("separation", 2)
-		row.add_child(card)
-		var open := Game.UNLOCK_ALL_FOR_TESTING or Game.unlocked >= n
-		var lb := Game.make_button("%s. %s" % [Game.fa(n), Game.LEVEL_NAMES.get(n, "")] if open else "قفل", Vector2(150, 48) if Game.LEVEL_COUNT > 12 else Vector2(142, 58) if Game.LEVEL_COUNT > 10 else Vector2(152, 62) if Game.LEVEL_COUNT > 8 else Vector2(180, 66))
-		lb.name = "Level%dButton" % n
-		if open:
-			lb.pressed.connect(func(): Game.goto_level(n))
-		else:
-			lb.disabled = true
-			lb.modulate = Color(0.55, 0.55, 0.55, 0.85)
-		card.add_child(lb)
-		var stars := HBoxContainer.new()
-		stars.alignment = BoxContainer.ALIGNMENT_CENTER
-		stars.add_theme_constant_override("separation", 2)
-		card.add_child(stars)
-		var got := int(Game.best.get(n, {}).get("stars", 0))
-		for k in 3:
-			var st := TextureRect.new()
-			st.texture = load("res://assets/ui/star.png")
-			st.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			st.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			st.custom_minimum_size = Vector2(24, 22) if Game.LEVEL_COUNT > 12 else Vector2(30, 28)
-			st.modulate = Color.WHITE if k < got else Color(0.2, 0.15, 0.1, 0.45)
-			stars.add_child(st)
-		if Game.LEVEL_COUNT <= 12 and Game.best.has(n) and Game.best[n].has("time"):  # v0.5: 3 rows, no room
-			var bt := Game.make_label(Game.fa_time(float(Game.best[n].time)), 20, Color(1, 0.95, 0.75), 5)
-			card.add_child(bt)
+	# v0.5.1: levels live on their own painted world pages (scripts/level_select.gd)
+	var levels := Game.make_button("مراحل", Vector2(300, 80))
+	levels.name = "LevelsButton"
+	levels.pressed.connect(open_level_select)
+	box.add_child(levels)
 
 	var hint := Game.make_label("سکه جمع کن، روی غازها بپر، چای بخور و به ماشین آخر مرحله برس!" + ("  ·  سوغاتی: %s از ۲" % Game.fa(Game.souvenirs.size()) if Game.unlocked >= 11 or Game.UNLOCK_ALL_FOR_TESTING else ""), 26, Color(1, 1, 1, 0.95), 7)
 	Game.place(hint, [0, 1, 1, 1], [0, -60, 0, -14])
@@ -165,6 +133,15 @@ const ABOUT_TEXT := """موسیقی: آهنگ ورزشی و شاد که مخصو
 نسخهٔ محلی مازندرانی قبلی با سامپل‌های CC0 از Freesound (نی: aliaref، کمانچه: mrsjones، دایره: cabled_mess، HarpDave، subax) در پوشهٔ tools نگه داشته شده.
 متن کامل: assets/audio/LICENSE-music.txt
 فونت: Vazirmatn (مجوز OFL)"""
+
+
+func open_level_select() -> void:
+	if find_child("LevelSelect", true, false):
+		return
+	var ls: Control = preload("res://scripts/level_select.gd").new()
+	var cont := Game.unlocked if Game.unlocked > 1 and not Game.best.has(Game.unlocked) else 1
+	ls.world = ls.world_of(cont)
+	add_child(ls)
 
 
 func _show_about() -> void:
