@@ -8,8 +8,11 @@ config/description="Naghi Mamooli - a village platformer (level 1 vertical slice
 config/version="0.2.0"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
-boot_splash/bg_color=Color(0.96, 0.78, 0.5, 1)
-boot_splash/show_image=false
+boot_splash/bg_color=Color(0.93, 0.55, 0.2, 1)
+boot_splash/show_image=true
+boot_splash/image="res://assets/ui/splash.png"
+boot_splash/fullsize=false
+boot_splash/use_filter=true
 config/icon="res://icon.png"
 
 [autoload]
