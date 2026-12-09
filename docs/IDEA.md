@@ -316,3 +316,29 @@ you go down into for coins and a reward."
 - Owner: run animation looked like legs barely move -> new 6-pose run cycle (hero_run1..6), frame follows distance (RUN_STRIDE 190).
 - Owner: levels dumped in the middle of the menu -> separate painted level-select (`scripts/level_select.gd`): one page per world with its own backdrop, medallions on a dotted road (right-to-left), stars + best time, lock, pulsing next level, arrows + page dots. Main menu now has a «مراحل» button. Best times are visible again (review 8 item 1).
 - Owner liked the shooting.
+
+## v0.5.2 (versionCode 10) — run cycle, swipeable level select, cork pop (owner-approved plan, 2026-12-09)
+- Run: 8 painted frames `hero_run1..8` (contact, down, passing, up, then the same four again), same N.Mamooli design.
+  Generated from the existing hero sprites as references, green-keyed, sliced and normalised (170x200 canvas,
+  head width ~38 px like the idle sprite, lowest foot pixel on row 199, torso centre x=88). `player.gd`: 8-frame
+  anim, `frame = int(_run_phase * 8) % 8`, `RUN_STRIDE 172` (measured planted-foot travel ~22 px/frame x 8 x the
+  0.92 sprite scale; the plan's 200-230 guess would make the feet slide), bob 2 px, two steps per cycle.
+  Smoke: a flat run must show all 8 frames. Caveat: frames 5-8 repeat the 1-4 leg order (near/far leg are not
+  shaded differently), so it reads as a 4-pose cycle played twice with small variations.
+- Level select (`scripts/level_select.gd`): the big arrow buttons are gone. Swipe right-to-left (finger moves left) =
+  next world, sliding in from the right (0.3 s cubic ease-out); left-to-right = previous; rubber band + snap back
+  at the first/last world; the page follows the finger. A press becomes a swipe after 25 px of horizontal travel;
+  from then on the medal under the finger does not open (`_dragging` flag checked in the pressed handler, buttons
+  fire on release). Small round page dots (drawn circles with a thin anti-aliased rim) that jump to a world when tapped; a
+  small semi-transparent pulsing chevron at the right edge (and a fainter one at the left) that also flips.
+- Layout is computed from the viewport size: medals keep >= 40 px from the chevrons and the screen edges, labels
+  (name, stars, best time) end >= 24 px above the dots, the banner never overlaps medals; level names shrink
+  (28 -> 20 px) before neighbours would overlap. `layout_rects()` + smoke check every world at 1280x720,
+  1560x720 (19.5:9), 1600x720 (20:9), 1280x960 (4:3). Label rects are the visible text ("ink") rects, not the
+  padded Label line box. Smoke also injects mouse drags/taps: a drag across a medal must not open it, a tap must.
+- Cork blaster: own sound `assets/audio/cork_pop.ogg` (`tools/synth.py cork`): ~120 ms, pitch-dropping click,
+  resonant "thoop" (700 -> 260 Hz) and a little air hiss; original synthesis. Player shots play it at pitch 1.0,
+  the guards' corks at 0.82 and quieter.
+- Not phone-tested (تست گوشی نشده): swipe feel on a real touchscreen, chevron/dot tap size, run cycle at 60/120 Hz,
+  cork pop on a phone speaker.
+
