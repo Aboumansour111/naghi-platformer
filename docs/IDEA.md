@@ -292,3 +292,13 @@ you go down into for coins and a reward."
 - Collectible "junk treasures" (گنج‌های خرت‌وپرت), a third enemy type, levels 8–12, a wedding / rooftops level,
   a rival باجناق boss, a wrestling-move special (grab & throw a goose), more run frames for Naghi.
 - Done since this list was first written: save progress, level select, sound/music toggles, haptics, crow enemy, boss.
+
+
+## v0.4.0 — world 3 "Turkey" (levels 11–12), seagulls, balloons, souvenirs (owner request 2026-12-09)
+- Owner: «نقی ترکیه هم بره»، «مرحله اضافه کن با قابلیت‌های جدید»، «اعتیادآور باشه»؛ for phone testing all levels open (`Game.UNLOCK_ALL_FOR_TESTING = true`, menu only; **set false before store release**).
+- Level 11 «استانبول»: SEAGULL (`scripts/gull.gd`, extends crow) = third enemy. Telegraph (squawk + puff 0.7 s) then a FLAT strafe at head height (600 px/s, 1100 px), climbs home; stompable. Ferries over the Bosphorus (PIT_WATER + BOATS). Goal: Iranian tour bus (`goal_tourbus.png`).
+- Level 12 «کاپادوکیا»: HOT-AIR BALLOONS (`BALLOONS [x, top_low, top_high]`): stand in the basket -> burner on, rises 130 px/s; off -> sinks 60 px/s. They lead to optional high shelves (coins, tea, souvenir). Gusts + crows + gulls below. Goal: cream Paykan with a carpet on the roof.
+- Collection hook: one hidden SOUVENIR per Turkey level (`SOUVENIR [x, y, sprite, name]`), saved forever in `progress.cfg [souvenirs]`; menu shows «سوغاتی: n از ۲»; a collected one stays visible but faded.
+- Bug fixed (v0.3.1, 9469899): pressed into a crate/wall the anim flipped run/idle every tick (requested vx 0 <-> 46) = the visible "hop/lag" at obstacles. Anim, run cycle and run dust now use `get_real_velocity()`.
+- Menu: 12 levels = two rows of 6; hint text no longer says "Aristo's bus".
+- Not yet phone-tested: gull strafe fairness, balloon feel.

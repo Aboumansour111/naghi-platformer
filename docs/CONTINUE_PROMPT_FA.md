@@ -7,7 +7,7 @@
 ## مخزن
 - GitHub خصوصی: `Aboumansour111/naghi-platformer`، شاخهٔ `main`.
 - بعد از هر قدم معنادار commit کن و در **همهٔ** commitها `docs/IDEA.md` و همین فایل را به‌روز نگه دار.
-- CI (`.github/workflows/build.yml`) با هر push اجرا می‌شود: دانلود Godot 4.3 و قالب‌های اندروید ← import ← تست دود (smoke) هدلس ← اسکرین‌شات با xvfb ← ساخت keystore دیباگ ← خروجی APK دیباگ ← آپلود artifact (`naghi-0.2.0-debug-apk` و `screenshots`).
+- CI (`.github/workflows/build.yml`) با هر push اجرا می‌شود: دانلود Godot 4.3 و قالب‌های اندروید ← import ← تست دود (smoke) هدلس ← اسکرین‌شات با xvfb ← ساخت keystore دیباگ ← خروجی APK دیباگ ← آپلود artifact (`naghi-0.4.0-debug-apk` و `screenshots`).
 
 ## ساختار
 - `project.godot` — Godot 4.3، رندرر GL Compatibility، ۱۲۸۰×۷۲۰، `canvas_items`/`expand`، افقی، فونت Vazirmatn، autoload `Game`.
@@ -121,6 +121,14 @@
 
 ## روش ساخت
 - محلی: Godot 4.3 → پوشه را باز کن → F5. تست: `godot --headless --path . -- --smoke`.
-- APK: هر push به main → تب Actions → artifact `naghi-0.2.0-debug-apk` (نام قدیمی artifact؛ داخلش همهٔ ۱۰ مرحله).
+- APK: هر push به main → تب Actions → artifact `naghi-0.4.0-debug-apk`.
 - اگر از API گیت‌هاب push می‌کنی (Git Data API)، معمولاً رویداد push خودش CI را اجرا می‌کند؛ اگر اجرا نشد workflow را با `workflow_dispatch` دستی بزن (هر دو با هم = دو اجرای تکراری).
 - افکت‌ها: `python3 tools/synth.py` (numpy + ffmpeg). موسیقی: `python3 tools/folk_music.py`؛ بررسی: `python3 tools/analyze_music.py assets/audio/music.ogg`.
+
+
+## v0.4.0 (۹ دسامبر ۲۰۲۶)
+- ۱۲ مرحله. دنیای ۳ «ترکیه»: ۱۱ استانبول (مرغ دریایی = دشمن سوم، `scripts/gull.gd`؛ کشتی‌های بسفر؛ هدف اتوبوس مسافربری ایرانی) و ۱۲ کاپادوکیا (بالن: رویش بایستی بالا می‌رود، پیاده شوی پایین می‌آید؛ هدف پیکان).
+- سوغاتی: هر مرحلهٔ ترکیه یک سوغاتی پنهان (لوکوم، چشم‌نظر) که برای همیشه ذخیره می‌شود؛ منو تعداد را نشان می‌دهد.
+- برای تست گوشی همهٔ مرحله‌ها باز است: `Game.UNLOCK_ALL_FOR_TESTING = true` در `scripts/game.gd`؛ **قبل از انتشار false شود**.
+- باگ لگ کنار موانع رفع شد (انیمیشن از `get_real_velocity()`).
+- بعدی: بازخورد گوشی روی ۸ تا ۱۲؛ اسم تازه (پیشنهاد صاحب: «معمولیو»)؛ مرحله‌های بیشتر ترکیه (مثلاً ۱۳ «بازار بزرگ» با فرش پرنده، ۱۴ «پاموکاله» با آب سُر)؛ باس دنیای ترکیه؛ سوغاتی برای دنیاهای قبلی.
