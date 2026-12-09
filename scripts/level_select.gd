@@ -1,6 +1,10 @@
 extends Control
-## v0.5.1 level select: one painted page per world (its own backdrop), level medallions along a
-## dotted road, stars under each, locks for closed ones, arrows to flip between worlds.
+## Level select: one painted page per world (its own backdrop), level medallions along a road,
+## stars + best time under each, locks for closed ones, pulse on the next level.
+## v0.5.2: swipe between worlds (the page follows the finger, ~0.3 s ease-out slide, rubber band
+## at the first/last world), small round page dots you can tap, a soft pulsing chevron at the
+## edge instead of the big arrow buttons, and a layout computed from the viewport size with
+## safe margins (see layout_rects(), checked by tests/smoke.gd at several aspect ratios).
 
 const WORLDS := [
 	{"name": "شمال و تهران", "from": 1, "to": 7, "bg": "res://assets/bg/bg_far.jpg"},
@@ -9,10 +13,36 @@ const WORLDS := [
 	{"name": "سوریه", "from": 13, "to": 14, "bg": "res://assets/bg/bg_far_syria.jpg"},
 ]
 
+const SWIPE_START := 25.0      # px of horizontal travel before a press becomes a swipe
+const SLIDE_TIME := 0.3
+const EDGE := 16.0             # chevron distance from the screen edge
+const CHEVRON_W := 34.0
+const SAFE := 40.0             # medals keep this far from the chevrons and the screen edges
+const DOT_GAP := 24.0          # labels stay this far above the page dots
+const BANNER_H := 104.0
+
 var world := 0
+var view_size_override := Vector2.ZERO   # tests: lay the page out for another screen size
+var launch: Callable = Game.goto_level   # tests: capture the level a tap would open
+
 var _page: Control
+var _side: Control            # neighbour page shown while dragging
+var _side_dir := 0
 var _t := 0.0
 var _pulse: Control
+var _chev_next: Control
+var _chev_prev: Control
+var _rects := {}
+
+# press / swipe tracking
+var _pressing := false
+var _dragging := false        # true from the moment a press became a swipe until the next press
+var _press_pos := Vector2.ZERO
+var _drag_dx := 0.0
+var _last_x := 0.0
+var _vel := 0.0
+var _last_ms := 0
+var _anim: Tween
 
 
 static func world_of(level: int) -> int:
@@ -26,8 +56,17 @@ func _ready() -> void:
 	name = "LevelSelect"
 	Game.full(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	get_viewport().size_changed.connect(_build_page)
-	_build_page()
+	clip_contents = true
+	get_viewport().size_changed.connect(_rebuild)
+	_rebuild()
+
+
+func _view() -> Vector2:
+	return view_size_override if view_size_override != Vector2.ZERO else get_viewport().get_visible_rect().size
+
+
+func is_animating() -> bool:
+	return _anim != null and _anim.is_valid() and _anim.is_running()
 
 
 func _process(delta: float) -> void:
@@ -35,51 +74,253 @@ func _process(delta: float) -> void:
 	if is_instance_valid(_pulse):
 		var s := 1.0 + sin(_t * 5.0) * 0.06
 		_pulse.scale = Vector2(s, s)
+	var a := 0.42 + 0.22 * (0.5 + 0.5 * sin(_t * 2.6))
+	var nudge := 4.0 * (0.5 + 0.5 * sin(_t * 2.6))
+	if is_instance_valid(_chev_next):
+		_chev_next.modulate.a = a
+		var h: Control = _chev_next.get_child(0)
+		h.position.x = float(h.get_meta("base_x")) + nudge
+	if is_instance_valid(_chev_prev):
+		_chev_prev.modulate.a = a * 0.55
+		var hp: Control = _chev_prev.get_child(0)
+		hp.position.x = float(hp.get_meta("base_x")) - nudge
 
 
-func _build_page() -> void:
+# ---------------------------------------------------------------- swipe input
+
+func _input(event: InputEvent) -> void:
+	# Mouse events only: on Android touches arrive as emulated mouse events too, and with
+	# emulate_touch_from_mouse on, desktop clicks also produce touch events (avoid handling both).
+	if not is_visible_in_tree():
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			if is_animating():
+				return
+			_pressing = true
+			_dragging = false
+			_press_pos = event.position
+			_drag_dx = 0.0
+			_last_x = event.position.x
+			_vel = 0.0
+			_last_ms = Time.get_ticks_msec()
+		elif _pressing:
+			_pressing = false
+			if _dragging:
+				_end_drag()
+				# keep _dragging true: the medal/dot under the finger gets this release next and
+				# must not open; it is cleared on the next press
+	elif event is InputEventMouseMotion and _pressing:
+		var d: Vector2 = event.position - _press_pos
+		if not _dragging and absf(d.x) > SWIPE_START and absf(d.x) > absf(d.y):
+			_dragging = true
+		if _dragging:
+			var now := Time.get_ticks_msec()
+			var dt := maxf(0.001, (now - _last_ms) / 1000.0)
+			_vel = lerpf(_vel, (event.position.x - _last_x) / dt, 0.5)
+			_last_x = event.position.x
+			_last_ms = now
+			_drag_to(d.x)
+			get_viewport().set_input_as_handled()
+
+
+func _drag_to(dx: float) -> void:
+	var w := _view().x
+	var dir := 1 if dx < 0.0 else -1   # finger moving left -> next world comes in from the right
+	var target := world + dir
+	if target < 0 or target >= WORLDS.size():
+		# rubber band: resist, never more than ~18% of the screen
+		var r := w * 0.18
+		dx = r * tanh(dx / r * 0.55)
+		_drop_side()
+	else:
+		if _side_dir != dir:
+			_drop_side()
+			_side = _make_page(target, false)
+			_side_dir = dir
+		_side.position.x = dx + dir * w
+	_drag_dx = dx
+	_page.position.x = dx
+
+
+func _end_drag() -> void:
+	var w := _view().x
+	var dir := _side_dir
+	var go := false
+	if dir != 0 and is_instance_valid(_side):
+		var far := absf(_drag_dx) > w * 0.2
+		var flick := absf(_vel) > 900.0 and signf(-_vel) == float(dir)
+		go = far or flick
+	if go:
+		_slide_to(world + dir)
+	else:
+		_snap_back()
+
+
+func _snap_back() -> void:
+	_kill_anim()
+	_anim = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_anim.tween_property(_page, "position:x", 0.0, SLIDE_TIME * 0.8)
+	if is_instance_valid(_side):
+		_anim.tween_property(_side, "position:x", _side_dir * _view().x, SLIDE_TIME * 0.8)
+	_anim.chain().tween_callback(_drop_side)
+
+
+## Animated page change (swipe, chevron, dot). Bounds-checked; same world = no-op.
+func go_to_world(target: int, animate := true) -> void:
+	target = clampi(target, 0, WORLDS.size() - 1)
+	if target == world or is_animating():
+		return
+	if not animate:
+		world = target
+		_rebuild()
+		return
+	var dir := 1 if target > world else -1
+	if _side_dir != dir or not is_instance_valid(_side) or int(_side.get_meta("world", -1)) != target:
+		_drop_side()
+		_side = _make_page(target, false)
+		_side_dir = dir
+		_side.position.x = _page.position.x + dir * _view().x
+	_slide_to(target)
+
+
+func _slide_to(target: int) -> void:
+	_kill_anim()
+	Game.play_sfx("click", 0.0, -6.0, 0.8)
+	var w := _view().x
+	var dir := _side_dir
+	var old := _page
+	_page = _side
+	_side = null
+	_side_dir = 0
+	world = target
+	_anim = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_anim.tween_property(_page, "position:x", 0.0, SLIDE_TIME)
+	_anim.tween_property(old, "position:x", -dir * w, SLIDE_TIME)
+	_anim.chain().tween_callback(func():
+		old.queue_free()
+		_rebuild())   # rebuild with live widgets (chevrons, pulse) for the new world
+
+
+func _kill_anim() -> void:
+	if _anim and _anim.is_valid():
+		_anim.kill()
+	_anim = null
+
+
+func _drop_side() -> void:
+	if is_instance_valid(_side):
+		_side.queue_free()
+	_side = null
+	_side_dir = 0
+
+
+func _rebuild() -> void:
+	_kill_anim()
+	_drop_side()
 	if is_instance_valid(_page):
 		_page.queue_free()
-	var w: Dictionary = WORLDS[world]
-	var vs := get_viewport().get_visible_rect().size
-	_page = Control.new()
-	Game.full(_page)
-	add_child(_page)
+	_page = _make_page(world, true)
+
+
+# ---------------------------------------------------------------- page
+
+## live = the interactive page (records rects, chevrons, pulse); false = a neighbour preview.
+func _make_page(wi: int, live: bool) -> Control:
+	var w: Dictionary = WORLDS[wi]
+	var vs := _view()
+	var page := Control.new()
+	page.name = "WorldPage%d" % wi if live else "WorldPreview%d" % wi
+	page.set_meta("world", wi)
+	page.position = Vector2.ZERO
+	page.size = vs
+	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(page)
+	var rects := {"medals": [], "labels": [], "chevrons": [], "dots": Rect2(), "banner": Rect2(),
+		"back": Rect2(), "screen": Rect2(Vector2.ZERO, vs)}
 
 	var bg := TextureRect.new()
 	bg.texture = load(w.bg)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	Game.full(bg)
-	_page.add_child(bg)
+	bg.size = vs
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_child(bg)
 	var shade := ColorRect.new()
 	shade.color = Color(0.05, 0.03, 0.0, 0.28)
-	Game.full(shade)
-	_page.add_child(shade)
+	shade.size = vs
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_child(shade)
 
-	# banner
-	var banner := Game.make_panel(Vector2(620, 110))
-	Game.place(banner, [0.5, 0, 0.5, 0], [-310, 14, 310, 124])
-	_page.add_child(banner)
-	var title := Game.make_label("دنیای %s — %s" % [Game.fa(world + 1), w.name], 44, Color(1.0, 0.86, 0.35), 10)
+	# --- fixed chrome: back button (top-left), banner (top-centre), dots (bottom), chevrons
+	var back_r := Rect2(16, 16, 200, 72)
+	var banner_w := minf(620.0, vs.x - 2.0 * (back_r.end.x + 24.0))
+	var banner_r := Rect2((vs.x - banner_w) / 2.0, 14, banner_w, BANNER_H)
+	var dot_big := 18.0
+	var dot_small := 12.0
+	var dot_sep := 18.0
+	var dots_w := dot_big + (WORLDS.size() - 1) * (dot_small + dot_sep)
+	var dots_r := Rect2((vs.x - dots_w) / 2.0, vs.y - 30.0 - dot_big, dots_w, dot_big)
+	var chev_h := 84.0
+	var chev_next_r := Rect2(vs.x - EDGE - CHEVRON_W, vs.y * 0.5 - chev_h / 2.0, CHEVRON_W, chev_h)
+	var chev_prev_r := Rect2(EDGE, vs.y * 0.5 - chev_h / 2.0, CHEVRON_W, chev_h)
+
+	var banner := Game.make_panel(banner_r.size)
+	banner.position = banner_r.position
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_child(banner)
+	var title := Game.make_label("دنیای %s — %s" % [Game.fa(wi + 1), w.name], 42, Color(1.0, 0.86, 0.35), 10)
 	Game.full(title)
 	banner.add_child(title)
+	rects.banner = banner_r
 
-	# the road + medallions
+	# --- medallions: safe content box between the chrome
 	var n0: int = w.from
 	var cnt: int = w.to - w.from + 1
+	var med := 132.0 if cnt <= 4 else 116.0
+	var x_lo0 := chev_prev_r.end.x + SAFE
+	var x_hi0 := chev_next_r.position.x - SAFE
+	# biggest name font (28 -> 20) that lets neighbouring medals + labels sit side by side
+	var name_fs := 28 if cnt <= 4 else 25
+	var half := 0.0
+	var sx := 0.0
+	while true:
+		var label_w := 3.0 * 34.0 + 2.0 * 4.0   # star row
+		for i in cnt:
+			label_w = maxf(label_w, _text_w(Game.LEVEL_NAMES.get(n0 + i, ""), name_fs, 8))
+		half = maxf(med, label_w + 12.0) / 2.0
+		sx = 0.0 if cnt == 1 else (x_hi0 - x_lo0 - 2.0 * half) / float(cnt - 1)
+		if cnt == 2:
+			sx = minf(sx, vs.x * 0.36)
+		elif cnt > 2:
+			sx = minf(sx, 270.0)   # very wide screens: keep the road together
+		if cnt == 1 or sx >= half * 2.0 + 16.0 or name_fs <= 20:
+			break
+		name_fs -= 1
+	var name_h := _ink_h(name_fs, 8)
+	var time_h := _ink_h(22, 5)
+	var below := 6.0 + name_h + 2.0 + 32.0 + 2.0 + time_h   # gap, name, stars, time under the medal
+	var item_h := med + below
+	var y_top := banner_r.end.y + 26.0
+	var y_bot := dots_r.position.y - DOT_GAP
+	# zig-zag rows: if neighbours would overlap side by side, drop the odd row below the even
+	# row's labels; otherwise a gentle wave
+	var overlap := cnt > 1 and sx < half * 2.0 + 16.0
+	var dy := (item_h + 14.0) if overlap else minf(110.0, vs.y * 0.15)
+	var block_h := item_h + (dy if cnt > 1 else 0.0)
+	var top0 := y_top + maxf(0.0, (y_bot - y_top - block_h) * 0.45)
+	var mid_x := vs.x / 2.0
+	var span := sx * float(cnt - 1)
 	var pts: Array[Vector2] = []
 	for i in cnt:
-		var fx := 0.5 if cnt == 1 else lerpf(0.2, 0.84, float(i) / float(cnt - 1))
-		if cnt == 2:
-			fx = [0.32, 0.68][i]
-		var fy := 0.48 + (0.16 if i % 2 == 1 else 0.0)
 		# Persian reads right-to-left: level order runs from the right edge to the left
-		pts.append(Vector2(vs.x * (1.0 - fx), vs.y * fy))
+		var cx := mid_x + span / 2.0 - sx * float(i)
+		var cy := top0 + med / 2.0 + (dy if i % 2 == 1 else 0.0)
+		pts.append(Vector2(cx, cy))
+
 	var road := Line2D.new()
 	road.width = 14
 	road.default_color = Color(1.0, 0.93, 0.7, 0.85)
-	road.texture_mode = Line2D.LINE_TEXTURE_NONE
 	road.joint_mode = Line2D.LINE_JOINT_ROUND
 	road.begin_cap_mode = Line2D.LINE_CAP_ROUND
 	road.end_cap_mode = Line2D.LINE_CAP_ROUND
@@ -96,38 +337,38 @@ func _build_page() -> void:
 	var road_bg := road.duplicate()
 	road_bg.width = 24
 	road_bg.default_color = Color(0.35, 0.2, 0.08, 0.7)
-	_page.add_child(road_bg)
-	_page.add_child(road)
+	page.add_child(road_bg)
+	page.add_child(road)
 
-	_pulse = null
+	if live:
+		_pulse = null
 	var next := Game.unlocked if not Game.best.has(Game.unlocked) else -1
 	for i in cnt:
 		var n := n0 + i
 		var open := Game.UNLOCK_ALL_FOR_TESTING or Game.unlocked >= n
+		var c := pts[i]
 		var node := TextureButton.new()
 		node.name = "Level%dButton" % n
 		node.texture_normal = load("res://assets/ui/level_node.png")
 		node.ignore_texture_size = true
 		node.stretch_mode = TextureButton.STRETCH_SCALE
-		node.size = Vector2(132, 132)
-		node.pivot_offset = Vector2(66, 66)
-		node.position = pts[i] - Vector2(66, 66)
-		_page.add_child(node)
-		var num := Game.make_label(Game.fa(n) if open else "قفل", 54 if open else 30, Color(1, 0.97, 0.85), 8)
+		node.size = Vector2(med, med)
+		node.pivot_offset = Vector2(med, med) / 2.0
+		node.position = c - Vector2(med, med) / 2.0
+		node.mouse_filter = Control.MOUSE_FILTER_STOP if live else Control.MOUSE_FILTER_IGNORE
+		page.add_child(node)
+		rects.medals.append(Rect2(node.position, node.size))
+		var num := Game.make_label(Game.fa(n) if open else "قفل", int(med * 0.41) if open else 28, Color(1, 0.97, 0.85), 8)
 		Game.full(num)
 		num.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		node.add_child(num)
-		var nm := Game.make_label(Game.LEVEL_NAMES.get(n, ""), 28, Color.WHITE, 8)
-		nm.position = Vector2(-60, 132)
-		nm.size = Vector2(252, 40)
-		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		node.add_child(nm)
+		var y := c.y + med / 2.0 + 6.0
+		rects.labels.append(_sub_label(page, Game.LEVEL_NAMES.get(n, ""), name_fs, Color.WHITE, 8, c.x, y))
+		y += name_h + 2.0
 		var stars := HBoxContainer.new()
 		stars.alignment = BoxContainer.ALIGNMENT_CENTER
-		stars.position = Vector2(-24, 172)
-		stars.size = Vector2(180, 34)
+		stars.add_theme_constant_override("separation", 4)
 		stars.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		node.add_child(stars)
 		var got := int(Game.best.get(n, {}).get("stars", 0))
 		for k in 3:
 			var st := TextureRect.new()
@@ -138,67 +379,176 @@ func _build_page() -> void:
 			st.modulate = Color.WHITE if k < got else Color(0.2, 0.15, 0.1, 0.5)
 			st.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			stars.add_child(st)
+		stars.size = Vector2(110, 32)
+		stars.position = Vector2(c.x - 55.0, y)
+		page.add_child(stars)
+		rects.labels.append(Rect2(stars.position, stars.size))
+		y += 32.0 + 2.0
 		if Game.best.has(n) and Game.best[n].has("time"):
-			var bt := Game.make_label(Game.fa_time(float(Game.best[n].time)), 22, Color(1, 0.95, 0.75), 5)
-			bt.position = Vector2(-24, 204)
-			bt.size = Vector2(180, 28)
-			bt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			node.add_child(bt)
+			rects.labels.append(_sub_label(page, Game.fa_time(float(Game.best[n].time)), 22, Color(1, 0.95, 0.75), 5, c.x, y))
+		else:
+			rects.labels.append(Rect2(c.x - 40.0, y, 80.0, time_h))   # reserve the time row
 		if open:
-			node.pressed.connect(func(): Game.goto_level(n))
-			node.button_down.connect(func(): Game.play_sfx("click"))
-			if n == next:
-				_pulse = node
+			if live:
+				node.pressed.connect(_on_medal.bind(n))
+				if n == next:
+					_pulse = node
 		else:
 			node.disabled = true
 			node.modulate = Color(0.5, 0.5, 0.5, 0.9)
 
-	# world arrows (right arrow = previous world, since pages read right-to-left)
-	if world > 0:
-		var prev := _arrow("res://assets/ui/btn_right.png", "PrevWorld")
-		Game.place(prev, [1, 0.5, 1, 0.5], [-136, -60, -16, 60])
-		prev.pressed.connect(func(): _flip(-1))
-	if world < WORLDS.size() - 1:
-		var nxt := _arrow("res://assets/ui/btn_left.png", "NextWorld")
-		Game.place(nxt, [0, 0.5, 0, 0.5], [16, -60, 136, 60])
-		nxt.pressed.connect(func(): _flip(1))
-
-	# page dots
-	var dots := HBoxContainer.new()
-	dots.alignment = BoxContainer.ALIGNMENT_CENTER
-	dots.add_theme_constant_override("separation", 14)
-	Game.place(dots, [0, 1, 1, 1], [0, -64, 0, -30])
-	_page.add_child(dots)
+	# --- page dots (round, tappable)
+	var dots := Control.new()
+	dots.name = "PageDots"
+	dots.position = dots_r.position
+	dots.size = dots_r.size
+	dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_child(dots)
+	var x := 0.0
 	for i in WORLDS.size():
-		var d := ColorRect.new()
-		d.custom_minimum_size = Vector2(22, 22) if i == world else Vector2(14, 14)
-		d.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		d.color = Color(1.0, 0.85, 0.3) if i == world else Color(1, 1, 1, 0.55)
+		var cur := i == wi
+		var ds := dot_big if cur else dot_small
+		var d := Button.new()
+		d.name = "Dot%d" % i
+		d.focus_mode = Control.FOCUS_NONE
+		d.flat = false
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(1.0, 0.84, 0.3) if cur else Color(1, 1, 1, 0.55)
+		sb.set_corner_radius_all(int(ds / 2.0))
+		sb.border_color = Color(0.3, 0.16, 0.05, 0.55)
+		sb.set_border_width_all(2)
+		sb.anti_aliasing = true
+		for st_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+			d.add_theme_stylebox_override(st_name, sb)
+		d.custom_minimum_size = Vector2(ds, ds)
+		d.size = Vector2(ds, ds)
+		d.position = Vector2(x, (dot_big - ds) / 2.0)
+		x += ds + dot_sep
+		d.mouse_filter = Control.MOUSE_FILTER_STOP if live else Control.MOUSE_FILTER_IGNORE
 		dots.add_child(d)
+		if live:
+			# a bigger invisible hit area around each small dot
+			var hit := Button.new()
+			hit.name = "DotHit%d" % i
+			hit.flat = true
+			hit.focus_mode = Control.FOCUS_NONE
+			hit.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+			hit.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+			hit.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+			hit.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+			hit.size = Vector2(ds + 16, ds + 16)
+			hit.position = Vector2(-8, -8)
+			d.add_child(hit)
+			hit.pressed.connect(_on_dot.bind(i))
+			d.pressed.connect(_on_dot.bind(i))
+	rects.dots = dots_r
 
-	var back := Game.make_button("برگشت", Vector2(200, 72))
-	back.name = "LevelSelectClose"
-	Game.place(back, [0, 0, 0, 0], [16, 16, 216, 88])
-	back.pressed.connect(queue_free)
-	_page.add_child(back)
+	# --- edge chevrons (next on the right, a fainter one on the left for the previous world)
+	if live:
+		_chev_next = null
+		_chev_prev = null
+		if wi < WORLDS.size() - 1:
+			_chev_next = _chevron(page, "NextWorld", chev_next_r, 1)
+			rects.chevrons.append(chev_next_r)
+		if wi > 0:
+			_chev_prev = _chevron(page, "PrevWorld", chev_prev_r, -1)
+			rects.chevrons.append(chev_prev_r)
 
-	if world == 2:
-		var sv := Game.make_label("سوغاتی: %s از ۲" % Game.fa(Game.souvenirs.size()), 30, Color(1, 0.95, 0.7), 7)
-		Game.place(sv, [1, 0, 1, 0], [-300, 30, -20, 80])
-		_page.add_child(sv)
+		var back := Game.make_button("برگشت", back_r.size)
+		back.name = "LevelSelectClose"
+		back.position = back_r.position
+		back.pressed.connect(queue_free)
+		page.add_child(back)
+		rects.back = back_r
+
+		if wi == 2:
+			var sv := Game.make_label("سوغاتی: %s از ۲" % Game.fa(Game.souvenirs.size()), 30, Color(1, 0.95, 0.7), 7)
+			sv.size = Vector2(minf(280.0, vs.x - banner_r.end.x - 24.0), 50)
+			sv.position = Vector2(vs.x - sv.size.x - 20.0, 30)
+			sv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			page.add_child(sv)
+		_rects = rects
+	return page
 
 
-func _arrow(tex: String, nm: String) -> TextureButton:
-	var b := TextureButton.new()
+func _text_w(text: String, fs: int, outline: int) -> float:
+	return get_theme_default_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + float(outline)
+
+
+## Height of the visible text (glyphs + outline + shadow), not the Label's padded line box.
+func _ink_h(fs: int, outline: int) -> float:
+	return roundf(fs * 1.2) + float(outline) + 2.0
+
+
+## Adds a label whose visible text is centred at x = cx with its top at y; returns that ink rect.
+## (The Label control itself is taller: Vazirmatn's line box has a lot of padding, so it is
+## centred on the ink rect and ignores the mouse.)
+func _sub_label(page: Control, text: String, fs: int, col: Color, outline: int, cx: float, y: float) -> Rect2:
+	var l := Game.make_label(text, fs, col, outline)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_child(l)
+	var ms := l.get_combined_minimum_size()
+	l.size = ms
+	var ink := Rect2(cx - _text_w(text, fs, outline) / 2.0, y, _text_w(text, fs, outline), _ink_h(fs, outline))
+	l.position = Vector2(cx - ms.x / 2.0, ink.get_center().y - ms.y / 2.0)
+	return ink
+
+
+func _chevron(page: Control, nm: String, r: Rect2, dir: int) -> Button:
+	var b := Button.new()
 	b.name = nm
-	b.texture_normal = load(tex)
-	b.ignore_texture_size = true
-	b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	b.button_down.connect(func(): Game.play_sfx("click"))
-	_page.add_child(b)
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	for st_name in ["normal", "hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(st_name, StyleBoxEmpty.new())
+	# a slightly larger hit area, but only inside the edge strip (never over a medal)
+	b.position = Vector2(r.position.x - (8.0 if dir > 0 else EDGE), r.position.y - 20.0)
+	b.size = Vector2(r.size.x + EDGE + 8.0, r.size.y + 40.0)
+	page.add_child(b)
+	var holder := Control.new()   # _process nudges this holder around its base offset
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.position = r.position - b.position
+	holder.set_meta("base_x", holder.position.x)
+	b.add_child(holder)
+	var art := _ChevronArt.new()
+	art.dir = dir
+	art.size = r.size
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(art)
+	b.pressed.connect(func():
+		if not _dragging:
+			go_to_world(world + dir))
 	return b
 
 
-func _flip(d: int) -> void:
-	world = clampi(world + d, 0, WORLDS.size() - 1)
-	_build_page()
+func _on_medal(n: int) -> void:
+	if _dragging or is_animating():
+		return   # the press turned into a swipe: never open a level
+	Game.play_sfx("click")
+	launch.call(n)
+
+
+func _on_dot(i: int) -> void:
+	if _dragging:
+		return
+	go_to_world(i)
+
+
+## Rects of the live page (page-local, i.e. screen coordinates when the page rests at x=0).
+func layout_rects() -> Dictionary:
+	return _rects
+
+
+class _ChevronArt extends Control:
+	var dir := 1
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		var pts: PackedVector2Array
+		if dir > 0:
+			pts = PackedVector2Array([Vector2(w * 0.28, h * 0.18), Vector2(w * 0.78, h * 0.5), Vector2(w * 0.28, h * 0.82)])
+		else:
+			pts = PackedVector2Array([Vector2(w * 0.72, h * 0.18), Vector2(w * 0.22, h * 0.5), Vector2(w * 0.72, h * 0.82)])
+		draw_polyline(pts, Color(0.2, 0.1, 0.03, 0.45), 9.0, true)   # soft dark under-stroke
+		draw_polyline(pts, Color(1.0, 0.96, 0.82), 5.0, true)

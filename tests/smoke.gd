@@ -65,19 +65,31 @@ func _run() -> void:
 	if lsb:
 		lsb.pressed.emit()
 		await _wait(0.4)
-		_check(menu.find_child("Level1Button", true, false) != null, "level select: level 1 medallion missing")
-		await _shot("01b_level_select")
-		var nw: Node = menu.find_child("NextWorld", true, false)
-		_check(nw != null, "level select: next-world arrow missing")
-		for _i in 3:
-			nw = menu.find_child("NextWorld", true, false)
-			if nw:
-				nw.pressed.emit()
-				await _wait(0.3)
-		_check(menu.find_child("Level14Button", true, false) != null, "level select: world 4 page missing level 14")
-		await _shot("01c_level_select_syria")
-		menu.find_child("LevelSelectClose", true, false).pressed.emit()
-		await _wait(0.3)
+		var ls: Control = menu.find_child("LevelSelect", true, false)
+		_check(ls != null, "level select did not open")
+		if ls:
+			ls.go_to_world(0, false)   # it opens on the world you are up to; start from world 1
+			await get_tree().process_frame
+			_check(menu.find_child("Level1Button", true, false) != null, "level select: level 1 medallion missing")
+			_check(menu.find_child("PrevWorld", true, false) == null, "level select: previous-world chevron on the first world")
+			var nw0: Node = menu.find_child("NextWorld", true, false)
+			_check(nw0 != null and not (nw0 is TextureButton), "level select: next-world chevron missing (or still the big arrow)")
+			await _shot("01b_level_select")
+			await _level_select_layout_checks(ls)
+			await _level_select_swipe_checks(ls)
+			ls.go_to_world(0, false)
+			await get_tree().process_frame
+			for _i in 3:
+				var nw: Node = menu.find_child("NextWorld", true, false)
+				if nw:
+					nw.pressed.emit()
+					await _wait(0.55)
+			_check(ls.world == 3, "level select: chevron presses did not reach world 4 (world=%d)" % ls.world)
+			_check(menu.find_child("Level14Button", true, false) != null, "level select: world 4 page missing level 14")
+			_check(menu.find_child("NextWorld", true, false) == null, "level select: next chevron shown on the last world")
+			await _shot("01c_level_select_syria")
+			menu.find_child("LevelSelectClose", true, false).pressed.emit()
+			await _wait(0.3)
 	# sound settings: toggles exist in the menu and are saved in user://progress.cfg
 	_check(menu.find_child("SoundToggles", true, false) != null, "sound toggles missing in menu")
 	_check(FileAccess.file_exists("res://assets/audio/LICENSE-music.txt"), "music license file missing")
@@ -1089,3 +1101,147 @@ func _bot_playthrough(n: int) -> void:
 	bot_stats[n] = {"time": snappedf(t, 0.1), "coins": level.coins, "total": level.total_coins, "falls": falls[0]}
 	print("BOT level=", n, " finished=", level.finished, " x=", int(player.global_position.x), " game_time=", snappedf(t, 0.1), "s coins=", level.coins, "/", level.total_coins, " falls=", falls[0])
 	_check(level.finished, "bot could not reach the goal of level %d" % n)
+
+
+# ---------------------------------------------------------------- v0.5.2 level select helpers
+
+func _mouse_button(pos: Vector2, pressed: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = pressed
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+	e.position = pos
+	e.global_position = pos
+	get_viewport().push_input(e, true)   # viewport coords (headless window has no real size)
+
+
+func _mouse_move(pos: Vector2, rel: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT
+	e.position = pos
+	e.global_position = pos
+	e.relative = rel
+	get_viewport().push_input(e, true)   # viewport coords (headless window has no real size)
+
+
+## Press at a, move to b in small steps (~8 px every 30 ms unless fast), release at b.
+func _drag(a: Vector2, b: Vector2, step := 8.0) -> void:
+	_mouse_button(a, true)
+	await get_tree().process_frame
+	var n := maxi(1, int(a.distance_to(b) / step))
+	var prev := a
+	for i in range(1, n + 1):
+		var p := a.lerp(b, float(i) / float(n))
+		_mouse_move(p, p - prev)
+		prev = p
+		await _wait(0.03 if step <= 8.0 else 0.012)
+	_mouse_button(b, false)
+	await get_tree().process_frame
+
+
+func _tap(p: Vector2) -> void:
+	_mouse_button(p, true)
+	await _wait(0.06)
+	_mouse_button(p, false)
+	await get_tree().process_frame
+
+
+func _level_select_layout_checks(ls: Control) -> void:
+	var min_chev := 1e9
+	var min_edge := 1e9
+	var min_dots := 1e9
+	for vs in [Vector2(1280, 720), Vector2(1560, 720), Vector2(1600, 720), Vector2(1280, 960)]:
+		ls.view_size_override = vs
+		for wi in ls.WORLDS.size():
+			ls.go_to_world(wi, false)
+			ls.world = wi
+			ls._rebuild()
+			var r: Dictionary = ls.layout_rects()
+			var tag := "%dx%d world %d" % [int(vs.x), int(vs.y), wi + 1]
+			var screen := Rect2(Vector2.ZERO, vs)
+			var medals: Array = r.medals
+			var labels: Array = r.labels
+			_check(medals.size() > 0, "layout %s: no medals" % tag)
+			for k in medals.size():
+				var m: Rect2 = medals[k]
+				_check(screen.grow(-40.0).encloses(m), "layout %s: medal %d closer than 40 px to the screen edge %s" % [tag, k, m])
+				min_edge = minf(min_edge, minf(minf(m.position.x, vs.x - m.end.x), minf(m.position.y, vs.y - m.end.y)))
+				_check(not m.intersects(r.banner), "layout %s: banner overlaps medal %d" % [tag, k])
+				_check(not m.intersects(r.dots.grow(24.0)), "layout %s: medal %d touches the dots" % [tag, k])
+				for ch in r.chevrons:
+					_check(not m.grow(40.0).intersects(ch), "layout %s: medal %d within 40 px of a chevron" % [tag, k])
+					min_chev = minf(min_chev, minf(absf(ch.position.x - m.end.x), absf(m.position.x - ch.end.x)))
+				for k2 in medals.size():
+					if k2 != k:
+						_check(not m.intersects(medals[k2]), "layout %s: medals %d and %d overlap" % [tag, k, k2])
+			for li in labels.size():
+				var l: Rect2 = labels[li]
+				var own := li / 3
+				_check(screen.encloses(l), "layout %s: label %d off screen" % [tag, li])
+				_check(l.end.y <= r.dots.position.y - 24.0, "layout %s: label %d closer than 24 px to the dots (%d)" % [tag, li, int(r.dots.position.y - l.end.y)])
+				min_dots = minf(min_dots, r.dots.position.y - l.end.y)
+				_check(not l.intersects(r.banner), "layout %s: banner overlaps label %d" % [tag, li])
+				for ch in r.chevrons:
+					_check(not l.intersects(ch), "layout %s: label %d under a chevron" % [tag, li])
+				for k in medals.size():
+					if k != own:
+						_check(not l.intersects(medals[k]), "layout %s: label %d overlaps medal %d" % [tag, li, k])
+				for lj in labels.size():
+					if lj / 3 != own:
+						_check(not l.intersects(labels[lj]), "layout %s: labels %d and %d overlap" % [tag, li, lj])
+			_check(not r.banner.intersects(r.back), "layout %s: banner overlaps the back button" % tag)
+	ls.view_size_override = Vector2.ZERO
+	ls.world = 0
+	ls._rebuild()
+	await get_tree().process_frame
+	print("LEVEL SELECT layout OK: min medal-chevron gap %d px, min medal-edge %d px, min label-dots gap %d px (16:9, 19.5:9, 20:9, 4:3)" % [int(min_chev), int(min_edge), int(min_dots)])
+
+
+func _level_select_swipe_checks(ls: Control) -> void:
+	var chosen := [0]
+	ls.launch = func(n: int): chosen[0] = n
+	ls.go_to_world(0, false)
+	await get_tree().process_frame
+	var med: Control = ls.find_child("Level2Button", true, false)
+	var c := med.get_global_rect().get_center()
+	# 1) a slow 40 px drag that starts and ends on a medal: becomes a swipe (snaps back), no level
+	await _drag(c, c + Vector2(-40, 0))
+	await _wait(0.4)
+	_check(chosen[0] == 0, "swipe: a drag across a medal opened level %d" % chosen[0])
+	_check(ls.world == 0, "swipe: a short drag changed the world")
+	# 2) swipe right-to-left across a medal: next world, no level
+	med = ls.find_child("Level2Button", true, false)
+	c = med.get_global_rect().get_center()
+	await _drag(c, c + Vector2(-420, 0))
+	await _wait(0.5)
+	_check(chosen[0] == 0, "swipe: swiping across a medal opened level %d" % chosen[0])
+	_check(ls.world == 1, "swipe: right-to-left did not go to the next world (world=%d)" % ls.world)
+	# 3) left-to-right: previous world
+	await _drag(Vector2(500, 380), Vector2(940, 380))
+	await _wait(0.5)
+	_check(ls.world == 0, "swipe: left-to-right did not go back (world=%d)" % ls.world)
+	# 4) rubber band at the first world: page snaps back to x=0
+	await _drag(Vector2(500, 380), Vector2(940, 380))
+	await _wait(0.5)
+	_check(ls.world == 0, "swipe: went past the first world")
+	_check(is_equal_approx(ls._page.position.x, 0.0), "swipe: page did not snap back (x=%f)" % ls._page.position.x)
+	# 5) a short tap on a medal opens it
+	med = ls.find_child("Level2Button", true, false)
+	await _tap(med.get_global_rect().get_center())
+	_check(chosen[0] == 2, "tap: medal tap did not open level 2 (got %d)" % chosen[0])
+	# 6) dots jump to a world, chevron goes to the next one
+	var dot: Control = ls.find_child("DotHit3", true, false)
+	_check(dot != null, "page dot 4 missing")
+	if dot:
+		await _tap(dot.get_global_rect().get_center())
+		await _wait(0.5)
+		_check(ls.world == 3, "tap on page dot 4 did not jump to world 4 (world=%d)" % ls.world)
+	ls.go_to_world(0, false)
+	await get_tree().process_frame
+	var chev: Control = ls.find_child("NextWorld", true, false)
+	if chev:
+		await _tap(chev.get_global_rect().get_center())
+		await _wait(0.5)
+		_check(ls.world == 1, "tap on the chevron did not go to the next world (world=%d)" % ls.world)
+	ls.launch = Game.goto_level
+	print("LEVEL SELECT swipe/tap OK: chosen=", chosen[0], " world=", ls.world)
