@@ -8,6 +8,7 @@ const PlayerScript = preload("res://scripts/player.gd")
 const GooseScript = preload("res://scripts/goose.gd")
 const HudScript = preload("res://scripts/hud.gd")
 const CrowScript = preload("res://scripts/crow.gd")
+const GullScript = preload("res://scripts/gull.gd")
 const BossScript = preload("res://scripts/boss_goose.gd")
 
 const GY := 600.0             # ground walking surface (y)
@@ -96,6 +97,16 @@ var OIL: Array = []
 var TRAFFIC: Array = []
 ## construction lifts = vertical moving one-way platforms [x, top_low, top_high, seconds]
 var LIFTS: Array = []
+# --- v0.4 (Turkey world) ---------------------------------------------------------------
+## seagulls (third enemy) [x, y] or [x, y, patrol_half_width]: they strafe flat across the road
+var GULLS: Array = []
+## hot-air balloons [x, top_low, top_high]: stand in the basket and it RISES (to high routes);
+## step off and it sinks back. A balloon you leave mid-air drifts down slowly - ride it back.
+var BALLOONS: Array = []
+## the level's hidden souvenir [x, y, sprite_path, name] (one per Turkey level, kept forever)
+var SOUVENIR: Array = []
+var _balloons: Array = []     # [{body, low, high, x}]
+var souvenir_got := false
 var in_room := -1
 var _pipes: Array = []        # [{x, top, room, exit(bool), back_x}]
 var _rooms_x: Array = []      # left x of each bonus room
@@ -196,6 +207,10 @@ func _ready() -> void:
 		_add_wind_fx(w)
 	for l in LIFTS:
 		_add_lift(l[0], l[1], l[2], l[3])
+	for b in BALLOONS:
+		_add_balloon(b[0], b[1], b[2])
+	if not SOUVENIR.is_empty():
+		_add_souvenir()
 	for tr in TRAFFIC:
 		_add_traffic(tr[0], tr[1], tr[2], tr[3], tr[4])
 	for i in PIPES.size():
@@ -217,6 +232,14 @@ func _ready() -> void:
 	player.camera.limit_right = int(LEVEL_END)
 	player.hurt.connect(_on_player_hurt)
 	player.died.connect(_on_player_died)
+	for gl in GULLS:
+		var gu := GullScript.new()
+		gu.position = Vector2(gl[0], gl[1])
+		if gl.size() > 2:
+			gu.span = gl[2]
+		gu.player = player
+		gu.level = self
+		_world.add_child(gu)
 	for c in CROWS:
 		var cr := CrowScript.new()
 		cr.position = Vector2(c[0], c[1])
@@ -817,6 +840,7 @@ func _physics_process(_delta: float) -> void:
 	if timed_active >= 0:
 		_tick_timed(_delta)
 	_tick_v03()
+	_tick_balloons(_delta)
 	if MUD.is_empty():
 		return
 	var mul := 1.0
@@ -1795,3 +1819,90 @@ func _add_traffic(x_start: float, x_end: float, secs: float, tex_path: String, d
 	tw.tween_property(car, "position:x", x_end, secs)
 	tw.tween_callback(show.bind(false))
 	tw.tween_property(car, "position:x", x_start, 0.01)
+
+
+# ------------------------------------------------------------------ v0.4: balloons, souvenir
+
+func _add_balloon(x: float, low: float, high: float) -> void:
+	var b := AnimatableBody2D.new()
+	b.sync_to_physics = true
+	b.position = Vector2(x, low)
+	b.add_to_group("balloons")
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(150, 20)
+	cs.shape = r
+	cs.position = Vector2(0, 10)
+	cs.one_way_collision = true
+	b.add_child(cs)
+	var spr := Sprite2D.new()
+	spr.texture = load("res://assets/sprites/balloon.png")
+	spr.centered = false
+	spr.position = Vector2(-75, -270)   # basket rim (y~270 in the sprite) = the deck
+	spr.z_index = -1
+	b.add_child(spr)
+	var flame := Sprite2D.new()
+	flame.name = "Flame"
+	flame.texture = Effects.glow_texture(Color(1.0, 0.6, 0.2))
+	flame.position = Vector2(0, -95)
+	flame.scale = Vector2(1.2, 1.6)
+	flame.visible = false
+	b.add_child(flame)
+	_world.add_child(b)
+	_balloons.append({"body": b, "low": low, "high": high, "x": x, "t": randf() * TAU})
+
+
+## Stand on it -> burner on, it climbs (130 px/s) to its top; off it -> it sinks (60 px/s) home.
+func _tick_balloons(delta: float) -> void:
+	for d in _balloons:
+		var b: AnimatableBody2D = d.body
+		d.t += delta
+		var px: float = player.global_position.x
+		var on: bool = player.is_on_floor() and absf(px - b.global_position.x) < 80.0 \
+			and absf(player.global_position.y - b.global_position.y) < 8.0
+		var y := b.position.y
+		if on:
+			y = maxf(float(d.high), y - 130.0 * delta)
+		else:
+			y = minf(float(d.low), y + 60.0 * delta)
+		b.position = Vector2(float(d.x) + sin(d.t * 0.9) * 10.0, y)
+		var fl: Sprite2D = b.get_node("Flame")
+		fl.visible = on
+		if on:
+			fl.modulate.a = 0.6 + 0.4 * sin(d.t * 30.0)
+
+
+func _add_souvenir() -> void:
+	var a := Area2D.new()
+	a.name = "Souvenir"
+	a.position = Vector2(SOUVENIR[0], SOUVENIR[1])
+	a.collision_layer = 0
+	a.collision_mask = 2
+	var cs := CollisionShape2D.new()
+	var c := CircleShape2D.new()
+	c.radius = 44
+	cs.shape = c
+	a.add_child(cs)
+	var glow := Sprite2D.new()
+	glow.texture = Effects.glow_texture(Color(0.6, 0.85, 1.0))
+	glow.scale = Vector2(2.8, 2.8)
+	a.add_child(glow)
+	var spr := Sprite2D.new()
+	spr.texture = load(SOUVENIR[2])
+	a.add_child(spr)
+	if Game.souvenirs.has(Game.current_level):
+		spr.modulate.a = 0.45   # already in your collection: still there, just faded
+	_world.add_child(a)
+	var tw := a.create_tween().set_loops()
+	tw.tween_property(spr, "position:y", -10.0, 0.7).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(spr, "position:y", 0.0, 0.7).set_trans(Tween.TRANS_SINE)
+	a.body_entered.connect(func(bd):
+		if bd != player:
+			return
+		var first := not Game.souvenirs.has(Game.current_level)
+		souvenir_got = true
+		Game.collect_souvenir(Game.current_level)
+		Game.play_sfx("powerup", 0.0, -2.0, 1.2)
+		hud.show_toast(("سوغاتی پیدا شد: %s! (%s از ۲)" % [SOUVENIR[3], Game.fa(Game.souvenirs.size())]) if first else "سوغاتی رو قبلاً داشتی، ایشه!", Color(0.7, 0.9, 1.0))
+		Effects.burst(_fx, a.position, Color(0.6, 0.85, 1.0), 30, 340.0, 0.8, 1.2, 100.0)
+		a.queue_free())

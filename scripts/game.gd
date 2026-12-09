@@ -8,21 +8,23 @@ var sfx: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var music_player: AudioStreamPlayer
 var last_result: Dictionary = {}
-const LEVEL_COUNT := 10
+const LEVEL_COUNT := 12
 const LEVEL_NAMES := {1: "روستا", 2: "شالیزار", 3: "بازار", 4: "جنگل", 5: "ساحل خزر", 6: "چالوس شب", 7: "تهران",
-	8: "جادهٔ هراز", 9: "کویر", 10: "اتوبان"}
+	8: "جادهٔ هراز", 9: "کویر", 10: "اتوبان", 11: "استانبول", 12: "کاپادوکیا"}
 const SAVE_PATH := "user://progress.cfg"
 var current_level := 1
 var unlocked := 1
 ## TESTING: every level open in the menu (progress/save logic unchanged). Set to false before store release.
 const UNLOCK_ALL_FOR_TESTING := true
+## v0.4 souvenirs: one hidden keepsake per level of the Turkey world, kept forever (collection)
+var souvenirs: Dictionary = {}  # level -> true
 var best: Dictionary = {}  # level number -> {"stars", "time", "coins"}
 # --- daily challenge (one goal per calendar day, same for the whole day) + streak of days in a row
 var daily_active := false       # true while the player is playing today's challenge
 var daily_last := ""            # "YYYY-MM-DD" of the last completed daily challenge
 var daily_streak := 0
 var daily_date_override := ""   # tests only
-const DAILY_PAR := {1: 120.0, 2: 70.0, 3: 110.0, 4: 130.0, 5: 130.0, 6: 140.0, 7: 150.0, 8: 130.0, 9: 130.0, 10: 140.0}  # seconds for the "finish fast" goal
+const DAILY_PAR := {1: 120.0, 2: 70.0, 3: 110.0, 4: 130.0, 5: 130.0, 6: 140.0, 7: 150.0, 8: 130.0, 9: 130.0, 10: 140.0, 11: 140.0, 12: 150.0}  # seconds for the "finish fast" goal
 var screenshot_mode := false  # set by tests/screenshot tooling to freeze random juice
 # sound settings (saved in user://progress.cfg, section "settings")
 var music_on := true
@@ -55,6 +57,10 @@ func _ready() -> void:
 			var b = cfg.get_value("best", "level%d" % n, {})
 			if b is Dictionary and not b.is_empty():
 				best[n] = b
+		var sv = cfg.get_value("souvenirs", "got", [])
+		if sv is Array:
+			for v in sv:
+				souvenirs[int(v)] = true
 		daily_last = str(cfg.get_value("daily", "last", ""))
 		daily_streak = int(cfg.get_value("daily", "streak", 0))
 		music_on = bool(cfg.get_value("settings", "music", true))
@@ -272,6 +278,11 @@ func best_text(n: int) -> String:
 	return "رکورد: %s ستاره · %s · %s سکه" % [fa(int(b.stars)), fa_time(float(b.time)), fa(int(b.coins))]
 
 
+func collect_souvenir(n: int) -> void:
+	souvenirs[n] = true
+	_save()
+
+
 func _save() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("progress", "unlocked", unlocked)
@@ -280,6 +291,7 @@ func _save() -> void:
 	cfg.set_value("settings", "fps_overlay", fps_overlay_on())
 	for n in best:
 		cfg.set_value("best", "level%d" % n, best[n])
+	cfg.set_value("souvenirs", "got", souvenirs.keys())
 	cfg.set_value("daily", "last", daily_last)
 	cfg.set_value("daily", "streak", daily_streak)
 	cfg.save(SAVE_PATH)

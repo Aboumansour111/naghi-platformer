@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks}
 			if m.has(n):
 				await m[n].call()
 			await _bot_playthrough(n)
@@ -236,6 +236,9 @@ func _run() -> void:
 		await _level8_checks()
 		await _level9_checks()
 		await _level10_checks()
+	if Game.LEVEL_COUNT >= 12:
+		await _level11_checks()
+		await _level12_checks()
 	await _brick_rule_check()
 
 	if shots_dir == "":
@@ -747,6 +750,68 @@ func _level10_checks() -> void:
 		await _shot("33_level10_lift")
 	await _finish_level(level, player, 10)
 	await _shot("34_level10_victory")
+
+
+## v0.4 level 11: the seagull strafes (flat sweep at head height) and can be stomped; souvenir.
+func _level11_checks() -> void:
+	var level = await _load_level(11)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("35_level11_start")
+	var gulls := get_tree().get_nodes_in_group("gulls")
+	_check(gulls.size() == level.GULLS.size() and gulls.size() > 0, "gulls missing")
+	if gulls.size() > 0:
+		var g: Node2D = gulls[0]
+		player.invuln = 30.0
+		_place(player, Vector2(g.home.x - 450, level.GY - 5))
+		await _wait(2.6)
+		print("LEVEL11 gull strafes=", g.strafe_count, " y=", int(g.global_position.y))
+		_check(g.strafe_count >= 1, "gull never strafed")
+		await _shot("36_level11_gull")
+		player.invuln = 0.0
+		# stomp: drop the hero onto a gull from above
+		var g2: Node2D = gulls[1]
+		g2.set_physics_process(false)   # hold it still: this checks the stomp rule, not the aim
+		_place(player, g2.global_position + Vector2(0, -160))
+		player.velocity = Vector2(0, 300)
+		await _wait(0.6)
+		_check(g2.dead, "gull not knocked out by a stomp")
+	# souvenir
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	_check(sv != null, "souvenir missing in level 11")
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 20))
+		await _wait(0.4)
+		_check(level.souvenir_got and Game.souvenirs.has(11), "souvenir not collected")
+	await _finish_level(level, player, 11)
+	await _shot("37_level11_victory")
+
+
+## v0.4 level 12: a balloon rises while you stand in it and sinks back when you leave.
+func _level12_checks() -> void:
+	var level = await _load_level(12)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("38_level12_start")
+	var bs := get_tree().get_nodes_in_group("balloons")
+	_check(bs.size() == level.BALLOONS.size() and bs.size() > 0, "balloons missing")
+	if bs.size() > 0:
+		var b: Node2D = bs[0]
+		var y0 := b.global_position.y
+		_place(player, b.global_position + Vector2(0, -30))
+		await _wait(1.8)
+		var rise := y0 - b.global_position.y
+		print("LEVEL12 balloon rise=", int(rise), " hero above deck=", int(b.global_position.y - player.global_position.y))
+		_check(rise > 150.0, "balloon does not rise")
+		_check(absf(player.global_position.y - b.global_position.y) < 30.0, "balloon does not carry the hero")
+		await _shot("39_level12_balloon")
+		_place(player, Vector2(b.global_position.x - 300, level.GY - 5))
+		await _wait(1.5)
+		_check(b.global_position.y > y0 - rise + 60.0, "balloon does not sink back")
+	await _finish_level(level, player, 12)
+	await _shot("40_level12_victory")
 
 
 ## rule kept since 0.1.1: no brick right above the run-up of a pit (>= 150 px clear before the edge)

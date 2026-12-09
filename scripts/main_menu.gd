@@ -74,7 +74,7 @@ func _ready() -> void:
 	# v0.2: up to 4 cards per row (7 levels = two rows), centred
 	var row := GridContainer.new()
 	row.name = "LevelRow"
-	row.columns = 5 if Game.LEVEL_COUNT > 8 else mini(4, Game.LEVEL_COUNT)  # v0.3: 10 levels = two rows of 5
+	row.columns = 6 if Game.LEVEL_COUNT > 10 else 5 if Game.LEVEL_COUNT > 8 else mini(4, Game.LEVEL_COUNT)  # v0.3: 10 levels = two rows of 5
 	row.add_theme_constant_override("h_separation", 12)
 	row.add_theme_constant_override("v_separation", 4)
 	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -84,7 +84,7 @@ func _ready() -> void:
 		card.add_theme_constant_override("separation", 2)
 		row.add_child(card)
 		var open := Game.UNLOCK_ALL_FOR_TESTING or Game.unlocked >= n
-		var lb := Game.make_button("%s. %s" % [Game.fa(n), Game.LEVEL_NAMES.get(n, "")] if open else "قفل", Vector2(152, 62) if Game.LEVEL_COUNT > 8 else Vector2(180, 66))
+		var lb := Game.make_button("%s. %s" % [Game.fa(n), Game.LEVEL_NAMES.get(n, "")] if open else "قفل", Vector2(142, 58) if Game.LEVEL_COUNT > 10 else Vector2(152, 62) if Game.LEVEL_COUNT > 8 else Vector2(180, 66))
 		lb.name = "Level%dButton" % n
 		if open:
 			lb.pressed.connect(func(): Game.goto_level(n))
@@ -109,7 +109,7 @@ func _ready() -> void:
 			var bt := Game.make_label(Game.fa_time(float(Game.best[n].time)), 20, Color(1, 0.95, 0.75), 5)
 			card.add_child(bt)
 
-	var hint := Game.make_label("سکه جمع کن، روی غازها بپر، چای بخور و به اتوبوس ارسطو برس!", 26, Color(1, 1, 1, 0.95), 7)
+	var hint := Game.make_label("سکه جمع کن، روی غازها بپر، چای بخور و به ماشین آخر مرحله برس!" + ("  ·  سوغاتی: %s از ۲" % Game.fa(Game.souvenirs.size()) if Game.unlocked >= 11 or Game.UNLOCK_ALL_FOR_TESTING else ""), 26, Color(1, 1, 1, 0.95), 7)
 	Game.place(hint, [0, 1, 1, 1], [0, -60, 0, -14])
 	add_child(hint)
 

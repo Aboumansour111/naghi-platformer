@@ -1,0 +1,78 @@
+extends "res://scripts/level.gd"
+## Level 11 "استانبول" (world 3: Turkey). New idea: SEAGULLS, the third enemy type. A crow dives
+## DOWN at you; a gull STRAFES flat across the road at head height after a squawk-and-puff
+## telegraph - you jump over it (or land on it).
+##  1. teach: one gull over a long flat quay, nothing else.
+##  2. test: ferries across the Bosphorus (water pits) with a gull patrolling the far quay.
+##  3. twist: two gulls + geese on the Galata climb (crate stairs), a high route over it.
+##  4. finale: a cellar pipe, the hidden souvenir (Turkish delight) and the Iranian tour bus.
+
+
+func _setup() -> void:
+	LEVEL_END = 13000.0
+	FAR_BG = "res://assets/bg/bg_far_istanbul.jpg"
+	MID_TINT = Color(1, 1, 1, 0)
+	START_TOAST = "مرحلهٔ ۱۱ — استانبول، مواظب مرغ‌های دریایی باش!"
+	GOAL_SPRITE = "res://assets/sprites/goal_tourbus.png"
+	PIT_WATER = true
+	GROUND = [[0, 3000], [3450, 5600], [6050, 8200], [8430, 10400], [10630, 13000]]
+	GULLS = [[1900, 330, 200.0],                  # teach: alone on the quay
+		[4600, 320, 220.0],                       # far quay after ferry 1
+		[7000, 330, 200.0], [7700, 300, 180.0],   # Galata: two of them
+		[11300, 320, 220.0]]
+	BOATS = [[2950, 3430, 596, 2.2],              # Bosphorus 1 (450 px)
+		[5550, 6030, 596, 2.3]]                   # Bosphorus 2
+	PILLARS = []
+	PLATFORMS = [[6500, 440], [6750, 300], [9200, 430]]
+	CROWS = []
+	CRATES = [[7200, 1], [7296, 2], [7392, 3], [9800, 1]]
+	BRICKS = [[1300, 380], [1410, 380], [11300, 380], [11410, 380]]
+	COIN_BRICKS = [[4100, 360, 3], [10900, 360, 3]]
+	SECRETS = [[5000, 360, 6], [11800, 360, 6]]
+	GEESE = [3900, 5200, [7600, 7500, 8100], 8900, [9900, 9900, 10300], 11500]
+	TEA = [Vector2(6750, 230)]
+	PIPES = [[10000, 20]]
+	SOUVENIR = [9200, 330, "res://assets/sprites/souvenir_lokum.png", "جعبهٔ لوکوم"]
+	CHECKPOINTS = [3550.0, 6150.0, 8530.0, 10730.0]
+	GOAL_X = 12500.0
+	HOUSES = []
+	BUSHES = [500, 3500, 6100, 8500, 10700, 12850]
+
+
+func _build_coins() -> void:
+	var pts: Array[Vector2] = []
+	for i in 5:
+		pts.append(Vector2(300 + i * 70, GY - 60))
+	for i in 6:                                   # gull 1: the row arcs up where you jump it
+		pts.append(Vector2(1600 + i * 110, GY - 60 - (110 if i in [2, 3] else 0)))
+	for i in 4:
+		pts.append(Vector2(2300 + i * 80, GY - 60))
+	for i in 4:                                   # over the ferry
+		pts.append(Vector2(3050 + i * 100, 420))
+	for i in 4:
+		pts.append(Vector2(3700 + i * 80, GY - 60))
+	for i in 4:
+		pts.append(Vector2(4450 + i * 100, GY - 60 - (110 if i in [1, 2] else 0)))
+	for i in 4:                                   # ferry 2
+		pts.append(Vector2(5650 + i * 100, 420))
+	for i in 3:
+		pts.append(Vector2(6440 + i * 60, 380))   # platform 1
+	for i in 3:
+		pts.append(Vector2(6690 + i * 60, 240))   # high route
+	for c in [[7200, 1], [7296, 2], [7392, 3]]:
+		pts.append(Vector2(c[0], GY - 96 * c[1] - 60))
+	_arc(pts, 8315, GY - 170, 3, 80.0)            # gap 3
+	for i in 4:
+		pts.append(Vector2(8600 + i * 80, GY - 60))
+	for i in 3:
+		pts.append(Vector2(9140 + i * 60, 370))   # souvenir platform
+	_arc(pts, 10515, GY - 170, 3, 80.0)           # gap 4
+	for i in 5:                                   # last gull
+		pts.append(Vector2(11000 + i * 110, GY - 60 - (110 if i in [2] else 0)))
+	for i in 4:
+		pts.append(Vector2(11850 + i * 70, GY - 60))
+	for i in 3:
+		pts.append(Vector2(12200 + i * 110, 300 - (40 if i == 1 else 0)))
+	for p in pts:
+		_add_coin(p)
+	total_coins = pts.size()
