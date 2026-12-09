@@ -14,7 +14,8 @@ func _setup() -> void:
 	LEVEL_END = 13400.0
 	FAR_BG = "res://assets/bg/bg_far_sabalan.jpg"   # Sabalan peak + crater lake, Kandovan cliff houses
 	FAR_BG2 = [7700.0, "res://assets/bg/bg_far_urmia.jpg"]   # then the salt-white shore of Lake Urmia
-	MID_TINT = Color(0.95, 0.97, 1.0, 0.55)
+	MID_TINT = Color(1, 1, 1, 0)          # no green summer hills/trees layer in the snow
+	FAR_Y = 0.0                           # keep Sabalan's summit crater lake in view
 	START_TOAST = "مرحلهٔ ۱۵ — سبلان. یخه، لیز نخوری!"
 	GOAL_SPRITE = "res://assets/sprites/goal_paykan.png"
 	CRATE_TEX = "res://assets/sprites/ice_block.png"

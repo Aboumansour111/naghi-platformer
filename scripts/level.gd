@@ -145,6 +145,8 @@ var SKY_TOP := Color(0.55, 0.75, 0.95)
 ## FAR_BG2 = [x, path]: a second far backdrop that cross-fades in around x (a second landmark
 ## in one level, e.g. Lake Urmia after Sabalan, El-Goli before the Tabriz bazaar halls)
 var FAR_BG2: Array = []
+## top of the far backdrop in world y (-140 for all older levels; 0 shows a landmark near the image top)
+var FAR_Y := -140.0
 var _far2: Parallax2D
 ## STONE_WALLS = [[x0, x1, top]]: solid castle masonry from `top` down to the ground (stairs, ramparts)
 var STONE_WALLS: Array = []
@@ -438,7 +440,7 @@ func _build_parallax() -> void:
 	fs.texture = far_tex
 	fs.centered = false
 	fs.scale = Vector2(k, k)
-	fs.position = Vector2(0, -140)
+	fs.position = Vector2(0, FAR_Y)
 	if CAM_TOP < 0.0:   # v0.6: vertical climb - fill the sky above the far image with its own colour
 		var sky := Polygon2D.new()
 		var w := far_tex.get_width() * k
