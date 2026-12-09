@@ -408,39 +408,27 @@ func _make_page(wi: int, live: bool) -> Control:
 	for i in WORLDS.size():
 		var cur := i == wi
 		var ds := dot_big if cur else dot_small
-		var d := Button.new()
-		d.name = "Dot%d" % i
-		d.focus_mode = Control.FOCUS_NONE
-		d.flat = false
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(1.0, 0.84, 0.3) if cur else Color(1, 1, 1, 0.55)
-		sb.set_corner_radius_all(int(ds / 2.0))
-		sb.border_color = Color(0.3, 0.16, 0.05, 0.55)
-		sb.set_border_width_all(2)
-		sb.anti_aliasing = true
+		# tap target a bit larger than the dot (never wider than half the gap on each side)
+		var hit := Button.new()
+		hit.name = "DotHit%d" % i
+		hit.flat = true
+		hit.focus_mode = Control.FOCUS_NONE
 		for st_name in ["normal", "hover", "pressed", "disabled", "focus"]:
-			d.add_theme_stylebox_override(st_name, sb)
-		d.custom_minimum_size = Vector2(ds, ds)
+			hit.add_theme_stylebox_override(st_name, StyleBoxEmpty.new())
+		hit.size = Vector2(ds + 16.0, ds + 16.0)
+		hit.position = Vector2(x - 8.0, (dot_big - ds) / 2.0 - 8.0)
+		hit.mouse_filter = Control.MOUSE_FILTER_STOP if live else Control.MOUSE_FILTER_IGNORE
+		dots.add_child(hit)
+		var d := _Dot.new()
+		d.name = "Dot%d" % i
+		d.fill = Color(1.0, 0.84, 0.3) if cur else Color(1, 1, 1, 0.6)
 		d.size = Vector2(ds, ds)
-		d.position = Vector2(x, (dot_big - ds) / 2.0)
-		x += ds + dot_sep
-		d.mouse_filter = Control.MOUSE_FILTER_STOP if live else Control.MOUSE_FILTER_IGNORE
-		dots.add_child(d)
+		d.position = Vector2(8, 8)
+		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hit.add_child(d)
 		if live:
-			# a bigger invisible hit area around each small dot
-			var hit := Button.new()
-			hit.name = "DotHit%d" % i
-			hit.flat = true
-			hit.focus_mode = Control.FOCUS_NONE
-			hit.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-			hit.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
-			hit.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
-			hit.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-			hit.size = Vector2(ds + 16, ds + 16)
-			hit.position = Vector2(-8, -8)
-			d.add_child(hit)
 			hit.pressed.connect(_on_dot.bind(i))
-			d.pressed.connect(_on_dot.bind(i))
+		x += ds + dot_sep
 	rects.dots = dots_r
 
 	# --- edge chevrons (next on the right, a fainter one on the left for the previous world)
@@ -552,3 +540,18 @@ class _ChevronArt extends Control:
 			pts = PackedVector2Array([Vector2(w * 0.72, h * 0.18), Vector2(w * 0.22, h * 0.5), Vector2(w * 0.72, h * 0.82)])
 		draw_polyline(pts, Color(0.2, 0.1, 0.03, 0.45), 9.0, true)   # soft dark under-stroke
 		draw_polyline(pts, Color(1.0, 0.96, 0.82), 5.0, true)
+
+
+## A small round page dot (drawn, so it stays a clean circle at any size).
+class _Dot extends Control:
+	var fill := Color.WHITE
+
+	func _draw() -> void:
+		var r := size.x / 2.0
+		var c := size / 2.0
+		var pts := PackedVector2Array()
+		for k in 32:
+			pts.append(c + Vector2.from_angle(TAU * k / 32.0) * r)
+		draw_colored_polygon(pts, fill)
+		draw_arc(c, r - 0.5, 0.0, TAU, 32, Color(0.3, 0.16, 0.05, 0.6), 1.5, true)
+
