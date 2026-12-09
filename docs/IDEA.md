@@ -27,7 +27,7 @@ further away from the TV series.
   invincible — geese you touch get squashed.
 - 3 hearts. Falling in a pit or a goose hit = −1 heart. Pit → respawn at last checkpoint.
 - One checkpoint (signpost) mid-level.
-- Goal: the blue pickup truck → victory pose, confetti, result screen
+- Goal: Arastoo's camper (levels 1–7; levels 8–10 end at other Iranian vehicles: Khavar, Scania, Peugeot Pars) → victory pose, confetti, result screen
   (coins x/total, time, 1–3 stars: finish / ≥75 % coins / no heart lost).
 
 ## Controls & feel
@@ -46,8 +46,8 @@ further away from the TV series.
   and an orange boot splash since 74f9bb7.
 - UI font: Vazirmatn (OFL) — Persian shaping/RTL via Godot's TextServerAdvanced.
 
-## Audio (v0.1.1)
-- Music is an ORIGINAL 38.4 s seamless 6/8 loop (dotted-quarter = 100 bpm, 32 bars) with a
+## Audio (v0.1.1; the music was replaced in v0.1.3, see below; jump/coin SFX replaced in v0.3.0)
+- (historical) Music was an ORIGINAL 38.4 s seamless 6/8 loop (dotted-quarter = 100 bpm, 32 bars) with a
   Mazandarani / northern-Iranian folk feel: bowed kamancheh-like lead (saw partials, delayed
   vibrato, slides), hammered santur-like arpeggios, dayereh/tombak-like dum/tak/jingle pattern.
   Dastgah Mahur on D with a middle section in Shur on D (mild koron Eb, -30 cents).
@@ -236,6 +236,32 @@ finale (Hayashida's kishōtenketsu structure); 95–99 coins, 2 secrets, 1 risky
   was bigger than a goose (−25%), an empty saved best entry crashed the menu.
 - CI can also export a release APK signed with the owner's keystore from GitHub Secrets (README).
 
+## v0.3.0 — world 2 "the road" (levels 8–10), warp pipes, new SFX (owner request 2026-12-09)
+Owner: "make several levels at once; the goal shouldn't always be the bus - sometimes a Peugeot Pars,
+a Scania truck, a Khavar, Iranian cars; add new abilities so levels differ clearly; add Mario-like pipes
+you go down into for coins and a reward."
+- **Goal vehicles:** `GOAL_SPRITE` per level. 8 → blue Khavar (watermelons), 9 → red Scania with a painted
+  trailer, 10 → white Peugeot Pars (`assets/sprites/goal_*.png`, generated, front faces left like the camper).
+- **Warp pipes** (`PIPES = [[x, bonus_coins]]`): painted teal iron water main (not Mario green). Standing on it
+  shows a ⬇ touch button (`hud.btn_down`, action `move_down`, keys S / Down); you slide into a hidden brick
+  cellar built right of `LEVEL_END` (camera limits switch). Cellar: ~20 **bonus** coins (never part of the
+  total / 75 % star) + a cinnamon tea = +1 heart (or +5 bonus if full). Exit pipe → back beside the entry.
+- **Wind** (`WINDS = [[x0, x1, px_s, period, phase]]`): gusts for 55 % of each period, streaks + windsocks,
+  warning 0.6 s early. `player.wind` shifts the target speed. Rule: never a pit inside a wind zone.
+- **Oil slicks** (`OIL`): `player.grip` 0.12 on the ground → you slide.
+- **Traffic** (`TRAFFIC = [[x_start, x_end, secs, sprite, delay]]`): a car drives right → left; side hurts,
+  roof is a one-way ride. Hidden and not solid while waiting at its start (it once blocked a pit jump).
+- **Lifts** (`LIFTS = [[x, low, high, secs]]`): yellow construction elevators to optional high coin routes.
+- Level 8 «جادهٔ هراز» (wind: headwind teach → +geese/rock → tailwind under crows → long headwind + rocks).
+  Level 9 «کویر» (oil teach → a Pars drives at you → oil + traffic → cellar). Level 10 «اتوبان» (lifts, then
+  wind / traffic / oil once each). New far backgrounds `bg_far_haraz / desert / site.jpg`.
+- SFX: coin = two-note bell "ting-ting" (A6 → C#7), jump = light airy upward hop; coins taken within 450 ms
+  chime higher (+6 % per coin, max 6). Icon 192 got rounded squircle corners (some launchers show it unmasked).
+- Menu: 10 levels = two rows of 5. Smoke: `_level8/9/10_checks` (headwind slows, pipe round trip, cellar coins
+  are bonus, oil slide, car drives, lift carries) + pits + bot for every level.
+- Lesson: a new level script must reset every table it doesn't use (`PILLARS` from level 1 leaked into 8 and 10
+  and blocked two pit jumps).
+
 ## project.godot explained
 `project.godot` is the engine configuration file Godot reads first (INI style, `config_version=5` = Godot 4).
 - `[application]`: `config/name` is the ONLY place the display name lives (menu title via `Game.title()`,
@@ -255,7 +281,7 @@ finale (Hayashida's kishōtenketsu structure); 95–99 coins, 2 secrets, 1 risky
 
 ## Release plan (approved by the owner, not built yet)
 - First release: 12 levels in three worlds (North, Road, Tehran), each world ending with a boss; more via updates.
-  Levels 1–7 exist; 8–12 still to build (the worlds will be regrouped when they are).
+  Levels 1–10 exist (8–10 = world 2 "the road" start); 11–12 still to build (the worlds will be regrouped when they are).
 - Monetisation: levels 1–4 free; one in-app purchase (Cafe Bazaar / Myket) unlocks the whole game; an optional
   rewarded ad (Tapsell) for an extra heart. Never a forced ad.
 - New name + a professional Persian wordmark logo for the menu and splash (name from the owner).
