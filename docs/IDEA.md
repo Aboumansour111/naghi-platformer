@@ -405,3 +405,18 @@ you go down into for coins and a reward."
 - (e) Test only: tests/smoke.gd places Naghi 320 px from the ram boss (on the side toward the arena middle, invulnerable) and waits 3 frames before 60_level18_boss, so both are in frame. Next: (f) livelier geyser column.
 - (f) Livelier geyser column (visual only; geyser_state, launch and timings unchanged): a brighter wobbling white core inside the 5 glows, every glow sways/breathes, the column shoots up in 0.22 s (scale y) when an eruption starts, plus a droplet spray off the top and a splash ring at the vent (CPUParticles2D 'Spray'/'Splash', emitting only while erupting). Next: release commit 0.6.1 / versionCode 12.
 - Owner text change (separate commit): level 18's shown name «قلعه بابک» -> «ارسباران» (Game.LEVEL_NAMES[18], START_TOAST; the boss is still «قوچ پیر قلعه», the backdrop is still Babak castle) and world 5's shown title «آذربایجان» -> «آذربایجان ایران» (level_select WORLDS). Ids, saves, scene/script names and gameplay unchanged. The level-select banner title now shrinks its font (42 -> min 30) if it would not fit; smoke layout check asserts the title width fits the banner at 16:9 / 19.5:9 / 20:9 / 4:3 (widest title still 186 px narrower than its banner). Next: release commit 0.6.1 / versionCode 12.
+- Release 0.6.1 / versionCode 12: project.godot, export_presets.cfg, CI artifact names (`naghi-0.6.1-debug-apk`), README.
+  Graphics polish + the owner's text change only; no gameplay change. UNLOCK_ALL_FOR_TESTING still true; no IAP.
+  Not phone-tested (headless smoke + CI software-GL screenshots only).
+
+## Next: World 6 «خوزستان» (levels 19–22) — location chosen by the owner 2026-12-10, NOT built yet
+- Plains of Khuzestan, a different city per level (cartoon, no writing/flags/religious buildings or signs):
+  Ahvaz (Karun river and its bridges), Shushtar (historic water mills and falls), Dezful (the old bridge),
+  Masjed Soleyman (the first oil wells, gas flares), Abadan refinery, Khorramshahr / Arvand river palm groves.
+  Four levels, so pick/merge e.g. 19 Ahvaz-Karun bridges, 20 Shushtar mills + Dezful bridge, 21 Masjed Soleyman
+  oil fields/flares -> Abadan refinery, 22 Arvand palm groves (Khorramshahr) as the finale.
+- New moves: WALL JUMP and a SHORT DASH (taught on safe ground first, like every mechanic).
+- One DONKEY-RIDE chase level in the middle of the world (Naghi rides a donkey, auto-run chase).
+- Then a coin shop (in-game coins only, never real money) as a separate release.
+- Rules still in force: no brick above a pit run-up (>= 150 px), end decoration bricks before GOAL_X - 300,
+  sheep column >= 700 px before a pit; each change its own commit; docs updated every commit.
