@@ -32,6 +32,11 @@ var _stars: Node2D
 
 
 func _ready() -> void:
+	# v0.6 polish: soft contact shadow at the feet (drawn before the sprite)
+	var _sh: Polygon2D = load("res://scripts/effects.gd").make_shadow(36.0, 8.0)
+	_sh.position = Vector2(0, -2)
+	add_child(_sh)
+	z_index = 2   # same layer as Naghi so the shadow shows on ice/stone overlays
 	add_to_group("goons")
 	_tex_run = load("res://assets/sprites/goon_run.png")
 	_tex_aim = load("res://assets/sprites/goon_aim.png")

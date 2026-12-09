@@ -37,6 +37,11 @@ var _age := 0.0
 
 
 func _ready() -> void:
+	# v0.6 polish: soft contact shadow at the feet (drawn before the sprite)
+	var _sh: Polygon2D = load("res://scripts/effects.gd").make_shadow(34.0, 8.0)
+	_sh.position = Vector2(0, -2)
+	add_child(_sh)
+	z_index = 2   # same layer as Naghi so the shadow shows on ice/stone overlays
 	add_to_group("geese")
 	collision_layer = 4
 	collision_mask = 1

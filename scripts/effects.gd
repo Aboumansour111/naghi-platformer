@@ -74,3 +74,23 @@ static func burst(parent: Node, pos: Vector2, color: Color, amount := 16, speed 
 	p.emitting = true
 	parent.add_child(p)
 	p.finished.connect(p.queue_free)
+
+
+## v0.6 polish: a soft dark ellipse for contact shadows (centre alpha ~0.32, fading to 0 at the rim).
+static func make_shadow(rx: float, ry: float) -> Polygon2D:
+	var poly := Polygon2D.new()
+	var pts := PackedVector2Array([Vector2.ZERO])
+	var cols := PackedColorArray([Color(0.08, 0.05, 0.02, 0.32)])
+	var n := 20
+	for i in n + 1:
+		var t := i * TAU / n
+		pts.append(Vector2(cos(t) * rx, sin(t) * ry))
+		cols.append(Color(0.08, 0.05, 0.02, 0.0))
+	var idx := PackedInt32Array()
+	for i in n:
+		idx.append_array([0, i + 1, i + 2])
+	poly.polygon = pts
+	poly.vertex_colors = cols
+	poly.polygons = [idx]
+	poly.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	return poly

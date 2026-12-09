@@ -34,6 +34,11 @@ var _tex_dizzy: Texture2D
 
 
 func _ready() -> void:
+	# v0.6 polish: soft contact shadow at the feet (drawn before the sprite)
+	var _sh: Polygon2D = load("res://scripts/effects.gd").make_shadow(52.0, 10.0)
+	_sh.position = Vector2(0, -2)
+	add_child(_sh)
+	z_index = 2   # same layer as Naghi so the shadow shows on ice/stone overlays
 	add_to_group("rams")
 	_tex_walk = load("res://assets/sprites/ram_walk.png")
 	_tex_charge = load("res://assets/sprites/ram_charge.png")

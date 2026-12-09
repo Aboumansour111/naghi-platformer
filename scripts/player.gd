@@ -59,6 +59,7 @@ var visual_scale_node: Node2D
 var sprite: AnimatedSprite2D
 var camera: Camera2D
 var dust: CPUParticles2D
+var shadow: Polygon2D
 var glow: Sprite2D
 
 
@@ -119,6 +120,14 @@ func _ready() -> void:
 
 	dust = Effects.make_dust()
 	add_child(dust)
+
+	# v0.6 polish: soft contact shadow on the floor below Naghi (shrinks/fades with height)
+	# drawn at z 2 with Naghi (above ice/oil/mud/stone-wall overlays at z 1-2 that were added earlier)
+	z_index = 2
+	shadow = Effects.make_shadow(46.0, 11.0)
+	shadow.top_level = true
+	add_child(shadow)
+	move_child(shadow, 0)
 
 	# The camera is top-level and follows the body's INTERPOLATED position once per render frame
 	# with its own frame-rate-independent smoothing. Godot's built-in smoothing is off, so there is
@@ -228,6 +237,23 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	_update_visual(delta)
 	_update_camera(delta)
+	_update_shadow()
+
+
+## The shadow sits on the first solid floor under Naghi (ray down, world layer 1); looks only.
+func _update_shadow() -> void:
+	var p := _phys_prev.lerp(_phys_cur, Engine.get_physics_interpolation_fraction())
+	var q := PhysicsRayQueryParameters2D.create(p + Vector2(0, -4), p + Vector2(0, 520), 1)
+	var hit := get_world_2d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or _dead:
+		shadow.visible = false
+		return
+	var h: float = maxf(hit.position.y - p.y, 0.0)
+	var k := clampf(1.0 - h / 420.0, 0.25, 1.0)
+	shadow.visible = true
+	shadow.global_position = Vector2(p.x, hit.position.y - 3.0)
+	shadow.scale = Vector2(k, k)
+	shadow.modulate.a = k
 
 
 func _target_cam(p: Vector2) -> Vector2:

@@ -396,3 +396,6 @@ you go down into for coins and a reward."
 - Release 0.6.0 / versionCode 11: project.godot, export_presets.cfg, CI artifact names, README (18 levels, 5 worlds).
   UNLOCK_ALL_FOR_TESTING still true (on purpose); no IAP. Not phone-tested: ice feel, ram charge fairness,
   geyser timing, chandelier jumps, ram boss difficulty, climb camera.
+
+## v0.6.1 polish pass (graphics only, no gameplay change; owner-approved 2026-12-10)
+- (a) Soft contact shadows (CI green, see commit): Effects.make_shadow() soft ellipse; Naghi's shadow is top_level and sits on the first solid floor under him (ray down on layer 1, shrinks/fades up to 420 px), goose/ram/goon carry one at the feet. Naghi and those enemies now draw at z_index 2 so the shadow shows over the ice/oil/mud (z 2, added earlier) and stone-wall (z 1) overlays. Next: (b) hide the green village mid layer.
