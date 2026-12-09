@@ -152,6 +152,8 @@ var _far2: Parallax2D
 var STONE_WALLS: Array = []
 ## v0.7 world 6 moves: per-level switches (older levels keep them off, so nothing changes there)
 var DASH := false
+## v0.7: hero outfit for the level ("" = red singlet, "suit" = dark suit + yellow tie, world 6)
+var HERO_SKIN := ""
 var WALL_JUMP := false
 var BOSS_SCRIPT := "res://scripts/boss_goose.gd"
 var BOSS_GATE_TEX := "res://assets/sprites/crate.png"

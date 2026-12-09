@@ -181,8 +181,15 @@ func _build_frames() -> SpriteFrames:
 		f.set_animation_speed(a, anims[a][1])
 		f.set_animation_loop(a, anims[a][2])
 		for frame in anims[a][0]:
-			f.add_frame(a, load("res://assets/sprites/hero_%s.png" % frame))
+			f.add_frame(a, load("res://assets/sprites/hero_%s%s.png" % [skin_prefix(), frame]))
 	return f
+
+
+## v0.7: world 6 dresses Naghi in a dark suit + yellow tie (level.HERO_SKIN = "suit"); same poses.
+func skin_prefix() -> String:
+	if level and str(level.HERO_SKIN) != "":
+		return str(level.HERO_SKIN) + "_"
+	return ""
 
 
 func _physics_process(delta: float) -> void:

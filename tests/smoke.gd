@@ -542,6 +542,10 @@ func _moves_checks() -> void:
 	var db: Node = level.hud.find_child("DashButton", true, false)
 	_check(db != null and not db.visible, "dash button missing or visible in a level without DASH")
 	_check(not player.can_dash and not player.can_wall_jump, "level 1 must not have dash / wall jump")
+	_check(player.skin_prefix() == "", "level 1 must keep the red singlet")
+	for fr in ["idle", "run1", "run2", "run3", "run4", "run5", "run6", "run7", "run8", "jump", "fall", "hurt", "victory"]:
+		var st: Texture2D = load("res://assets/sprites/hero_suit_%s.png" % fr)
+		_check(st != null and st.get_width() == 170 and st.get_height() == 200, "suit frame %s missing or not 170x200" % fr)
 	player.invuln = 60.0
 	player.can_dash = true
 	player.can_wall_jump = true

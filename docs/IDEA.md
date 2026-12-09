@@ -438,4 +438,10 @@ you go down into for coins and a reward."
   Both default OFF in `level.gd`, so levels 1-18 are unchanged. Smoke `_moves_checks` (also `--only=0`): no dash
   button / moves on level 1 by default; ground dash dx 203 / dy 0; one air dash per airtime, landing refills;
   wall detected, slide 170, wall jump rise 184 px and 92 px away; a ground jump is not a wall jump. Shots
-  70_moves_dash, 71_moves_wall_jump. Next: level 19 after the owner approves the map.
+  70_moves_dash, 71_moves_wall_jump. CI green (run 48425795438). Owner approved the map (2026-12-10).
+- Owner request (separate commit): in world 6 only, Naghi wears a dark charcoal-navy suit, white shirt, yellow tie
+  and black dress shoes. 13 frames `hero_suit_<idle|run1..8|jump|fall|hurt|victory>.png` repainted with the image
+  model from the singlet frames (same poses), green-keyed and fitted to each original's bbox height/centre on the
+  170x200 canvas (feet on row 199). `level.HERO_SKIN` ("" default, "suit" for levels 19-22) -> `player.skin_prefix()`.
+  Run-cycle quirks untouched (same RUN_STRIDE 172). Smoke: level 1 keeps the singlet; all 13 suit frames are 170x200.
+  Next: level 19 «اهواز».
