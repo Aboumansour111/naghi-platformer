@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks}
 			if m.has(n):
 				await m[n].call()
 			await _bot_playthrough(n)
@@ -287,6 +287,8 @@ func _run() -> void:
 		await _level15_checks()
 	if Game.LEVEL_COUNT >= 16:
 		await _level16_checks()
+	if Game.LEVEL_COUNT >= 17:
+		await _level17_checks()
 	await _brick_rule_check()
 
 	if shots_dir == "":
@@ -1049,6 +1051,57 @@ func _level16_checks() -> void:
 	player.invuln = 0.0
 	await _finish_level(level, player, 16)
 	await _shot("52_level16_victory")
+
+
+## v0.6 level 17 "بازار تبریز": a carpet ferry moves and carries Naghi; a chandelier swings and
+## carries him on its crown.
+func _level17_checks() -> void:
+	var level = await _load_level(17)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("53_level17_start")
+	player.invuln = 60.0
+	var cps := get_tree().get_nodes_in_group("carpets")
+	_check(cps.size() == level.CARPETS.size() and cps.size() > 0, "carpets missing")
+	if cps.size() > 0:
+		var cp: Node2D = cps[0]
+		_place(player, cp.global_position + Vector2(0, -20))
+		await _wait(0.3)
+		var x0: float = cp.global_position.x
+		var hx0: float = player.global_position.x
+		await _wait(0.9)
+		var moved: float = cp.global_position.x - x0
+		print("LEVEL17 carpet moved=", int(moved), " hero moved=", int(player.global_position.x - hx0), " on=", absf(player.global_position.y - cp.global_position.y) < 30.0)
+		_check(absf(moved) > 60.0, "carpet does not move")
+		_check(absf(player.global_position.y - cp.global_position.y) < 30.0 and absf((player.global_position.x - hx0) - moved) < 50.0, "carpet does not carry Naghi")
+		await _shot("54_level17_carpet")
+	var chs := get_tree().get_nodes_in_group("chandeliers")
+	_check(chs.size() == level.CHANDELIERS.size() and chs.size() > 0, "chandeliers missing")
+	if chs.size() > 0:
+		var ch: Node2D = chs[0]
+		var xs := []
+		for k in 6:
+			xs.append(ch.global_position.x)
+			await _wait(0.3)
+		print("LEVEL17 chandelier x range=", int(xs.max() - xs.min()))
+		_check(xs.max() - xs.min() > 120.0, "chandelier does not swing")
+		_place(player, ch.global_position + Vector2(0, -20))
+		await _wait(0.8)
+		var dy: float = absf(player.global_position.y - ch.global_position.y)
+		var dx: float = absf(player.global_position.x - ch.global_position.x)
+		print("LEVEL17 on chandelier dy=", int(dy), " dx=", int(dx))
+		_check(dy < 30.0 and dx < 70.0, "chandelier does not carry Naghi")
+		await _shot("55_level17_chandelier")
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	_check(sv != null, "souvenir missing in level 17")
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 20))
+		await _wait(0.4)
+		_check(level.souvenir_got and Game.souvenirs.has(17), "souvenir 17 not collected")
+	player.invuln = 0.0
+	await _finish_level(level, player, 17)
+	await _shot("56_level17_victory")
 
 
 ## rule kept since 0.1.1: no brick right above the run-up of a pit (>= 150 px clear before the edge)

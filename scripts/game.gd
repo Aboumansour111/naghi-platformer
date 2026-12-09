@@ -8,9 +8,9 @@ var sfx: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var music_player: AudioStreamPlayer
 var last_result: Dictionary = {}
-const LEVEL_COUNT := 16
+const LEVEL_COUNT := 17
 const LEVEL_NAMES := {1: "روستا", 2: "شالیزار", 3: "بازار", 4: "جنگل", 5: "ساحل خزر", 6: "چالوس شب", 7: "تهران",
-	8: "جادهٔ هراز", 9: "کویر", 10: "اتوبان", 11: "استانبول", 12: "کاپادوکیا", 13: "حلب", 14: "تدمر", 15: "سبلان", 16: "سرعین"}
+	8: "جادهٔ هراز", 9: "کویر", 10: "اتوبان", 11: "استانبول", 12: "کاپادوکیا", 13: "حلب", 14: "تدمر", 15: "سبلان", 16: "سرعین", 17: "بازار تبریز"}
 const SAVE_PATH := "user://progress.cfg"
 var current_level := 1
 var unlocked := 1
@@ -19,14 +19,14 @@ const UNLOCK_ALL_FOR_TESTING := true
 ## v0.4 souvenirs: one hidden keepsake per level of the Turkey world, kept forever (collection)
 var souvenirs: Dictionary = {}  # level -> true
 ## how many levels hide a souvenir (Turkey 11-12, then one per Azerbaijan level as they are built)
-const SOUVENIR_TOTAL := 4
+const SOUVENIR_TOTAL := 5
 var best: Dictionary = {}  # level number -> {"stars", "time", "coins"}
 # --- daily challenge (one goal per calendar day, same for the whole day) + streak of days in a row
 var daily_active := false       # true while the player is playing today's challenge
 var daily_last := ""            # "YYYY-MM-DD" of the last completed daily challenge
 var daily_streak := 0
 var daily_date_override := ""   # tests only
-const DAILY_PAR := {1: 120.0, 2: 70.0, 3: 110.0, 4: 130.0, 5: 130.0, 6: 140.0, 7: 150.0, 8: 130.0, 9: 130.0, 10: 140.0, 11: 140.0, 12: 150.0, 13: 130.0, 14: 150.0, 15: 140.0, 16: 150.0}  # seconds for the "finish fast" goal
+const DAILY_PAR := {1: 120.0, 2: 70.0, 3: 110.0, 4: 130.0, 5: 130.0, 6: 140.0, 7: 150.0, 8: 130.0, 9: 130.0, 10: 140.0, 11: 140.0, 12: 150.0, 13: 130.0, 14: 150.0, 15: 140.0, 16: 150.0, 17: 150.0}  # seconds for the "finish fast" goal
 var screenshot_mode := false  # set by tests/screenshot tooling to freeze random juice
 # sound settings (saved in user://progress.cfg, section "settings")
 var music_on := true

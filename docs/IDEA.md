@@ -371,3 +371,9 @@ you go down into for coins and a reward."
   Backdrop: Sarein's terraced hot-spring pools with steam, Sabalan behind. Smoke: steam >= 0.8 s before the
   eruption (0.92), launch 552 px without damage, wall crossed by holding right (1.4 s). Bot 53 s, 46/86, 1 fall.
   Lesson: end-of-level decor bricks must end before GOAL_X - 300 (the victory test places Naghi there).
+- Level 17 «بازار تبریز»: rolled-carpet ferries (CARPETS, cart-like, teach on safe ground then two 450 px gaps)
+  and swinging chandeliers (CHANDELIERS: teach over safe ground, high coin routes over pits, two up to the tea
+  shelf, one to the hidden Tabriz qurabiya/chocolate). One ram in the carpet aisle; goal tour bus. Backdrop:
+  El-Goli pavilion in its pool, cross-fading (FAR_BG2 at x 3600) into the bazaar's brick vaults/timches.
+  Smoke: carpet moved 106 px in 0.9 s carrying Naghi, chandelier swing range 267 px with Naghi staying on its
+  crown. Bot 37 s, 34/75, 0 falls (75 coins = the allowed minimum).
