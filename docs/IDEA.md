@@ -422,3 +422,20 @@ you go down into for coins and a reward."
   sheep column >= 700 px before a pit; each change its own commit; docs updated every commit.
 - Owner addition (separate commit, landed right AFTER the 0.6.1 release commit because it arrived once that was already pushed): mid-game popups (hud.show_toast: «ایشه!», boss lines, souvenir/level toasts) use Lalezar (SIL OFL 1.1, cartoon Persian display font with full Arabic-script shaping; assets/fonts/Lalezar-Regular.ttf + OFL-Lalezar.txt), size 50 shrinking to >= 30 to fit, thicker outline (14) + soft drop shadow (3, 5), a pop-in (scale 0.45 -> 1 with overshoot + a small tilt that settles). The toast box now keeps a 6 % side safe margin. The game has no reduce-motion setting yet (if one is added, skip the pop/tilt there). Smoke (level 18 checks): the four longest lines fit the 1126 px box at 1280x720 and the box stays on screen. Next: release 0.6.2 / versionCode 13.
 - Release 0.6.2 / versionCode 13: project.godot, export_presets.cfg, CI artifact names (naghi-0.6.2-debug-apk), README. = 0.6.1 + the Lalezar popup font. No gameplay change; UNLOCK_ALL_FOR_TESTING still true; no IAP; not phone-tested. Next: World 6 Khuzestan (section above), released as 0.7.0 / versionCode 14.
+
+## v0.7 world 6 «خوزستان» — in progress
+- Map proposed to the owner 2026-12-10 (waiting for approval before any level is built): 19 «اهواز» (Karun +
+  bridges, teach the DASH), 20 «شوشتر و دزفول» (water mills/falls, teach the WALL JUMP, Dezful old bridge in the
+  second half), 21 «مسجدسلیمان تا آبادان» (DONKEY-RIDE chase, auto-run, gas-flare hazard, oil-pipe platforms,
+  refinery towers), 22 «اروند» (finale: palm trunks wall jumps + dash over irrigation canals, boss «گاومیش اروند»).
+  Souvenirs proposed: Ahvaz falafel, palm-leaf basket, Khuzestan dates. Goals: Paykan, Khavar, Scania, camper.
+- Infra commit (moves): `player.gd` DASH (action `dash`: Shift/K/C + a new HUD DashButton above jump, only in
+  levels with `DASH = true`): 1000 px/s for 0.18 s (~180-200 px), gravity paused, the way Naghi faces or the held
+  direction; any time on the ground, once per airtime (refilled by landing or touching a wall), 0.3 s cooldown,
+  stops at a wall, jump out of a ground dash keeps 1.15x run speed; fading orange after-images, low "jump" sfx.
+  WALL JUMP (levels with `WALL_JUMP = true`): in the air, `test_move` 3 px each side finds a wall (`wall_dir`);
+  pressing into it caps the fall at 170 px/s (slide); jump = kick (±440, -1080) away + 0.16 s input lock.
+  Both default OFF in `level.gd`, so levels 1-18 are unchanged. Smoke `_moves_checks` (also `--only=0`): no dash
+  button / moves on level 1 by default; ground dash dx 203 / dy 0; one air dash per airtime, landing refills;
+  wall detected, slide 170, wall jump rise 184 px and 92 px away; a ground jump is not a wall jump. Shots
+  70_moves_dash, 71_moves_wall_jump. Next: level 19 after the owner approves the map.

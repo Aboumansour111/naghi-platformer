@@ -49,7 +49,12 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 0: _moves_checks}
+			if n == 0:
+				await _moves_checks()
+				print("SMOKE ONLY moves ", "OK" if _fail == "" else "FAIL: " + _fail)
+				get_tree().quit(0 if _fail == "" else 1)
+				return
 			if m.has(n):
 				await m[n].call()
 			await _bot_playthrough(n)
@@ -294,6 +299,7 @@ func _run() -> void:
 		await _level17_checks()
 	if Game.LEVEL_COUNT >= 18:
 		await _level18_checks()
+	await _moves_checks()
 	await _brick_rule_check()
 
 	if shots_dir == "":
@@ -515,6 +521,104 @@ func _load_level(n: int) -> Node:
 		_check(level.total_coins >= 75 and level.total_coins <= 100, "level %d coins %d not in 75..100" % [n, level.total_coins])
 		_check(level.SECRETS.size() >= 2, "level %d needs two secrets" % n)
 	return level
+
+
+func _tap_action(action: String, hold := 0.1) -> void:
+	Input.action_press(action)
+	await _wait(hold)
+	Input.action_release(action)
+
+
+## v0.7 world 6 moves on level 1's flat start (switched on only for this test): ground dash,
+## one air dash per airtime, wall slide + wall jump off a test wall. Old levels keep them off.
+func _moves_checks() -> void:
+	Game.goto_level(1)
+	await _wait(1.0)
+	var level = get_tree().current_scene
+	_check(level != null and level.name == "Level", "moves test: level 1 not loaded")
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	var db: Node = level.hud.find_child("DashButton", true, false)
+	_check(db != null and not db.visible, "dash button missing or visible in a level without DASH")
+	_check(not player.can_dash and not player.can_wall_jump, "level 1 must not have dash / wall jump")
+	player.invuln = 60.0
+	player.can_dash = true
+	player.can_wall_jump = true
+	level.hud.set_dash_visible(true)
+	_check(db != null and db.visible, "dash button not shown when enabled")
+	# 1) ground dash: ~180 px in 0.18 s, no height change
+	_place(player, Vector2(300, level.GY - 2))
+	await _wait(0.4)
+	var x0 := player.global_position.x
+	var y0 := player.global_position.y
+	await _tap_action("dash", 0.08)
+	await _shot("70_moves_dash")
+	await _wait(0.35)
+	var ddx := player.global_position.x - x0
+	print("MOVES ground dash dx=%d dy=%d dashes=%d" % [int(ddx), int(player.global_position.y - y0), player.dashes])
+	_check(player.dashes == 1, "dash did not start")
+	_check(ddx >= 170.0 and ddx <= 300.0, "ground dash distance %d not in 170..300" % int(ddx))
+	_check(absf(player.global_position.y - y0) < 4.0, "ground dash changed height")
+	# 2) air dash: once per airtime (refilled by landing / a wall)
+	_place(player, Vector2(500, -200))
+	await _wait(0.05)
+	var ax := player.global_position.x
+	await _tap_action("dash", 0.05)
+	await _wait(0.25)
+	_check(player.dashes == 2, "air dash did not start")
+	_check(player.global_position.x - ax >= 150.0, "air dash too short (%d)" % int(player.global_position.x - ax))
+	await _wait(0.3)
+	_check(not player.is_on_floor(), "test setup: landed before the second air dash try")
+	await _tap_action("dash", 0.05)
+	_check(player.dashes == 2, "second air dash allowed in one airtime")
+	await _wait(1.0)
+	_check(player.is_on_floor(), "did not land after the air dash test")
+	await _tap_action("dash", 0.05)
+	await _wait(0.3)
+	_check(player.dashes == 3, "landing did not refill the dash")
+	# 3) wall slide + wall jump off a test wall (x 1500..1560, 420 px tall)
+	var wall := StaticBody2D.new()
+	wall.collision_layer = 1
+	var cs := CollisionShape2D.new()
+	var rs := RectangleShape2D.new()
+	rs.size = Vector2(60, 420)
+	cs.shape = rs
+	wall.position = Vector2(1530, level.GY - 210)
+	wall.add_child(cs)
+	var wr := ColorRect.new()
+	wr.size = rs.size
+	wr.position = -rs.size / 2.0
+	wr.color = Color(0.55, 0.42, 0.3)
+	wall.add_child(wr)
+	level._world.add_child(wall)
+	await get_tree().physics_frame
+	_place(player, Vector2(1476, level.GY - 380))
+	Input.action_press("move_right")
+	await _wait(0.35)
+	var slide_v := player.velocity.y
+	print("MOVES wall_dir=%d slide vy=%d" % [int(player.wall_dir), int(slide_v)])
+	_check(player.wall_dir == 1.0, "wall not detected in the air")
+	_check(slide_v <= player.WALL_SLIDE_MAX + 1.0, "no wall slide (vy %d)" % int(slide_v))
+	var wy := player.global_position.y
+	var wx := player.global_position.x
+	await _tap_action("jump", 0.2)
+	Input.action_release("move_right")
+	await _shot("71_moves_wall_jump")
+	await _wait(0.1)
+	print("MOVES wall jump: rise=%d away=%d jumps=%d" % [int(wy - player.global_position.y), int(wx - player.global_position.x), player.wall_jumps])
+	_check(player.wall_jumps == 1, "wall jump did not fire")
+	_check(wy - player.global_position.y >= 120.0, "wall jump rise too small")
+	_check(wx - player.global_position.x >= 60.0, "wall jump did not kick away from the wall")
+	# 4) a normal jump on flat ground is still a normal jump (no wall)
+	_place(player, Vector2(400, level.GY - 2))
+	await _wait(0.4)
+	var wj0: int = player.wall_jumps
+	await _tap_action("jump", 0.3)
+	await _wait(0.8)
+	_check(player.wall_jumps == wj0, "a ground jump counted as a wall jump")
+	wall.queue_free()
+	player.invuln = 0.0
 
 
 ## v0.2 level 4 "forest": crows glide / telegraph + dive / get knocked out from above.

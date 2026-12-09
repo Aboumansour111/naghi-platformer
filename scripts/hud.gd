@@ -16,6 +16,7 @@ var btn_right: TouchScreenButton
 var btn_jump: TouchScreenButton
 var btn_shoot: TouchScreenButton
 var ammo_label: Label
+var btn_dash: TouchScreenButton  # v0.7: only in levels with DASH (world 6)
 var btn_down: TouchScreenButton  # v0.3: only shown while standing on a warp pipe
 var pause_btn: TextureButton
 var pause_layer: Control
@@ -112,6 +113,21 @@ func _ready() -> void:
 	ammo_label = Game.make_label("", 30, Color(1, 0.95, 0.7), 5)
 	ammo_label.position = Vector2(150, 150)
 	btn_shoot.add_child(ammo_label)
+	btn_dash = _touch("res://assets/ui/btn_right.png", "dash")
+	btn_dash.name = "DashButton"
+	btn_dash.scale = Vector2(0.85, 0.85)
+	btn_dash.passby_press = false
+	btn_dash.visible = false
+	btn_dash.self_modulate = Color(1.0, 0.72, 0.35)
+	for i in 3:   # speed streaks behind the arrow
+		var ln := Line2D.new()
+		ln.width = 7.0
+		ln.default_color = Color(1, 1, 1, 0.85 - i * 0.2)
+		ln.begin_cap_mode = Line2D.LINE_CAP_ROUND
+		ln.end_cap_mode = Line2D.LINE_CAP_ROUND
+		var y := 52.0 + i * 23.0
+		ln.points = PackedVector2Array([Vector2(14 + i * 6, y), Vector2(44 + i * 2, y)])
+		btn_dash.add_child(ln)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 
@@ -142,6 +158,7 @@ func _layout() -> void:
 	btn_jump.position = Vector2(s.x - 216, s.y - 210)
 	btn_shoot.position = Vector2(s.x - 420, s.y - 190)
 	btn_down.position = Vector2(s.x - 400, s.y - 20)  # rotated -90 deg: arrow points down
+	btn_dash.position = Vector2(s.x - 200, s.y - 400)   # above jump, clear of pause and shoot
 
 
 func set_hearts(n: int) -> void:
@@ -197,6 +214,10 @@ func set_ammo(n: int) -> void:
 	ammo_label.text = Game.fa(n)
 
 
+func set_dash_visible(v: bool) -> void:
+	btn_dash.visible = v
+
+
 func set_down_visible(v: bool) -> void:
 	if btn_down.visible == v:
 		return
@@ -212,6 +233,10 @@ func set_controls_visible(v: bool) -> void:
 	btn_right.visible = v
 	btn_jump.visible = v
 	pause_btn.visible = v
+	if not v:
+		btn_dash.visible = false
+	elif level and level.DASH:
+		btn_dash.visible = true
 
 
 # ---------------- pause ----------------

@@ -150,6 +150,9 @@ var FAR_Y := -140.0
 var _far2: Parallax2D
 ## STONE_WALLS = [[x0, x1, top]]: solid castle masonry from `top` down to the ground (stairs, ramparts)
 var STONE_WALLS: Array = []
+## v0.7 world 6 moves: per-level switches (older levels keep them off, so nothing changes there)
+var DASH := false
+var WALL_JUMP := false
 var BOSS_SCRIPT := "res://scripts/boss_goose.gd"
 var BOSS_GATE_TEX := "res://assets/sprites/crate.png"
 var shots_fired := 0
@@ -286,6 +289,8 @@ func _ready() -> void:
 	player.level = self
 	player.position = Vector2(220, GY)
 	player.spawn_point = player.position
+	player.can_dash = DASH
+	player.can_wall_jump = WALL_JUMP
 	_world.add_child(player)
 	player.camera.limit_right = int(LEVEL_END)
 	player.camera.limit_top = int(CAM_TOP)
@@ -375,6 +380,7 @@ func _ready() -> void:
 	add_child(hud)
 	hud.set_hearts(player.hearts)
 	hud.set_coins(0)
+	hud.set_dash_visible(DASH)
 	Game.play_music()
 	hud.show_toast(START_TOAST)
 

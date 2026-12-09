@@ -90,6 +90,7 @@ func _setup_input() -> void:
 		"jump": [KEY_SPACE, KEY_UP, KEY_W],
 		"pause": [KEY_ESCAPE, KEY_P],
 		"shoot": [KEY_F, KEY_X, KEY_J],
+		"dash": [KEY_SHIFT, KEY_K, KEY_C],
 	}
 	for action in map:
 		if not InputMap.has_action(action):

@@ -20,6 +20,14 @@ const MAX_FALL := 1500.0
 const COYOTE_TIME := 0.1
 const JUMP_BUFFER := 0.13
 const POWER_TIME := 8.0
+# v0.7 world 6 moves (enabled per level by level.gd DASH / WALL_JUMP; older levels unchanged)
+const DASH_SPEED := 1000.0    # 0.18 s -> ~180 px, gravity paused
+const DASH_TIME := 0.18
+const DASH_COOLDOWN := 0.3
+const WALL_SLIDE_MAX := 170.0 # fall speed while pressing into a wall
+const WALL_JUMP_VX := 440.0
+const WALL_JUMP_VY := -1080.0
+const WALL_LOCK := 0.16       # input toward the old wall ignored right after a kick
 
 var hearts := 3
 var controls_enabled := true
@@ -30,6 +38,17 @@ var last_hurt := ""  # "hit" or "pit", read by the level for the right catchphra
 var speed_mul := 1.0  # set by the level (mud)
 var wind := 0.0       # v0.3: horizontal push (px/s) set by the level (mountain gusts)
 var grip := 1.0       # v0.3: ground grip, < 1 on oil slicks (slides)
+var can_dash := false
+var can_wall_jump := false
+var dash_t := 0.0             # > 0 while dashing
+var dashes := 0               # read by the smoke test
+var wall_jumps := 0           # read by the smoke test
+var wall_dir := 0.0           # side of a wall touched in the air (-1 left, 1 right, 0 none)
+var _dash_dir := 1.0
+var _dash_cd := 0.0
+var _air_dash_ready := true
+var _wall_lock := 0.0
+var _ghost_t := 0.0
 var level  # reference to level.gd (for camera shake / effects)
 
 var _coyote := 0.0
@@ -185,6 +204,25 @@ func _physics_process(delta: float) -> void:
 	_buffer -= delta
 	if controls_enabled and Input.is_action_just_pressed("jump"):
 		_buffer = JUMP_BUFFER
+	_dash_cd = maxf(_dash_cd - delta, 0.0)
+	_wall_lock = maxf(_wall_lock - delta, 0.0)
+	if on_floor:
+		_air_dash_ready = true
+	wall_dir = 0.0
+	if can_wall_jump and not on_floor:
+		for side in [1.0, -1.0]:
+			if test_move(global_transform, Vector2(side * 3.0, 0)):
+				wall_dir = side
+				_air_dash_ready = true   # touching a wall refreshes the air dash
+				break
+	if _wall_lock > 0.0:
+		dir = 0.0
+	if can_dash and controls_enabled and _hurt_lock <= 0.0 and dash_t <= 0.0 and _dash_cd <= 0.0 \
+			and Input.is_action_just_pressed("dash") and (on_floor or _air_dash_ready):
+		_start_dash(dir, on_floor)
+	if dash_t > 0.0:
+		_dash_tick(delta)
+		return
 
 	# horizontal
 	var speed := RUN_SPEED * (1.3 if powered > 0.0 else 1.0) * speed_mul
@@ -201,6 +239,10 @@ func _physics_process(delta: float) -> void:
 	velocity.y = minf(velocity.y + g * delta, MAX_FALL)
 	if _buffer > 0.0 and _coyote > 0.0:
 		_do_jump(JUMP_VELOCITY * (1.12 if powered > 0.0 else 1.0))
+	elif _buffer > 0.0 and wall_dir != 0.0:
+		_wall_jump()
+	elif wall_dir != 0.0 and dir == wall_dir and velocity.y > WALL_SLIDE_MAX:
+		velocity.y = WALL_SLIDE_MAX   # wall slide: grip the wall you push into
 	if controls_enabled and velocity.y < 0.0 and Input.is_action_just_released("jump"):
 		velocity.y *= JUMP_CUT  # variable jump height
 
@@ -314,6 +356,82 @@ static func _ease_out_back(x: float) -> float:
 	return 1.0 + c3 * pow(x - 1.0, 3.0) + c1 * pow(x - 1.0, 2.0)
 
 
+## v0.7 short dash: a fixed burst the way Naghi faces (or the held direction); on the ground any
+## time, in the air once (refilled by landing or touching a wall). Gravity is paused while dashing.
+func _start_dash(dir: float, on_floor: bool) -> void:
+	_dash_dir = dir if dir != 0.0 else (-1.0 if sprite.flip_h else 1.0)
+	sprite.flip_h = _dash_dir < 0.0
+	dash_t = DASH_TIME
+	_dash_cd = DASH_TIME + DASH_COOLDOWN
+	if not on_floor:
+		_air_dash_ready = false
+	dashes += 1
+	_ghost_t = 0.0
+	_squash(Vector2(1.28, 0.84))
+	Game.play_sfx("jump", 0.03, -6.0, 0.62)
+	if level:
+		level.spawn_puff(global_position + Vector2(-_dash_dir * 24.0, -10), 0.8)
+
+
+func _dash_tick(delta: float) -> void:
+	dash_t -= delta
+	velocity = Vector2(_dash_dir * DASH_SPEED * speed_mul, 0.0)
+	# jump out of a ground dash keeps a little extra speed
+	if _buffer > 0.0 and _coyote > 0.0:
+		dash_t = 0.0
+		velocity.x = _dash_dir * RUN_SPEED * 1.15
+		_do_jump(JUMP_VELOCITY)
+	_ghost_t -= delta
+	if _ghost_t <= 0.0:
+		_ghost_t = 0.045
+		_spawn_ghost()
+	move_and_slide()
+	if is_on_wall():
+		dash_t = 0.0
+	if dash_t <= 0.0 and velocity.y == 0.0:
+		velocity.x = _dash_dir * RUN_SPEED
+	_phys_prev = _phys_cur
+	_phys_cur = global_position
+	_was_on_floor = is_on_floor()
+	_update_anim()
+	_update_flash()
+	if global_position.y > 900.0:
+		fell_in_pit()
+
+
+## Fading after-image while dashing (looks only).
+func _spawn_ghost() -> void:
+	var tex := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
+	if tex == null or get_parent() == null:
+		return
+	var g := Sprite2D.new()
+	g.texture = tex
+	g.offset = sprite.offset
+	g.flip_h = sprite.flip_h
+	g.scale = visual_scale_node.scale
+	g.global_position = global_position + Vector2(0, 4.0 * visual_scale_node.scale.y)
+	g.modulate = Color(1.0, 0.78, 0.4, 0.55)
+	g.z_index = 1
+	g.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	get_parent().add_child(g)
+	var tw := g.create_tween()
+	tw.tween_property(g, "modulate:a", 0.0, 0.25)
+	tw.tween_callback(g.queue_free)
+
+
+## v0.7 wall jump: in the air against a wall, jump kicks off up and away from it.
+func _wall_jump() -> void:
+	velocity = Vector2(-wall_dir * WALL_JUMP_VX, WALL_JUMP_VY)
+	sprite.flip_h = wall_dir > 0.0
+	_wall_lock = WALL_LOCK
+	_buffer = 0.0
+	wall_jumps += 1
+	_squash(Vector2(0.8, 1.2))
+	Game.play_sfx("jump", 0.05, -4.0, 1.1)
+	if level:
+		level.spawn_puff(global_position + Vector2(wall_dir * 22.0, -40), 0.7)
+
+
 func _do_jump(v: float) -> void:
 	velocity.y = v
 	_buffer = 0.0
@@ -420,6 +538,7 @@ func take_hit(from_x: float) -> void:
 func fell_in_pit() -> void:
 	if _dead or _victory:
 		return
+	dash_t = 0.0
 	hearts -= 1
 	last_hurt = "pit"
 	Game.play_sfx("hurt")
