@@ -1839,7 +1839,6 @@ func _add_balloon(x: float, low: float, high: float) -> void:
 	spr.texture = load("res://assets/sprites/balloon.png")
 	spr.centered = false
 	spr.position = Vector2(-75, -270)   # basket rim (y~270 in the sprite) = the deck
-	spr.z_index = -1
 	b.add_child(spr)
 	var flame := Sprite2D.new()
 	flame.name = "Flame"
