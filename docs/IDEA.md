@@ -389,3 +389,7 @@ you go down into for coins and a reward."
 - Level select: world 5 «آذربایجان» (15-18, Sabalan backdrop) is the 5th swipe page. Smoke: safe-margin layout
   green for all 5 worlds at 16:9 / 19.5:9 / 20:9 / 4:3, chevrons reach the last world (no next chevron there),
   the last page dot jumps to world 5; new shots 01d_level_select_last_world and 51a_level16_eruption.
+- Level 18 Zanjan touch (owner request): the first half crosses the Zanjan plain - backdrop `bg_far_zanjan.jpg`
+  with the Soltaniyeh dome (cartoon turquoise dome + plain towers, no inscriptions/symbols), an old arched stone
+  bridge (Mir Bahaeddin feel) and bazaar domes; Babak castle cross-fades in at x 6800 (FAR_BG2). FAR_Y 0 keeps
+  the dome top in frame; the climb's sky fill now starts at FAR_Y.

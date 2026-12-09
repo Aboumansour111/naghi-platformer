@@ -445,7 +445,7 @@ func _build_parallax() -> void:
 		var sky := Polygon2D.new()
 		var w := far_tex.get_width() * k
 		var top := CAM_TOP - 900.0
-		sky.polygon = PackedVector2Array([Vector2(0, top), Vector2(w, top), Vector2(w, -138), Vector2(0, -138)])
+		sky.polygon = PackedVector2Array([Vector2(0, top), Vector2(w, top), Vector2(w, FAR_Y + 2.0), Vector2(0, FAR_Y + 2.0)])
 		var c0 := SKY_TOP.darkened(0.25)
 		sky.vertex_colors = PackedColorArray([c0, c0, SKY_TOP, SKY_TOP])
 		far.add_child(sky)

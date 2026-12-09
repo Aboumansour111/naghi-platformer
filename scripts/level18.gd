@@ -3,7 +3,8 @@ extends "res://scripts/level.gd"
 ## the castle (it may rise above the usual sky line, CAM_TOP) - and the BOSS: the old ram of the
 ## castle (scripts/boss_ram.gd: paces the courtyard, scrapes the ground 0.9 s, charges into the wall
 ## and stands dazed; three stomps on its head and it gives up and the stone gate drops).
-##  1. warm-up: rams and geese on the mountain path, a short stone stair.
+##  1. warm-up: rams and geese on the road across the Zanjan plain (backdrop: Soltaniyeh dome,
+##     the old stone bridge, bazaar roofs), a short stone stair; the backdrop then turns to Babak castle.
 ##  2. test: the castle wall - a tall stone staircase up to the rampart, crows along the way.
 ##  3. twist: a ram ON the rampart; ledges above the rampart climb to the hidden souvenir
 ##     (a Zanjan keepsake knife in a display box: a keepsake only, never a weapon).
@@ -16,7 +17,9 @@ const RAMPART_X1 := 9040.0
 
 func _setup() -> void:
 	LEVEL_END = 13600.0
-	FAR_BG = "res://assets/bg/bg_far_babak.jpg"
+	FAR_BG = "res://assets/bg/bg_far_zanjan.jpg"   # the Zanjan plain: Soltaniyeh dome, old stone bridge, bazaar roofs
+	FAR_Y = 0.0                                     # keep the dome top in frame
+	FAR_BG2 = [6800.0, "res://assets/bg/bg_far_babak.jpg"]   # then Babak castle on its ridge (the climb)
 	MID_TINT = Color(0.9, 0.95, 0.9, 0.55)
 	START_TOAST = "مرحلهٔ ۱۸ — قلعه بابک. برو بالا!"
 	GOAL_SPRITE = "res://assets/sprites/camper.png"
