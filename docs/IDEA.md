@@ -280,8 +280,8 @@ you go down into for coins and a reward."
   texture compression for Android, linear texture filter, sky-blue clear colour.
 
 ## Release plan (approved by the owner; content done, store steps not yet)
-- First release: 14 levels in four worlds (North+Tehran, Road, Turkey, Syria) — content is done; owner decides at release whether Syria ships in 1.0 or an update. Price/IAP decided last (owner, 2026-12-09).
-  14 levels exist (v0.5.0): 1–7 north + Tehran, 8–10 the road, 11–12 Turkey, 13–14 Syria. Still to do: name, IAP gate, store listing.
+- First release: 18 levels in five worlds (North+Tehran, Road, Turkey, Syria, Azerbaijan since v0.6.0) — content is done; owner decides at release whether Syria ships in 1.0 or an update. Price/IAP decided last (owner, 2026-12-09).
+  18 levels exist (v0.6.0): 1–7 north + Tehran, 8–10 the road, 11–12 Turkey, 13–14 Syria, 15–18 Azerbaijan. Still to do: name, IAP gate, store listing.
 - Monetisation: levels 1–4 free; one in-app purchase (Cafe Bazaar / Myket) unlocks the whole game; an optional
   rewarded ad (Tapsell) for an extra heart. Never a forced ad.
 - New name + a professional Persian wordmark logo for the menu and splash (name from the owner).
@@ -344,7 +344,7 @@ you go down into for coins and a reward."
 
 
 
-## v0.6 (in progress) — world 5 "Azerbaijan" (levels 15–18), owner-approved 2026-12-09
+## v0.6.0 (versionCode 11) — world 5 "Azerbaijan" (levels 15–18), owner-approved 2026-12-09
 - Infra: new enemy MOUNTAIN RAM (`scripts/ram.gd`): trots its patch; when Naghi is in front of it on the same
   level it telegraphs 0.8 s (head down, hoof scrape, breath puff, tremble, low thud) then charges at 560 px/s
   along the ground to the end of its patch, then rests 0.9 s. Never leaves its patch (never falls in a pit);
@@ -393,3 +393,6 @@ you go down into for coins and a reward."
   with the Soltaniyeh dome (cartoon turquoise dome + plain towers, no inscriptions/symbols), an old arched stone
   bridge (Mir Bahaeddin feel) and bazaar domes; Babak castle cross-fades in at x 6800 (FAR_BG2). FAR_Y 0 keeps
   the dome top in frame; the climb's sky fill now starts at FAR_Y.
+- Release 0.6.0 / versionCode 11: project.godot, export_presets.cfg, CI artifact names, README (18 levels, 5 worlds).
+  UNLOCK_ALL_FOR_TESTING still true (on purpose); no IAP. Not phone-tested: ice feel, ram charge fairness,
+  geyser timing, chandelier jumps, ram boss difficulty, climb camera.
