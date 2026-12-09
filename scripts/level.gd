@@ -450,6 +450,7 @@ func _build_parallax() -> void:
 		var c0 := SKY_TOP.darkened(0.25)
 		sky.vertex_colors = PackedColorArray([c0, c0, SKY_TOP, SKY_TOP])
 		far.add_child(sky)
+		_add_climb_sky(far, w, top)
 	far.add_child(fs)
 	add_child(far)
 
@@ -2342,3 +2343,53 @@ func _add_vignette() -> void:
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cl.add_child(tr)
 	add_child(cl)
+
+
+## v0.6.1 polish: the climb sky above the far image is a soft evening gradient (deep blue on top,
+## warm near the horizon) with slow drifting cartoon clouds instead of one flat colour; looks only.
+func _add_climb_sky(far: Node2D, w: float, top: float) -> void:
+	var hi := Color(0.30, 0.38, 0.62)
+	var mid := SKY_TOP.lerp(Color(0.62, 0.52, 0.72), 0.5)
+	var low := SKY_TOP.lerp(Color(0.98, 0.72, 0.62), 0.35)
+	var ym := (top + FAR_Y) * 0.5
+	var g := Polygon2D.new()
+	g.polygon = PackedVector2Array([Vector2(0, top), Vector2(w, top), Vector2(w, ym), Vector2(w, FAR_Y + 2.0),
+		Vector2(0, FAR_Y + 2.0), Vector2(0, ym)])
+	g.vertex_colors = PackedColorArray([hi, hi, mid, low, low, mid])
+	far.add_child(g)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1818
+	var n := int(w / 420.0)
+	for i in n:
+		var c := Node2D.new()
+		c.position = Vector2(rng.randf_range(0.0, w), rng.randf_range(CAM_TOP - 260.0, FAR_Y - 90.0))
+		var tint := Color(1.0, 0.93, 0.92, rng.randf_range(0.55, 0.8))
+		var sz := rng.randf_range(0.7, 1.25)
+		for j in 4:   # a puffy cloud: overlapping soft ellipses, flat-ish bottom
+			var e := _soft_ellipse(rng.randf_range(60.0, 95.0) * sz, rng.randf_range(30.0, 46.0) * sz, tint)
+			e.position = Vector2((j - 1.5) * 62.0 * sz, -absf(j - 1.5) * -8.0 * sz - (12.0 if j in [1, 2] else 0.0) * sz)
+			c.add_child(e)
+		far.add_child(c)
+		var tw := c.create_tween().set_loops()
+		var dx := rng.randf_range(40.0, 90.0)
+		tw.tween_property(c, "position:x", c.position.x + dx, rng.randf_range(9.0, 14.0)).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(c, "position:x", c.position.x, rng.randf_range(9.0, 14.0)).set_trans(Tween.TRANS_SINE)
+
+
+func _soft_ellipse(rx: float, ry: float, col: Color) -> Polygon2D:
+	var poly := Polygon2D.new()
+	var pts := PackedVector2Array([Vector2.ZERO])
+	var cols := PackedColorArray([col])
+	var edge := Color(col.r, col.g, col.b, 0.0)
+	var n := 18
+	for i in n + 1:
+		var t := i * TAU / n
+		pts.append(Vector2(cos(t) * rx, sin(t) * ry))
+		cols.append(edge)
+	var idx := PackedInt32Array()
+	for i in n:
+		idx.append_array([0, i + 1, i + 2])
+	poly.polygon = pts
+	poly.vertex_colors = cols
+	poly.polygons = [idx]
+	return poly
