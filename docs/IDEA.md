@@ -450,4 +450,7 @@ you go down into for coins and a reward."
   New generic HINTS [[x, text]] one-time popups. Bot dashes over wide no-boat gaps. Level 20 «شوشتر و دزفول» DONE: Shushtar falls bg, WALL_JUMP + DASH; new HANG_WALLS (masonry you walk
   under) + STONE_WALLS make wall-jump chimneys with a safe floor (CHIMNEYS data for bot/smoke); smoke proves
   plain jumps can't leave the chimney and wall jumps can; ram, crows, Dezful bridge dash gaps, basket souvenir,
-  Khavar. Next: level 21 (donkey auto-run).
+  Khavar. Level 21 «مسجدسلیمان تا آبادان» DONE: oil-country bg, donkey ride (player.set_mount / AUTO_RUN: always
+  runs right, sits on donkey, jump + dash only), CHASERS (2 geese + ram at 340 px/s, reset behind on respawn),
+  FLARES [[x, period, phase]] (0.8 s sparks warning, 0.9 s short flame that hurts below GY-210, so a jump
+  clears it), oil-pipe platforms, 3 dash gaps, no souvenir, Scania. Next: level 22 «اروند» + buffalo boss.

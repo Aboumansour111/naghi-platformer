@@ -155,6 +155,20 @@ var STONE_WALLS: Array = []
 var HANG_WALLS: Array = []
 ## CHIMNEYS = [[x0, x1, top]]: wall-jump shaft interiors (data only: the bot and the smoke use them)
 var CHIMNEYS: Array = []
+## v0.7 level 21: AUTO_RUN = Naghi rides the donkey (always runs right; jump + dash only)
+var AUTO_RUN := false
+## FLARES = [[x, period, phase]]: a gas-flare stack in the ground; it sputters FLARE_WARN s
+## (sparks + flicker), then a flame column burns FLARE_BURN s and hurts Naghi inside it
+var FLARES: Array = []
+const FLARE_WARN := 0.8
+const FLARE_BURN := 0.9
+var _flares: Array = []
+## CHASERS = [[start_x, kind("goose"|"ram")]]: they run after Naghi at CHASER_SPEED (the donkey
+## runs 390); a bump hurts. After a respawn they restart CHASER_GAP px behind him.
+var CHASERS: Array = []
+const CHASER_SPEED := 340.0
+const CHASER_GAP := 520.0
+var _chasers: Array = []
 ## v0.7 world 6 moves: per-level switches (older levels keep them off, so nothing changes there)
 var DASH := false
 ## v0.7: hero outfit for the level ("" = red singlet, "suit" = dark suit + yellow tie, world 6)
@@ -241,6 +255,8 @@ func _ready() -> void:
 		_add_stone_wall(w[0], w[1], w[2])
 	for w in HANG_WALLS:
 		_add_hang_wall(w[0], w[1], w[2], w[3])
+	for f in FLARES:
+		_add_flare(f[0], f[1], f[2])
 	_build_coins()
 	for c in COIN_BRICKS:
 		_add_coin_brick(c[0], c[1], c[2])
@@ -304,6 +320,10 @@ func _ready() -> void:
 	player.can_dash = DASH
 	player.can_wall_jump = WALL_JUMP
 	_world.add_child(player)
+	if AUTO_RUN:
+		player.set_mount(true)
+	for c in CHASERS:
+		_add_chaser(float(c[0]), str(c[1]))
 	player.camera.limit_right = int(LEVEL_END)
 	player.camera.limit_top = int(CAM_TOP)
 	player.hurt.connect(_on_player_hurt)
@@ -988,6 +1008,8 @@ func _physics_process(_delta: float) -> void:
 		return
 	if _combo > 0 and player.is_on_floor():
 		_combo = 0
+	if not _flares.is_empty() or not _chasers.is_empty():
+		_tick_v07(_delta)
 	for hi in HINTS.size():
 		if not _hints_done.has(hi) and player.global_position.x >= float(HINTS[hi][0]):
 			_hints_done[hi] = true
@@ -2391,6 +2413,102 @@ func _add_stone_wall(x0: float, x1: float, top: float) -> void:
 	spr.position = Vector2(x0, top)
 	spr.z_index = 1
 	_world.add_child(spr)
+
+
+func _add_flare(x: float, period: float, phase: float) -> void:
+	var stack := Sprite2D.new()   # a short dark pipe stack
+	stack.texture = load("res://assets/sprites/geyser_vent.png")
+	stack.modulate = Color(0.35, 0.33, 0.32)
+	stack.scale = Vector2(0.7, 0.9)
+	stack.position = Vector2(x, GY + 10 - stack.texture.get_height() * 0.45)
+	stack.z_index = 3
+	_world.add_child(stack)
+	var col := Node2D.new()
+	col.name = "Flare"
+	col.position = Vector2(x, GY - 40)
+	col.z_index = 4
+	for k in 4:   # a short column (~240 px): a timed jump clears it
+		var g := Sprite2D.new()
+		g.texture = Effects.glow_texture(Color(1.0, 0.55 + k * 0.1, 0.15))
+		g.position = Vector2(0, -20.0 - k * 55.0)
+		g.scale = Vector2(1.1 - k * 0.18, 1.4)
+		col.add_child(g)
+	col.visible = false
+	_world.add_child(col)
+	var sparks := CPUParticles2D.new()   # the warning: sputtering sparks at the stack
+	sparks.position = Vector2(x, GY - 50)
+	sparks.z_index = 4
+	sparks.amount = 18
+	sparks.lifetime = 0.5
+	sparks.direction = Vector2(0, -1)
+	sparks.spread = 30.0
+	sparks.initial_velocity_min = 90.0
+	sparks.initial_velocity_max = 200.0
+	sparks.gravity = Vector2(0, 300)
+	sparks.scale_amount_min = 3.0
+	sparks.scale_amount_max = 6.0
+	sparks.color = Color(1.0, 0.7, 0.2)
+	sparks.emitting = false
+	_world.add_child(sparks)
+	_flares.append({"x": x, "period": period, "t": phase, "col": col, "sparks": sparks, "state": "off"})
+
+
+## flare phase at time t inside its period: off, then warn (FLARE_WARN s), then burn (FLARE_BURN s)
+func flare_state(f: Dictionary) -> String:
+	var u := fmod(float(f.t), float(f.period))
+	var b0: float = float(f.period) - FLARE_BURN
+	if u >= b0:
+		return "burn"
+	if u >= b0 - FLARE_WARN:
+		return "warn"
+	return "off"
+
+
+func _add_chaser(x: float, kind: String) -> void:
+	var c := Sprite2D.new()
+	c.name = "Chaser"
+	c.texture = load("res://assets/sprites/goose_walk1.png" if kind == "goose" else "res://assets/sprites/ram_walk.png")
+	c.scale = Vector2(0.9, 0.9) if kind == "goose" else Vector2(0.8, 0.8)
+	c.flip_h = kind == "goose"
+	c.position = Vector2(x, GY - c.texture.get_height() * c.scale.y * 0.5)
+	c.z_index = 2
+	c.add_to_group("chasers")
+	_world.add_child(c)
+	_chasers.append({"node": c, "off": randf() * 6.0})
+
+
+func _tick_v07(delta: float) -> void:
+	var pp := player.global_position
+	for f in _flares:
+		f.t = float(f.t) + delta
+		var st := flare_state(f)
+		f.col.visible = st == "burn"
+		f.sparks.emitting = st == "warn"
+		if st == "burn":
+			for g in f.col.get_children():
+				g.modulate.a = 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.03 + g.position.y)
+			if absf(pp.x - float(f.x)) < 46.0 and pp.y > GY - 210.0 and player.invuln <= 0.0:
+				player.take_hit(float(f.x))
+	for c in _chasers:
+		var n: Sprite2D = c.node
+		if finished:
+			continue
+		if n.global_position.x > pp.x + 250.0:   # Naghi respawned behind them: start again behind him
+			n.global_position.x = pp.x - CHASER_GAP
+		if n.global_position.x < pp.x - CHASER_GAP - 200.0:
+			n.global_position.x = pp.x - CHASER_GAP - 200.0   # never fall hopelessly behind
+		n.global_position.x += CHASER_SPEED * delta
+		n.position.y += sin(Time.get_ticks_msec() * 0.02 + float(c.off)) * 0.8
+		if absf(n.global_position.x - pp.x) < 60.0 and absf(n.global_position.y - (pp.y - 50.0)) < 90.0 and player.invuln <= 0.0:
+			player.take_hit(n.global_position.x)
+			n.global_position.x = pp.x - CHASER_GAP
+
+
+func reset_chasers() -> void:
+	var k := 0
+	for c in _chasers:
+		c.node.global_position.x = player.global_position.x - CHASER_GAP - k * 90.0
+		k += 1
 
 
 func _add_hang_wall(x0: float, x1: float, top: float, bottom: float) -> void:

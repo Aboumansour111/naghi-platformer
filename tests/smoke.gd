@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 0: _moves_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 0: _moves_checks}
 			if n == 0:
 				await _moves_checks()
 				print("SMOKE ONLY moves ", "OK" if _fail == "" else "FAIL: " + _fail)
@@ -304,6 +304,8 @@ func _run() -> void:
 		await _level19_checks()
 	if Game.LEVEL_COUNT >= 20:
 		await _level20_checks()
+	if Game.LEVEL_COUNT >= 21:
+		await _level21_checks()
 	await _moves_checks()
 	await _brick_rule_check()
 
@@ -638,6 +640,59 @@ func _level20_checks() -> void:
 	player.invuln = 0.0
 	await _finish_level(level, player, 20)
 	await _shot("67_level20_victory")
+
+
+## v0.7 level 21: donkey auto-run (moves right with no input), chasers follow, a flare warns
+## >= 0.8 s, then burns and hurts a Naghi standing in it but not one jumping over it.
+func _level21_checks() -> void:
+	var level = await _load_level(21)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("68_level21_start")
+	_check(player.auto_run and player.mount != null and player.mount.visible, "level 21: not riding the donkey")
+	_check(get_tree().get_nodes_in_group("chasers").size() == 3, "level 21: chasers missing")
+	player.invuln = 2.0
+	var x0: float = player.global_position.x
+	await _wait(1.0)
+	var dx: float = player.global_position.x - x0
+	print("LEVEL21 auto-run dx in 1 s = %d" % int(dx))
+	_check(dx > 300.0, "level 21: donkey does not run on its own (dx %d)" % int(dx))
+	var ch: Node2D = get_tree().get_nodes_in_group("chasers")[0]
+	_check(ch.global_position.x < player.global_position.x, "level 21: a chaser got ahead")
+	# flare timing: find the warn -> burn edge of flare 0 and measure the warning length
+	var f: Dictionary = level._flares[0]
+	f.t = 0.0
+	var warn_t := 0.0
+	var t := 0.0
+	while t < 4.0 and level.flare_state(f) != "burn":
+		await get_tree().physics_frame
+		var d := get_physics_process_delta_time()
+		t += d
+		if level.flare_state(f) == "warn":
+			warn_t += d
+	print("LEVEL21 flare warn=%.2f s" % warn_t)
+	_check(warn_t >= 0.75, "level 21: flare warning too short (%.2f s)" % warn_t)
+	await _shot("69_level21_flare")
+	# standing in the burning flame hurts (the donkey is stopped for this probe)
+	player.auto_run = false
+	player.invuln = 0.0
+	var h0: int = player.hearts
+	_place(player, Vector2(float(f.x), level.GY - 5))
+	await _wait(0.2)
+	_check(player.hearts < h0, "level 21: burning flare did not hurt")
+	# ... jumping over it (feet above the short flame) does not
+	player.hearts = 3
+	player.invuln = 0.0
+	f.t = float(f.period) - level.FLARE_BURN + 0.05
+	_place(player, Vector2(float(f.x), level.GY - 300))
+	player.velocity = Vector2.ZERO
+	await _wait(0.06)
+	_check(player.hearts == 3, "level 21: flame hurt a Naghi above it")
+	player.auto_run = true
+	player.invuln = 0.0
+	await _finish_level(level, player, 21)
+	await _shot("71_level21_victory")
 
 
 func _tap_action(action: String, hold := 0.1) -> void:

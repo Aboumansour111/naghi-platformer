@@ -34,6 +34,9 @@ var controls_enabled := true
 var powered := 0.0
 var invuln := 0.0
 var spawn_point := Vector2.ZERO
+## v0.7 level 21: riding the donkey - it runs right on its own; only jump and dash are yours
+var auto_run := false
+var mount: Sprite2D
 var last_hurt := ""  # "hit" or "pit", read by the level for the right catchphrase
 var speed_mul := 1.0  # set by the level (mud)
 var wind := 0.0       # v0.3: horizontal push (px/s) set by the level (mountain gusts)
@@ -199,6 +202,8 @@ func _physics_process(delta: float) -> void:
 	var dir := 0.0
 	if controls_enabled and _hurt_lock <= 0.0:
 		dir = Input.get_axis("move_left", "move_right")
+		if auto_run:
+			dir = 1.0
 
 	# timers
 	invuln = maxf(invuln - delta, 0.0)
@@ -473,7 +478,23 @@ func _squash(s: Vector2) -> void:
 	visual.scale = s
 
 
+func set_mount(on: bool) -> void:
+	auto_run = on
+	if on and mount == null:
+		mount = Sprite2D.new()
+		mount.name = "Donkey"
+		mount.texture = load("res://assets/sprites/donkey.png")
+		mount.position = Vector2(10, -52)
+		mount.z_index = 1   # over Naghi's legs: he sits astride
+		add_child(mount)
+	if mount != null:
+		mount.visible = on
+
+
 func _update_anim() -> void:
+	if mount != null and mount.visible:   # gallop bob
+		mount.position.y = -52.0 + (sin(Time.get_ticks_msec() * 0.025) * 4.0 if is_on_floor() and absf(velocity.x) > 30.0 else 0.0)
+		mount.flip_h = false
 	if _victory:
 		sprite.play("victory")
 		return
@@ -484,7 +505,9 @@ func _update_anim() -> void:
 		# v0.3.1: decide on the distance actually moved, not the requested velocity. Pressed into a
 		# crate/wall the requested velocity flips 0 <-> ~46 px/s every tick, which toggled run/idle
 		# 30x a second (sprite bob/lean snapping = the "hop/lag" at obstacles).
-		if absf(get_real_velocity().x) > 30.0:
+		if auto_run:
+			sprite.play("idle")   # sitting on the donkey: no run cycle
+		elif absf(get_real_velocity().x) > 30.0:
 			if sprite.animation != "run":
 				sprite.play("run")
 				sprite.pause()  # frames are driven by distance in _update_visual
