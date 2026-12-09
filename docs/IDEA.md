@@ -280,7 +280,7 @@ you go down into for coins and a reward."
   texture compression for Android, linear texture filter, sky-blue clear colour.
 
 ## Release plan (approved by the owner; content done, store steps not yet)
-- First release: 12 levels in three worlds (North, Road, Tehran), each world ending with a boss; more via updates.
+- First release: 14 levels in four worlds (North+Tehran, Road, Turkey, Syria) — content is done; owner decides at release whether Syria ships in 1.0 or an update. Price/IAP decided last (owner, 2026-12-09).
   14 levels exist (v0.5.0): 1–7 north + Tehran, 8–10 the road, 11–12 Turkey, 13–14 Syria. Still to do: name, IAP gate, store listing.
 - Monetisation: levels 1–4 free; one in-app purchase (Cafe Bazaar / Myket) unlocks the whole game; an optional
   rewarded ad (Tapsell) for an extra heart. Never a forced ad.
@@ -311,3 +311,8 @@ you go down into for coins and a reward."
 - Blaster: `BLASTERS [x, y]` pickups (+12 corks); HUD fire button (also F / X / J) only while ammo > 0; a cork flies 900 px the way Naghi faces and knocks out henchmen, crows and gulls (not geese).
 - Level 13 «حلب» (chase + guards, goal Peugeot Pars), Level 14 «تدمر» (blaster, guards, armed chase, goal blue Zamyad pickup).
 - Not phone-tested: chase pressure, fire-button position (left of jump).
+
+## v0.5.1 — owner phone feedback + review 8 (2026-12-09)
+- Owner: run animation looked like legs barely move -> new 6-pose run cycle (hero_run1..6), frame follows distance (RUN_STRIDE 190).
+- Owner: levels dumped in the middle of the menu -> separate painted level-select (`scripts/level_select.gd`): one page per world with its own backdrop, medallions on a dotted road (right-to-left), stars + best time, lock, pulsing next level, arrows + page dots. Main menu now has a «مراحل» button. Best times are visible again (review 8 item 1).
+- Owner liked the shooting.
