@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="نقی معمولی"
-config/description="Naghi Mamooli - a village platformer (level 1 vertical slice)"
+config/description="Naghi Mamooli - a 2D platformer through northern Iran to Tehran (7 levels)"
 config/version="0.2.0"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
