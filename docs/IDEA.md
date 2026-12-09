@@ -444,4 +444,5 @@ you go down into for coins and a reward."
   model from the singlet frames (same poses), green-keyed and fitted to each original's bbox height/centre on the
   170x200 canvas (feet on row 199). `level.HERO_SKIN` ("" default, "suit" for levels 19-22) -> `player.skin_prefix()`.
   Run-cycle quirks untouched (same RUN_STRIDE 172). Smoke: level 1 keeps the singlet; all 13 suit frames are 170x200.
-  Next: level 19 «اهواز».
+  Then matched to the owner's reference photo (separate commit): shirt recoloured light blue, jacket darker
+  black-navy (pixel masks below the head; no repaint). Next: level 19 «اهواز».
