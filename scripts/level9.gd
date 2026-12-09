@@ -9,7 +9,7 @@ extends "res://scripts/level.gd"
 func _setup() -> void:
 	LEVEL_END = 12800.0
 	FAR_BG = "res://assets/bg/bg_far_desert.jpg"
-	MID_TINT = Color(1.0, 0.9, 0.7, 0.55)
+	MID_TINT = Color(1, 1, 1, 0)   # v0.6 polish: no ghosted green Mazandaran village layer here
 	START_TOAST = "مرحلهٔ ۹ — کویر، مواظب ماشین‌ها باش!"
 	GOAL_SPRITE = "res://assets/sprites/goal_scania.png"
 	GROUND = [[0, 2600], [2830, 5200], [5430, 8000], [8230, 10200], [10430, 12800]]

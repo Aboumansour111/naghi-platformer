@@ -399,3 +399,4 @@ you go down into for coins and a reward."
 
 ## v0.6.1 polish pass (graphics only, no gameplay change; owner-approved 2026-12-10)
 - (a) Soft contact shadows (CI green, see commit): Effects.make_shadow() soft ellipse; Naghi's shadow is top_level and sits on the first solid floor under him (ray down on layer 1, shrinks/fades up to 420 px), goose/ram/goon carry one at the feet. Naghi and those enemies now draw at z_index 2 so the shadow shows over the ice/oil/mud (z 2, added earlier) and stone-wall (z 1) overlays. Next: (b) hide the green village mid layer.
+- (b) The ghosted green Mazandaran village mid layer (bg_mid) is hidden (MID_TINT alpha 0) in levels 9, 12, 13, 14, 16, 18 (10, 11, 15, 17 already had it hidden). Next: (c) vignette.

@@ -20,7 +20,7 @@ func _setup() -> void:
 	FAR_BG = "res://assets/bg/bg_far_zanjan.jpg"   # the Zanjan plain: Soltaniyeh dome, old stone bridge, bazaar roofs
 	FAR_Y = 0.0                                     # keep the dome top in frame
 	FAR_BG2 = [6800.0, "res://assets/bg/bg_far_babak.jpg"]   # then Babak castle on its ridge (the climb)
-	MID_TINT = Color(0.9, 0.95, 0.9, 0.55)
+	MID_TINT = Color(1, 1, 1, 0)   # v0.6 polish: no ghosted green Mazandaran village layer here
 	START_TOAST = "مرحلهٔ ۱۸ — قلعه بابک. برو بالا!"
 	GOAL_SPRITE = "res://assets/sprites/camper.png"
 	CRATE_TEX = "res://assets/sprites/stone_block.png"

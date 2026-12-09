@@ -11,7 +11,7 @@ extends "res://scripts/level.gd"
 func _setup() -> void:
 	LEVEL_END = 13400.0
 	FAR_BG = "res://assets/bg/bg_far_cappadocia.jpg"
-	MID_TINT = Color(1.0, 0.92, 0.85, 0.5)
+	MID_TINT = Color(1, 1, 1, 0)   # v0.6 polish: no ghosted green Mazandaran village layer here
 	START_TOAST = "مرحلهٔ ۱۲ — کاپادوکیا، سوار بالن شو!"
 	GOAL_SPRITE = "res://assets/sprites/goal_paykan.png"
 	GROUND = [[0, 2600], [2830, 5000], [5230, 7400], [7630, 9900], [10130, 13400]]
