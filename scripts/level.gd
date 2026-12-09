@@ -154,6 +154,9 @@ var STONE_WALLS: Array = []
 var DASH := false
 ## v0.7: hero outfit for the level ("" = red singlet, "suit" = dark suit + yellow tie, world 6)
 var HERO_SKIN := ""
+## v0.7: one-time teaching popups [[x, text]] shown when Naghi first passes x
+var HINTS: Array = []
+var _hints_done: Dictionary = {}
 var WALL_JUMP := false
 var BOSS_SCRIPT := "res://scripts/boss_goose.gd"
 var BOSS_GATE_TEX := "res://assets/sprites/crate.png"
@@ -978,6 +981,10 @@ func _physics_process(_delta: float) -> void:
 		return
 	if _combo > 0 and player.is_on_floor():
 		_combo = 0
+	for hi in HINTS.size():
+		if not _hints_done.has(hi) and player.global_position.x >= float(HINTS[hi][0]):
+			_hints_done[hi] = true
+			hud.show_toast(str(HINTS[hi][1]), Color(1.0, 0.85, 0.4))
 	if timed_active >= 0:
 		_tick_timed(_delta)
 	_tick_v03()

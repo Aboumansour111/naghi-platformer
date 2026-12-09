@@ -445,4 +445,6 @@ you go down into for coins and a reward."
   170x200 canvas (feet on row 199). `level.HERO_SKIN` ("" default, "suit" for levels 19-22) -> `player.skin_prefix()`.
   Run-cycle quirks untouched (same RUN_STRIDE 172). Smoke: level 1 keeps the singlet; all 13 suit frames are 170x200.
   Then matched to the owner's reference photo (separate commit): shirt recoloured light blue, jacket darker
-  black-navy (pixel masks below the head; no repaint). Next: level 19 «اهواز».
+  black-navy (pixel masks below the head; no repaint). Level 19 «اهواز» DONE: Karun bg (bg_far_ahvaz.jpg), suit, DASH on; dash teach line, 400 px river gaps
+  that need jump + dash (smoke proves a plain jump falls short), boat ferry, gulls, falafel souvenir, Paykan.
+  New generic HINTS [[x, text]] one-time popups. Bot dashes over wide no-boat gaps. Next: level 20.

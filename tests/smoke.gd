@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 0: _moves_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 0: _moves_checks}
 			if n == 0:
 				await _moves_checks()
 				print("SMOKE ONLY moves ", "OK" if _fail == "" else "FAIL: " + _fail)
@@ -93,7 +93,8 @@ func _run() -> void:
 				if ls.world == 3:
 					await _shot("01c_level_select_syria")
 			_check(ls.world == last_w, "level select: chevron presses did not reach the last world (world=%d)" % ls.world)
-			_check(menu.find_child("Level%dButton" % Game.LEVEL_COUNT, true, false) != null, "level select: last world page missing level %d" % Game.LEVEL_COUNT)
+			var last_to: int = ls.WORLDS[last_w].to   # a new world's levels land before its page does
+			_check(menu.find_child("Level%dButton" % last_to, true, false) != null, "level select: last world page missing level %d" % last_to)
 			_check(menu.find_child("NextWorld", true, false) == null, "level select: next chevron shown on the last world")
 			await _shot("01d_level_select_last_world")
 			menu.find_child("LevelSelectClose", true, false).pressed.emit()
@@ -299,6 +300,8 @@ func _run() -> void:
 		await _level17_checks()
 	if Game.LEVEL_COUNT >= 18:
 		await _level18_checks()
+	if Game.LEVEL_COUNT >= 19:
+		await _level19_checks()
 	await _moves_checks()
 	await _brick_rule_check()
 
@@ -521,6 +524,56 @@ func _load_level(n: int) -> Node:
 		_check(level.total_coins >= 75 and level.total_coins <= 100, "level %d coins %d not in 75..100" % [n, level.total_coins])
 		_check(level.SECRETS.size() >= 2, "level %d needs two secrets" % n)
 	return level
+
+
+## v0.7 level 19 "اهواز": suit, dash button, a 400 px river gap needs jump + dash (a plain run-up
+## jump falls short), the boat ferry, souvenir, victory.
+func _level19_checks() -> void:
+	var level = await _load_level(19)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("62_level19_start")
+	_check(player.skin_prefix() == "suit_" and player.can_dash and not player.can_wall_jump, "level 19: suit / dash setup wrong")
+	var db: Node = level.hud.find_child("DashButton", true, false)
+	_check(db != null and db.visible, "level 19: dash button not shown")
+	var gap := [3500.0, 3900.0]
+	# a plain jump from the edge falls short ...
+	player.invuln = 60.0
+	for use_dash in [true, false]:   # the dashed try first: a fall's respawn would hijack the next try
+		player.spawn_point = Vector2(gap[0] - 300.0, level.GY - 5)
+		_place(player, Vector2(gap[0] - 200.0, level.GY - 5))
+		await _wait(0.3)
+		var h0: int = player.hearts
+		Input.action_press("move_right")
+		while player.global_position.x < gap[0] - 20.0:
+			await get_tree().physics_frame
+		Input.action_press("jump")
+		var t := 0.0
+		var dashed := false
+		while t < 1.4 and player.global_position.y < 800.0 and not (t > 0.2 and player.is_on_floor()):
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+			if use_dash and not dashed and t > 0.15 and player.velocity.y > -250.0:   # near the apex, not on the take-off frame
+				Input.action_press("dash")
+				dashed = true
+		Input.action_release("dash")
+		Input.action_release("jump")
+		Input.action_release("move_right")
+		var made: bool = player.global_position.x > gap[1] and player.is_on_floor() and player.hearts == h0
+		print("LEVEL19 gap %d-%d dash=%s made=%s x=%d" % [gap[0], gap[1], use_dash, made, int(player.global_position.x)])
+		_check(made == use_dash, "level 19: dash gap %s with dash=%s" % ["crossed" if made else "not crossed", use_dash])
+		player.hearts = 3
+		await _wait(0.4)
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	_check(sv != null, "souvenir missing in level 19")
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 20))
+		await _wait(0.4)
+		_check(level.souvenir_got and Game.souvenirs.has(19), "souvenir 19 not collected")
+	player.invuln = 0.0
+	await _finish_level(level, player, 19)
+	await _shot("64_level19_victory")
 
 
 func _tap_action(action: String, hold := 0.1) -> void:
@@ -1386,6 +1439,8 @@ func _bot_playthrough(n: int) -> void:
 	var last_x := 0.0
 	var stuck := 0.0
 	var falls := [0]
+	var dash_used := false
+	var dash_hold := 0.0
 	player.hurt.connect(func(_h):
 		falls[0] += 1
 		print("BOT hurt at x=", int(player.global_position.x), " hearts=", player.hearts))
@@ -1451,6 +1506,19 @@ func _bot_playthrough(n: int) -> void:
 		for bs in get_tree().get_nodes_in_group("boss"):
 			if is_instance_valid(bs) and not bs.dead and player.is_on_floor() and absf(bs.global_position.x - x) < 260.0:
 				want = true
+		# v0.7: a wide gap with no boat/cart is a DASH gap: jump at the edge, dash near the apex
+		if mv == null and not gap.is_empty() and player.can_dash:
+			if player.is_on_floor():
+				want = x >= gap[0] - 70.0 and x < gap[0]
+				dash_used = false
+			elif not dash_used and x > gap[0] - 40.0 and player.velocity.y > -260.0:
+				Input.action_press("dash")
+				dash_used = true
+				dash_hold = 0.06
+		if dash_hold > 0.0:
+			dash_hold -= dt
+			if dash_hold <= 0.0:
+				Input.action_release("dash")
 		if want and holding <= 0.0:
 			Input.action_press("jump")
 			holding = 0.5
@@ -1479,6 +1547,7 @@ func _bot_playthrough(n: int) -> void:
 	Input.action_release("move_right")
 	Input.action_release("move_left")
 	Input.action_release("jump")
+	Input.action_release("dash")
 	Engine.time_scale = 1.0
 	_note_goose_turns()
 	bot_stats[n] = {"time": snappedf(t, 0.1), "coins": level.coins, "total": level.total_coins, "falls": falls[0]}
