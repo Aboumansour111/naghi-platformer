@@ -369,6 +369,7 @@ func _ready() -> void:
 	_fx.z_index = 20
 	_world.add_child(_fx)
 
+	_add_vignette()
 	hud = HudScript.new()
 	hud.level = self
 	add_child(hud)
@@ -2315,3 +2316,29 @@ func _add_stone_wall(x0: float, x1: float, top: float) -> void:
 	spr.position = Vector2(x0, top)
 	spr.z_index = 1
 	_world.add_child(spr)
+
+
+## v0.6 polish: a soft vignette over the world (under the HUD) for depth and focus; looks only.
+func _add_vignette() -> void:
+	var cl := CanvasLayer.new()
+	cl.name = "Vignette"
+	cl.layer = 5
+	var tr := TextureRect.new()
+	var gt := GradientTexture2D.new()
+	gt.width = 256
+	gt.height = 256
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.45)
+	gt.fill_to = Vector2(1.08, 0.45)
+	var g := Gradient.new()
+	g.set_color(0, Color(0.1, 0.06, 0.03, 0.0))
+	g.set_color(1, Color(0.1, 0.06, 0.03, 0.30))
+	g.add_point(0.62, Color(0.1, 0.06, 0.03, 0.0))
+	gt.gradient = g
+	tr.texture = gt
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cl.add_child(tr)
+	add_child(cl)
