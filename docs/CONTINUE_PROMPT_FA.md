@@ -7,23 +7,20 @@
 ## مخزن
 - GitHub خصوصی: `Aboumansour111/naghi-platformer`، شاخهٔ `main`.
 - بعد از هر قدم معنادار commit کن و در **همهٔ** commitها `docs/IDEA.md` و همین فایل را به‌روز نگه دار.
-- CI (`.github/workflows/build.yml`) با هر push اجرا می‌شود: دانلود Godot 4.3 و قالب‌های اندروید ← import ← تست دود (smoke) هدلس ← اسکرین‌شات با xvfb ← ساخت keystore دیباگ ← خروجی APK دیباگ ← آپلود artifact (`naghi-0.5.2-debug-apk` و `screenshots`).
+- CI (`.github/workflows/build.yml`) با هر push اجرا می‌شود: دانلود Godot 4.3 و قالب‌های اندروید ← import ← تست دود (smoke) هدلس ← اسکرین‌شات با xvfb ← ساخت keystore دیباگ ← خروجی APK دیباگ ← آپلود artifact (`naghi-<نسخه>-debug-apk` و `screenshots`).
 
-## ساختار
-- `project.godot` — Godot 4.3، رندرر GL Compatibility، ۱۲۸۰×۷۲۰، `canvas_items`/`expand`، افقی، فونت Vazirmatn، autoload `Game`.
-- `export_presets.cfg` — پریست Android: پکیج `ir.mamooli.naghi`، نسخه 0.2.0 (code 5)، آیکون تطبیقی (`assets/ui/icon_fg_432.png` شفاف + `assets/ui/icon_bg_432.png` آفتاب‌پرتوی نارنجی، `icon.png` ۱۹۲)، بدون مجوز اینترنت، فقط مجوز VIBRATE، arm64 + armv7، بدون gradle.
-- `scenes/main_menu.tscn`, `scenes/level.tscn`, `scenes/level2.tscn` — فقط گره ریشه + اسکریپت؛ بقیه با کد ساخته می‌شود.
-- `scripts/game.gd` — autoload: `current_level`، `LEVEL_COUNT=7`، `unlocked` (ذخیره در `user://progress.cfg`)، `goto_level(n)`، InputMap، صدا (SFX + موسیقی حلقه‌ای)، اعداد فارسی (`fa`)، سازندهٔ لیبل/دکمه/پنل، تغییر صحنه، قلاب تست (`-- --smoke` و `-- --shots=DIR`).
-- `scripts/main_menu.gd` — منوی اصلی (عنوان «نقی معمولی»، دکمهٔ «بزن بریم!» = مرحلهٔ ۱، دکمهٔ «مرحلهٔ ۲: شالیزار» بعد از باز شدن، شمارهٔ نسخه از project.godot).
-- `scripts/level.gd` — مرحلهٔ ۱ «روستای سرسبز»، کاملاً داده‌محور (جدول‌های GROUND/PLATFORMS/PILLARS/CRATES/BRICKS/GEESE/TEA/...). پارالاکس دولایه، سکه‌ها، چای، ایست بازرسی، وانت پایان، لرزش صفحه، ستاره‌ها. جدول‌ها `var` هستند تا مراحل بعد در `_setup()` عوضشان کنند؛ جدول‌های عمومی جدید: `COIN_BRICKS` (آجر طلایی که با ضربه از زیر سکه می‌دهد)، `SECRETS` (بلوک مخفی با درخشش کم‌رنگ)، `MUD` (گِل، سرعت ۵۵٪).
-- `scripts/level2.gd` — مرحلهٔ ۲ «شالیزار»: `extends level.gd`، فقط جدول‌ها را در `_setup()` عوض می‌کند و `_build_coins()` خودش را دارد. پس‌زمینهٔ `assets/bg/bg_far_paddy.jpg`.
-- `scripts/player.gd` — کنترل نقی (`speed_mul` برای گِل): coyote time، jump buffer، پرش متغیر، squash & stretch، گرد و خاک، آسیب/چشمک، قدرت چای، دوربین با look-ahead.
-- `scripts/goose.gd` — غاز: گشت‌زنی، برگشت در لبه/دیوار، له‌شدن با پریدن رویش.
-- `scripts/hud.gd` — قلب‌ها، سکه، زمان، دکمه‌های لمسی (TouchScreenButton)، منوی مکث، صفحهٔ پیروزی و باخت.
-- `scripts/effects.gd` — بافت درخشش و ذرات.
-- `tests/smoke.gd` — تست خودکار (منو ← مرحله ← حرکت ← مکث ← چای ← پیروزی)، بعد بررسی پرش از روی هر ۵ چاله و یک «ربات» که کل مرحله را از اول تا وانت می‌رود (حدود ۵۰–۷۰ ثانیه)؛ بعد مرحلهٔ ۲: آجر طلایی، بلوک مخفی، گِل، پیروزی (بدون دکمهٔ مرحلهٔ بعد)، و ربات هر دو مرحله را تا وانت می‌رود؛ در پایان «SMOKE OK» چاپ می‌کند (تایم‌اوت CI ۳۰۰ ثانیه). با `--shots=DIR` ده اسکرین‌شات هم ذخیره می‌کند (در CI زیر xvfb).
-- `assets/` — اسپرایت‌ها، پس‌زمینه‌ها، UI، صداهای ogg، فونت Vazirmatn + OFL.
-- `tools/` — `slice.py` (برش اسپرایت‌شیت‌ها با کلید سبز)، `synth.py` (فقط افکت‌ها؛ numpy + scipy + ffmpeg)، `folk_music.py` (موسیقی 0.1.3 از سامپل‌های CC0 داخل `tools/samples/`)، `analyze_music.py` (تحلیل موسیقی: پیک، مرکز طیف، سهم باندها، درز حلقه)؛ `.gdignore` دارد.
+## ساختار (به‌روز در v0.6، دنیای آذربایجان)
+- `project.godot` — Godot 4.3، رندرر GL Compatibility، ۱۲۸۰×۷۲۰، `canvas_items`/`expand`، افقی، فونت Vazirmatn، autoload `Game`، اسپلش نارنجی. نسخه در `application/config/version`.
+- `export_presets.cfg` — پریست Android: پکیج `ir.mamooli.naghi`، نسخه و versionCode همان نسخهٔ فعلی (فقط در کامیت انتشار عوض می‌شود)، آیکون تطبیقی (`assets/ui/icon_fg_432.png` + `assets/ui/icon_bg_432.png`، `icon.png` ۱۹۲)، بدون مجوز اینترنت، فقط VIBRATE، arm64 + armv7، بدون gradle.
+- `scenes/main_menu.tscn`، `scenes/level.tscn` (مرحلهٔ ۱) و `scenes/levelN.tscn` (۲ تا آخر) — فقط گره ریشه + اسکریپت؛ بقیه با کد ساخته می‌شود.
+- `scripts/game.gd` — autoload: `LEVEL_COUNT`، `LEVEL_NAMES`، `DAILY_PAR`، `SOUVENIR_TOTAL`، `UNLOCK_ALL_FOR_TESTING` (فعلاً true، عمداً)، پیشرفت و رکورد و سوغاتی در `user://progress.cfg`، صدا، اعداد فارسی، سازندهٔ UI، قلاب تست (`-- --smoke`، `--only=N`، `--shots=DIR`).
+- `scripts/main_menu.gd` — منوی اصلی؛ `scripts/level_select.gd` — صفحهٔ مراحل با یک صفحهٔ کشیدنی برای هر دنیا (`WORLDS`) و چیدمان با حاشیهٔ امن.
+- `scripts/level.gd` — موتور داده‌محور مرحله (مرحلهٔ ۱ هم هست): جدول‌های `GROUND/PLATFORMS/PILLARS/CRATES/BRICKS/GEESE/...` و جدول‌های مکانیک (COIN_BRICKS، SECRETS، MUD، AWNINGS، CARTS، CRUMBLES، CROWS، CHECKPOINTS، PIT_WATER، WAVES، BOATS، ROCKS، TUNNELS، TIMED، NIGHT، BOSS، PIPES، WINDS، OIL، TRAFFIC، LIFTS، GULLS، BALLOONS، SOUVENIR، GOONS، BLASTERS و از v0.6: ICE، GEYSERS، CHANDELIERS، CARPETS، RAMS، STONE_WALLS، CRATE_TEX، GROUND_TINT، SNOW، CAM_TOP، SKY_TOP، BOSS_SCRIPT، BOSS_GATE_TEX).
+- `scripts/levelN.gd` (۲ تا ۱۸) — `extends level.gd`، فقط جدول‌ها را در `_setup()` عوض می‌کنند و `_build_coins()` خودشان را دارند. هر مرحلهٔ تازه همهٔ جدول‌های بی‌استفاده را خالی می‌کند.
+- دشمن‌ها: `goose.gd`، `crow.gd`، `gull.gd`، `goon.gd`، `ram.gd` (قوچ کوهی، v0.6)، باس‌ها `boss_goose.gd` (مرحلهٔ ۷) و `boss_ram.gd` (مرحلهٔ ۱۸).
+- `scripts/player.gd` — نقی (۸ فریم دویدن، coyote/buffer، `speed_mul`، `wind`، `grip`)، دوربین top-level؛ `scripts/hud.gd`، `scripts/effects.gd`.
+- `tests/smoke.gd` — تست دود: منو، مرحله‌ها، تست مستقیم مکانیک هر مرحله (`_levelN_checks`)، قانون آجر، پرش همهٔ چاله‌ها و ربات تا ماشین پایان هر مرحله؛ «SMOKE OK». `tests/probe.gd` هرگز push نشود.
+- `assets/` — اسپرایت‌ها، پس‌زمینه‌ها (`assets/bg/bg_far_*.jpg`)، UI، صداها، فونت. `tools/` — `slice.py`، `synth.py`، ابزار موسیقی (`.gdignore`).
 
 ## انجام‌شده (v0.1.0)
 - مرحلهٔ ۱ کامل و قابل بازی (~۶۰–۹۰ ثانیه)، ۷۶ سکه، ۱۳ غاز، ۲ گوسفند فنری، ۱ چای، ۱ ایست بازرسی، ۵ چاله.
@@ -154,3 +151,8 @@
 - **تست گوشی نشده:** حس کشیدن روی صفحهٔ لمسی واقعی، اندازهٔ تپ نقطه‌ها و فلش، روانی دویدن در ۶۰/۱۲۰ هرتز، صدای چوب‌پنبه روی بلندگوی گوشی. فقط تست هدلس و اسکرین‌شات CI.
 - نکتهٔ تست محلی: در هدلس پنجره اندازه ندارد (visible rect مربع ۱۲۸۰×۱۲۸۰ است)، پس تست چیدمان اندازهٔ صفحه را با `view_size_override` می‌دهد و رویدادها با `push_input(e, true)` تزریق می‌شوند. قبل از هر اجرای محلی `~/.local/share/godot/app_userdata/` را پاک کن (پیشرفت ذخیره‌شده منوی مراحل را روی دنیای دیگری باز می‌کند)، و هیچ‌وقت دو تست دود هم‌زمان اجرا نکن.
 
+
+
+## v0.6 (در حال ساخت) — دنیای ۵ «آذربایجان»، مرحله‌های ۱۵ تا ۱۸ (تأیید صاحب بازی، ۹ دسامبر ۲۰۲۶)
+- **زیرساخت (کامیت ۱):** دشمن تازهٔ «قوچ کوهی» (`scripts/ram.gd`): در محدودهٔ زمین خودش راه می‌رود؛ وقتی نقی جلویش و هم‌سطحش است ۰٫۸ ثانیه نشانه می‌دهد (سر پایین، سم به زمین، بخار نفس، لرزش، صدای بم) و بعد با ۵۶۰ پیکسل/ثانیه فقط روی زمین شاخ می‌زند تا ته محدوده‌اش؛ بعد ۰٫۹ ثانیه نفس می‌گیرد. هیچ‌وقت از محدوده بیرون نمی‌رود (در چاله نمی‌افتد). پریدن رویش = گیج (ستاره) و رفتن؛ تفنگ چوب‌پنبه‌ای هم می‌زندش. باس `scripts/boss_ram.gd` (قوچ پیر قلعه، سه بار پریدن روی سر؛ بعد از شاخ زدن به دیوار حیاط گیج می‌ماند). جدول‌های تازهٔ level.gd: `ICE` (چسبندگی ۰٫۲۲)، `GEYSERS` (۰٫۹ ث بخار، ۱٫۱ ث فوران، پرتاب ۱۷۰۰-؛ هرگز آسیب نمی‌زند)، `CHANDELIERS` (لوستر آونگی، تاجش سکوی یک‌طرفه)، `CARPETS` (فرش لوله‌شده مثل گاری، در گروه carts تا ربات سوار شود)، `RAMS` (`[x]` یا `[x, min, max]` یا `[x, min, max, y]`)، `STONE_WALLS` (دیوار/پله/بارو سنگی یک‌تکه)، `CRATE_TEX`، `GROUND_TINT`، `SNOW`، `CAM_TOP`/`SKY_TOP` (دوربین بالاتر از y=0 برای صعود)، `BOSS_SCRIPT`، `BOSS_GATE_TEX`. `Game.SOUVENIR_TOTAL` (شمارندهٔ سوغاتی دیگر «از ۲» ثابت نیست).
+- گرافیک تازه (مدل تصویر، روی سبز، کلید و برش با پایتون، همان سبک نقاشی): `ram_walk/ram_charge/ram_dizzy.png` (طراحی رو به راست)، `carpet_roll.png`، `chandelier.png`، `geyser_vent.png`، `ice_block.png`، `stone_block.png`، `souvenir_honey/towel/qurabiya/knife.png`، پس‌زمینه‌های `bg_far_sabalan/sarein/tabriz/babak.jpg` (ارتفاع ۸۶۰، درز با crossfade).

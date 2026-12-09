@@ -450,7 +450,7 @@ func _make_page(wi: int, live: bool) -> Control:
 		rects.back = back_r
 
 		if wi == 2:
-			var sv := Game.make_label("سوغاتی: %s از ۲" % Game.fa(Game.souvenirs.size()), 30, Color(1, 0.95, 0.7), 7)
+			var sv := Game.make_label("سوغاتی: %s از %s" % [Game.fa(Game.souvenirs.size()), Game.fa(Game.SOUVENIR_TOTAL)], 30, Color(1, 0.95, 0.7), 7)
 			sv.size = Vector2(minf(280.0, vs.x - banner_r.end.x - 24.0), 50)
 			sv.position = Vector2(vs.x - sv.size.x - 20.0, 30)
 			sv.mouse_filter = Control.MOUSE_FILTER_IGNORE

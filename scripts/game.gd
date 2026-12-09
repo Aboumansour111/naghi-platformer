@@ -18,6 +18,8 @@ var unlocked := 1
 const UNLOCK_ALL_FOR_TESTING := true
 ## v0.4 souvenirs: one hidden keepsake per level of the Turkey world, kept forever (collection)
 var souvenirs: Dictionary = {}  # level -> true
+## how many levels hide a souvenir (Turkey 11-12, then one per Azerbaijan level as they are built)
+const SOUVENIR_TOTAL := 2
 var best: Dictionary = {}  # level number -> {"stars", "time", "coins"}
 # --- daily challenge (one goal per calendar day, same for the whole day) + streak of days in a row
 var daily_active := false       # true while the player is playing today's challenge

@@ -11,6 +11,7 @@ const CrowScript = preload("res://scripts/crow.gd")
 const GullScript = preload("res://scripts/gull.gd")
 const GoonScript = preload("res://scripts/goon.gd")
 const BossScript = preload("res://scripts/boss_goose.gd")
+const RamScript = preload("res://scripts/ram.gd")
 
 const GY := 600.0             # ground walking surface (y)
 const GROUND_TOP_INSET := 28.0  # distance from the ground tile's top edge to the walking surface
@@ -112,6 +113,39 @@ var GOONS: Array = []
 var BLASTERS: Array = []
 const AMMO_PACK := 12
 var ammo := 0
+# ---- v0.6 world 5 "آذربایجان" (levels 15-18)
+## ICE = [[x0, x1]]: frozen ground, grip 0.22 (you keep sliding; softer than oil's 0.12)
+var ICE: Array = []
+const ICE_GRIP := 0.22
+## GEYSERS = [[x, period, phase]]: hot-spring vent; steam warning, then a water column that
+## launches Naghi high (never hurts). Timed: it erupts GEYSER_ERUPT s at the end of every period.
+var GEYSERS: Array = []
+const GEYSER_WARN := 0.9
+const GEYSER_ERUPT := 1.1
+const GEYSER_LAUNCH := -1700.0   # ~570 px rise
+var _geysers: Array = []      # [{x, period, phase, col, steam, launched, erupting}]
+var geyser_launches := 0      # read by the smoke test
+## CHANDELIERS = [[pivot_x, pivot_y, rope_len, period, amplitude_rad]]: a brass chandelier on a rope
+## swinging like a pendulum; its crown is a one-way platform that carries Naghi.
+var CHANDELIERS: Array = []
+var _chandeliers: Array = []  # [{body, px, py, len, period, amp, rope}]
+## CARPETS = [[x_from, x_to, top, secs]]: a rolled-up carpet carried back and forth (like CARTS)
+var CARPETS: Array = []
+## RAMS = [x] or [x, min_x, max_x]: mountain rams (scripts/ram.gd), telegraph then charge
+var RAMS: Array = []
+## texture of CRATES stacks (ice blocks on Sabalan, castle stones at Babak)
+var CRATE_TEX := "res://assets/sprites/crate.png"
+## tint of the ground strip (snow on Sabalan)
+var GROUND_TINT := Color(1, 1, 1)
+## snow cap drawn over the ground strip (Sabalan)
+var SNOW := false
+## the camera may climb above y = 0 (vertical climb, level 18); sky colour shown above the far image
+var CAM_TOP := 0.0
+var SKY_TOP := Color(0.55, 0.75, 0.95)
+## STONE_WALLS = [[x0, x1, top]]: solid castle masonry from `top` down to the ground (stairs, ramparts)
+var STONE_WALLS: Array = []
+var BOSS_SCRIPT := "res://scripts/boss_goose.gd"
+var BOSS_GATE_TEX := "res://assets/sprites/crate.png"
 var shots_fired := 0
 var _balloons: Array = []     # [{body, low, high, x}]
 var souvenir_got := false
@@ -163,7 +197,7 @@ func _ready() -> void:
 	# that the hero's capsule could catch on while sliding up or along a wall); sprites unchanged.
 	for c in CRATES:
 		for i in c[1]:
-			_add_block("res://assets/sprites/crate.png", Vector2(c[0], GY - 48 - 96 * i), Vector2(96, 96), false)
+			_add_block(CRATE_TEX, Vector2(c[0], GY - 48 - 96 * i), Vector2(96, 96), false)
 		_add_solid(Vector2(c[0], GY - 48 * c[1]), Vector2(96, 96 * c[1]))
 	var cols := {}
 	for b in BRICKS:
@@ -184,6 +218,8 @@ func _ready() -> void:
 			if k < tops.size():
 				start = tops[k]
 				prev = tops[k]
+	for w in STONE_WALLS:
+		_add_stone_wall(w[0], w[1], w[2])
 	_build_coins()
 	for c in COIN_BRICKS:
 		_add_coin_brick(c[0], c[1], c[2])
@@ -217,6 +253,14 @@ func _ready() -> void:
 		_add_lift(l[0], l[1], l[2], l[3])
 	for b in BALLOONS:
 		_add_balloon(b[0], b[1], b[2])
+	for ic in ICE:
+		_add_ice(ic[0], ic[1])
+	for gz in GEYSERS:
+		_add_geyser(gz[0], gz[1], gz[2])
+	for ch in CHANDELIERS:
+		_add_chandelier(ch[0], ch[1], ch[2], ch[3], ch[4])
+	for cp in CARPETS:
+		_add_carpet(cp[0], cp[1], cp[2], cp[3])
 	if not SOUVENIR.is_empty():
 		_add_souvenir()
 	for tr in TRAFFIC:
@@ -238,6 +282,7 @@ func _ready() -> void:
 	player.spawn_point = player.position
 	_world.add_child(player)
 	player.camera.limit_right = int(LEVEL_END)
+	player.camera.limit_top = int(CAM_TOP)
 	player.hurt.connect(_on_player_hurt)
 	player.died.connect(_on_player_died)
 	for gd in GOONS:
@@ -273,6 +318,24 @@ func _ready() -> void:
 		_world.add_child(cr)
 	if not BOSS.is_empty():
 		_add_boss(BOSS[0], BOSS[1])
+	for rd in RAMS:
+		var rx: float = rd[0] if rd is Array else float(rd)
+		var ram := RamScript.new()
+		ram.position = Vector2(rx, GY)
+		if rd is Array:
+			ram.patrol_min = rd[1]
+			ram.patrol_max = rd[2]
+			if rd.size() > 3:   # a ram on a rampart / ledge instead of the ground
+				ram.position.y = rd[3]
+		else:
+			var rb := _goose_bounds(rx)
+			ram.patrol_min = rb.x
+			ram.patrol_max = rb.y
+			if rb.x < rb.y:
+				ram.position.x = clampf(rx, rb.x, rb.y)
+		ram.player = player
+		ram.level = self
+		_world.add_child(ram)
 	if NIGHT:
 		var cm := CanvasModulate.new()
 		cm.color = Color(0.5, 0.56, 0.82)
@@ -370,6 +433,14 @@ func _build_parallax() -> void:
 	fs.centered = false
 	fs.scale = Vector2(k, k)
 	fs.position = Vector2(0, -140)
+	if CAM_TOP < 0.0:   # v0.6: vertical climb - fill the sky above the far image with its own colour
+		var sky := Polygon2D.new()
+		var w := far_tex.get_width() * k
+		var top := CAM_TOP - 900.0
+		sky.polygon = PackedVector2Array([Vector2(0, top), Vector2(w, top), Vector2(w, -138), Vector2(0, -138)])
+		var c0 := SKY_TOP.darkened(0.25)
+		sky.vertex_colors = PackedColorArray([c0, c0, SKY_TOP, SKY_TOP])
+		far.add_child(sky)
 	far.add_child(fs)
 	add_child(far)
 
@@ -435,7 +506,20 @@ func _build_ground() -> void:
 		spr.region_enabled = true
 		spr.region_rect = Rect2(x0 * 0.37, 0, x1 - x0, tex.get_height())
 		spr.position = Vector2(x0, GY - GROUND_TOP_INSET)
+		spr.modulate = GROUND_TINT
 		_world.add_child(spr)
+		if SNOW:   # v0.6: a soft snow cap with a wavy lower edge over the grass strip
+			var snow := Polygon2D.new()
+			var sp := PackedVector2Array([Vector2(x0 + 2, GY - 30), Vector2(x1 - 2, GY - 30)])
+			var xx := x1 - 2.0
+			while xx > x0 + 2.0:
+				sp.append(Vector2(xx, GY - 6 + 7.0 * sin(xx * 0.05)))
+				xx -= 24.0
+			sp.append(Vector2(x0 + 2, GY - 6))
+			snow.polygon = sp
+			snow.color = Color(0.96, 0.98, 1.0)
+			snow.z_index = 1
+			_world.add_child(snow)
 		# soft rounded edges at the pit borders
 		for edge_x in [x0, x1]:
 			if edge_x <= 0.0 or edge_x >= LEVEL_END:
@@ -466,6 +550,8 @@ func _goose_bounds(gx: float) -> Vector2:
 		obst.append([p[0], 70.0])
 	for p in PIPES:
 		obst.append([p[0], 66.0])
+	for w in STONE_WALLS:
+		obst.append([(w[0] + w[1]) / 2.0, (w[1] - w[0]) / 2.0])
 	for o in obst:
 		if o[0] < gx:
 			lo = maxf(lo, o[0] + o[1] + 45.0)
@@ -862,6 +948,10 @@ func _physics_process(_delta: float) -> void:
 		_tick_timed(_delta)
 	_tick_v03()
 	_tick_balloons(_delta)
+	if not _geysers.is_empty():
+		_tick_geysers()
+	if not _chandeliers.is_empty():
+		_tick_chandeliers()
 	if ammo > 0 and player.controls_enabled and Input.is_action_just_pressed("shoot"):
 		fire_blaster()
 	if MUD.is_empty():
@@ -1438,7 +1528,7 @@ func _tick_timed(delta: float) -> void:
 # ------------------------------------------------------------------ v0.2: boss
 
 func _add_boss(amin: float, amax: float) -> void:
-	var b := BossScript.new()
+	var b: Node = load(BOSS_SCRIPT).new()
 	b.position = Vector2(amax - 160.0, GY)
 	b.arena_min = amin
 	b.arena_max = amax
@@ -1457,7 +1547,7 @@ func _add_boss(amin: float, amax: float) -> void:
 	gate.add_child(cs)
 	for i in 5:
 		var s := Sprite2D.new()
-		s.texture = load("res://assets/sprites/crate.png")
+		s.texture = load(BOSS_GATE_TEX)
 		s.position = Vector2(0, -48 - 96 * i)
 		s.modulate = Color(0.85, 0.75, 0.75)
 		gate.add_child(s)
@@ -1506,6 +1596,9 @@ func _tick_v03() -> void:
 		for o in OIL:
 			if player.global_position.x >= o[0] and player.global_position.x <= o[1]:
 				g = 0.12
+		for ic in ICE:
+			if player.global_position.x >= ic[0] and player.global_position.x <= ic[1]:
+				g = ICE_GRIP
 	player.grip = g
 	# pipes
 	var on_pipe := -1
@@ -1672,12 +1765,14 @@ func enter_pipe(k: int) -> void:
 			player.global_position = Vector2(pp.back_x, GY - 10)
 			player.camera.limit_left = 0
 			player.camera.limit_right = int(LEVEL_END)
+			player.camera.limit_top = int(CAM_TOP)
 		else:
 			in_room = pp.room
 			var rx: float = _rooms_x[pp.room]
 			player.global_position = Vector2(rx + 160, 230)
 			player.camera.limit_left = int(rx - 40)
 			player.camera.limit_right = int(rx + 1560)
+			player.camera.limit_top = 0
 			hud.show_toast("زیرزمین گنج!", Color(1.0, 0.85, 0.4))
 		player.reset_physics_interpolation()
 		player.snap_camera()
@@ -1925,7 +2020,7 @@ func _add_souvenir() -> void:
 		souvenir_got = true
 		Game.collect_souvenir(Game.current_level)
 		Game.play_sfx("powerup", 0.0, -2.0, 1.2)
-		hud.show_toast(("سوغاتی پیدا شد: %s! (%s از ۲)" % [SOUVENIR[3], Game.fa(Game.souvenirs.size())]) if first else "سوغاتی رو قبلاً داشتی، ایشه!", Color(0.7, 0.9, 1.0))
+		hud.show_toast(("سوغاتی پیدا شد: %s! (%s از %s)" % [SOUVENIR[3], Game.fa(Game.souvenirs.size()), Game.fa(Game.SOUVENIR_TOTAL)]) if first else "سوغاتی رو قبلاً داشتی، ایشه!", Color(0.7, 0.9, 1.0))
 		Effects.burst(_fx, a.position, Color(0.6, 0.85, 1.0), 30, 340.0, 0.8, 1.2, 100.0)
 		a.queue_free())
 
@@ -1991,7 +2086,7 @@ func fire_blaster() -> void:
 	_world.add_child(s)
 	var start_x := s.position.x
 	var hit_check := func():
-		for g in get_tree().get_nodes_in_group("goons") + get_tree().get_nodes_in_group("crows") + get_tree().get_nodes_in_group("gulls"):
+		for g in get_tree().get_nodes_in_group("goons") + get_tree().get_nodes_in_group("crows") + get_tree().get_nodes_in_group("gulls") + get_tree().get_nodes_in_group("rams"):
 			if g.dead:
 				continue
 			var gp: Vector2 = g.global_position + (Vector2(0, -70) if g.is_in_group("goons") else Vector2.ZERO)
@@ -2010,3 +2105,189 @@ func fire_blaster() -> void:
 	tw.tween_callback(func():
 		if is_instance_valid(s):
 			s.queue_free())
+
+
+# ------------------------------------------------------------------ v0.6: world 5 "آذربایجان"
+
+## Frozen ground: a glossy pale-blue sheet over the ground strip with a few glints.
+func _add_ice(x0: float, x1: float) -> void:
+	var o := Polygon2D.new()
+	o.polygon = PackedVector2Array([Vector2(x0, GY - 6), Vector2(x1, GY - 6), Vector2(x1, GY + 14), Vector2(x0, GY + 14)])
+	var c_top := Color(0.86, 0.95, 1.0, 0.92)
+	var c_bot := Color(0.55, 0.78, 0.95, 0.75)
+	o.vertex_colors = PackedColorArray([c_top, c_top, c_bot, c_bot])
+	o.z_index = 2
+	_world.add_child(o)
+	var x := x0 + 60.0
+	while x < x1 - 40.0:
+		var glint := Line2D.new()
+		glint.points = PackedVector2Array([Vector2(x, GY - 2), Vector2(x + 46, GY - 4)])
+		glint.width = 3
+		glint.default_color = Color(1, 1, 1, 0.85)
+		glint.z_index = 3
+		_world.add_child(glint)
+		x += 170.0
+
+
+## Hot-spring geyser: painted vent on the ground (not solid), steam warning, water column.
+func _add_geyser(x: float, period: float, phase: float) -> void:
+	var vent := Sprite2D.new()
+	vent.texture = load("res://assets/sprites/geyser_vent.png")
+	vent.scale = Vector2(0.8, 0.8)
+	vent.position = Vector2(x, GY + 10 - vent.texture.get_height() * 0.4)
+	vent.z_index = 3
+	_world.add_child(vent)
+	var col := Node2D.new()   # the water column: layered soft glows stretched upward
+	col.position = Vector2(x, GY - 40)
+	col.z_index = 4
+	for k in 5:
+		var g := Sprite2D.new()
+		g.texture = Effects.glow_texture(Color(0.85, 0.95, 1.0))
+		g.position = Vector2(0, -60.0 - k * 95.0)
+		g.scale = Vector2(1.5 - k * 0.12, 2.4)
+		col.add_child(g)
+	col.visible = false
+	_world.add_child(col)
+	var steam := CPUParticles2D.new()
+	steam.position = Vector2(x, GY - 50)
+	steam.amount = 14
+	steam.lifetime = 0.9
+	steam.direction = Vector2(0, -1)
+	steam.spread = 18.0
+	steam.initial_velocity_min = 60.0
+	steam.initial_velocity_max = 130.0
+	steam.gravity = Vector2(0, -40)
+	steam.scale_amount_min = 6.0
+	steam.scale_amount_max = 12.0
+	steam.color = Color(1, 1, 1, 0.55)
+	steam.emitting = false
+	steam.z_index = 4
+	_world.add_child(steam)
+	_geysers.append({"x": x, "period": period, "phase": phase, "col": col, "steam": steam, "launched": false, "erupting": false})
+
+
+## Phase of geyser i: "quiet", "warn" (GEYSER_WARN s of steam) or "erupt" (GEYSER_ERUPT s).
+func geyser_state(i: int) -> String:
+	var d: Dictionary = _geysers[i]
+	var per: float = d.period
+	var t := fmod(elapsed + float(d.phase), per)
+	var erupt_at := per - GEYSER_ERUPT
+	if t >= erupt_at:
+		return "erupt"
+	if t >= erupt_at - GEYSER_WARN:
+		return "warn"
+	return "quiet"
+
+
+## Standing on/over the vent while it erupts launches Naghi (once per eruption, never hurts).
+func _tick_geysers() -> void:
+	for i in _geysers.size():
+		var d: Dictionary = _geysers[i]
+		var st := geyser_state(i)
+		var on := st == "erupt"
+		var steam: CPUParticles2D = d.steam
+		steam.emitting = st != "quiet"
+		var col: Node2D = d.col
+		col.visible = on
+		if on:
+			col.scale = Vector2(1.0 + 0.08 * sin(elapsed * 40.0), 1.0)
+		if on and not d.erupting and absf(player.global_position.x - float(d.x)) < 900.0:
+			shake(3.0)
+		d.erupting = on
+		if not on:
+			d.launched = false
+			continue
+		if d.launched or not player.controls_enabled:
+			continue
+		var px := player.global_position.x
+		var py := player.global_position.y
+		if absf(px - float(d.x)) < 56.0 and py > GY - 140.0 and py <= GY + 4.0:
+			d.launched = true
+			geyser_launches += 1
+			player.velocity.y = GEYSER_LAUNCH
+			player._squash(Vector2(0.7, 1.35))
+			Game.play_sfx("jump", 0.05, 0.0, 0.7)
+			spawn_puff(Vector2(float(d.x), GY - 20), 1.3)
+
+
+func _add_chandelier(px: float, py: float, length: float, period: float, amp: float) -> void:
+	var body := AnimatableBody2D.new()
+	body.sync_to_physics = true
+	body.position = Vector2(px, py + length)
+	body.add_to_group("chandeliers")
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(120, 18)
+	cs.shape = r
+	cs.position = Vector2(0, 9)
+	cs.one_way_collision = true
+	body.add_child(cs)
+	var spr := Sprite2D.new()
+	spr.texture = load("res://assets/sprites/chandelier.png")
+	spr.centered = false
+	# the brass crown plate (~y 95 in the 230 px sprite) is the deck; the chain above is the rope's job
+	spr.region_enabled = true
+	spr.region_rect = Rect2(0, 70, spr.texture.get_width(), spr.texture.get_height() - 70)
+	spr.position = Vector2(-spr.texture.get_width() / 2.0, -25)
+	body.add_child(spr)
+	var rope := Line2D.new()
+	rope.width = 5
+	rope.default_color = Color(0.45, 0.33, 0.18)
+	_world.add_child(rope)
+	var hook := Polygon2D.new()
+	hook.polygon = PackedVector2Array([Vector2(-26, -10), Vector2(26, -10), Vector2(18, 6), Vector2(-18, 6)])
+	hook.color = Color(0.55, 0.4, 0.2)
+	hook.position = Vector2(px, py)
+	_world.add_child(hook)
+	_world.add_child(body)
+	_chandeliers.append({"body": body, "px": px, "py": py, "len": length, "period": period, "amp": amp, "rope": rope})
+
+
+func _tick_chandeliers() -> void:
+	for d in _chandeliers:
+		var th: float = float(d.amp) * sin(elapsed * TAU / float(d.period))
+		var b: AnimatableBody2D = d.body
+		b.position = Vector2(float(d.px) + sin(th) * float(d.len), float(d.py) + cos(th) * float(d.len))
+		var rope: Line2D = d.rope
+		rope.points = PackedVector2Array([Vector2(d.px, d.py), b.position + Vector2(0, -24)])
+
+
+## Rolled-up carpet carried back and forth over a gap (a CART with a carpet roll as its bed;
+## in the "carts" group so the robot rides it like a cart).
+func _add_carpet(x_from: float, x_to: float, top: float, secs: float) -> void:
+	var cart := AnimatableBody2D.new()
+	cart.sync_to_physics = true
+	cart.position = Vector2(x_from, top)
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(196, 20)
+	cs.shape = r
+	cs.position = Vector2(0, 10)
+	cs.one_way_collision = true
+	cart.add_child(cs)
+	var roll := Sprite2D.new()
+	roll.texture = load("res://assets/sprites/carpet_roll.png")
+	roll.position = Vector2(0, roll.texture.get_height() / 2.0 - 8.0)
+	cart.add_child(roll)
+	_world.add_child(cart)
+	cart.add_to_group("carts")
+	cart.add_to_group("carpets")
+	var tw := cart.create_tween().set_loops().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.tween_property(cart, "position:x", x_to, secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_interval(0.5)
+	tw.tween_property(cart, "position:x", x_from, secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_interval(0.5)
+
+
+## Castle masonry: one collision box per wall (no seams to snag on), stone texture tiled over it.
+func _add_stone_wall(x0: float, x1: float, top: float) -> void:
+	_add_solid(Vector2((x0 + x1) / 2.0, (top + GY + 20.0) / 2.0), Vector2(x1 - x0, GY + 20.0 - top))
+	var spr := Sprite2D.new()
+	spr.texture = load("res://assets/sprites/stone_block.png")
+	spr.centered = false
+	spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	spr.region_enabled = true
+	spr.region_rect = Rect2(0, 0, x1 - x0, GY + 20.0 - top)
+	spr.position = Vector2(x0, top)
+	spr.z_index = 1
+	_world.add_child(spr)

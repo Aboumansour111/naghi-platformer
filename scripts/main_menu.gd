@@ -77,7 +77,7 @@ func _ready() -> void:
 	levels.pressed.connect(open_level_select)
 	box.add_child(levels)
 
-	var hint := Game.make_label("سکه جمع کن، روی غازها بپر، چای بخور و به ماشین آخر مرحله برس!" + ("  ·  سوغاتی: %s از ۲" % Game.fa(Game.souvenirs.size()) if Game.unlocked >= 11 or Game.UNLOCK_ALL_FOR_TESTING else ""), 26, Color(1, 1, 1, 0.95), 7)
+	var hint := Game.make_label("سکه جمع کن، روی غازها بپر، چای بخور و به ماشین آخر مرحله برس!" + ("  ·  سوغاتی: %s از %s" % [Game.fa(Game.souvenirs.size()), Game.fa(Game.SOUVENIR_TOTAL)] if Game.unlocked >= 11 or Game.UNLOCK_ALL_FOR_TESTING else ""), 26, Color(1, 1, 1, 0.95), 7)
 	Game.place(hint, [0, 1, 1, 1], [0, -60, 0, -14])
 	add_child(hint)
 

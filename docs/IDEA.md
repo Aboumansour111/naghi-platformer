@@ -342,3 +342,19 @@ you go down into for coins and a reward."
 - Not phone-tested (تست گوشی نشده): swipe feel on a real touchscreen, chevron/dot tap size, run cycle at 60/120 Hz,
   cork pop on a phone speaker.
 
+
+
+## v0.6 (in progress) — world 5 "Azerbaijan" (levels 15–18), owner-approved 2026-12-09
+- Infra: new enemy MOUNTAIN RAM (`scripts/ram.gd`): trots its patch; when Naghi is in front of it on the same
+  level it telegraphs 0.8 s (head down, hoof scrape, breath puff, tremble, low thud) then charges at 560 px/s
+  along the ground to the end of its patch, then rests 0.9 s. Never leaves its patch (never falls in a pit);
+  stomp = dizzy stars and it trots off; the cork blaster also knocks it out. Boss `scripts/boss_ram.gd`
+  (old ram of Babak castle: 0.9 s scrape telegraph, charge, dazed after hitting the courtyard wall, 3 stomps).
+- New level.gd tables: ICE (grip 0.22), GEYSERS (0.9 s steam warning, 1.1 s column, launch −1700 ≈ 570 px,
+  never hurts), CHANDELIERS (pendulum, crown = one-way platform), CARPETS (rolled carpet ferry, in the "carts"
+  group so the bot rides it), RAMS, STONE_WALLS (one collision box per wall/step/rampart), CRATE_TEX,
+  GROUND_TINT, SNOW, CAM_TOP/SKY_TOP (camera may climb above y = 0), BOSS_SCRIPT, BOSS_GATE_TEX.
+  `Game.SOUVENIR_TOTAL` replaces the hard-coded "of 2".
+- Art (image model on chroma green, keyed + sliced in Python, same painted style): ram walk/charge/dizzy
+  (painted facing right), carpet roll, chandelier, geyser vent, ice block, stone block, four souvenirs, four
+  far backgrounds (sabalan / sarein / tabriz / babak, 860 px tall, wrap seam cross-faded).
