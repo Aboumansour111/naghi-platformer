@@ -153,6 +153,7 @@ func _run() -> void:
 	cfg.load(Game.SAVE_PATH)
 	_check(cfg.get_value("settings", "music", false) == m0 and cfg.get_value("settings", "sfx", false) == s0, "sound settings not restored")
 	print("SETTINGS saved/restored OK")
+	_check(Game.sfx.get("cork_pop") is AudioStream, "cork_pop sfx missing (v0.5.2 blaster sound)")
 
 	Game.goto_level(1)
 	await _wait(1.0)
@@ -189,6 +190,7 @@ func _run() -> void:
 		await get_tree().process_frame
 		if player.sprite.animation == "run":
 			run_seen[player.sprite.frame] = true
+	await _shot("02a_running")   # v0.5.2: mid-run, on flat ground
 	for i in 14:
 		await _wait(0.25)
 		if i % 3 == 0:

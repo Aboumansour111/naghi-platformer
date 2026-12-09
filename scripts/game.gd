@@ -1,7 +1,7 @@
 extends Node
 ## Global singleton: input map, audio, shared helpers and the last level result.
 
-const SFX_NAMES := ["jump", "coin", "stomp", "hurt", "powerup", "checkpoint", "victory", "click"]
+const SFX_NAMES := ["jump", "coin", "stomp", "hurt", "powerup", "checkpoint", "victory", "click", "cork_pop"]
 const FA_DIGITS := ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"]
 
 var sfx: Dictionary = {}

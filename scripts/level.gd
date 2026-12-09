@@ -1971,7 +1971,7 @@ func fire_blaster() -> void:
 	ammo -= 1
 	shots_fired += 1
 	hud.set_ammo(ammo)
-	Game.play_sfx("jump", 0.05, -4.0, 2.2)
+	Game.play_sfx("cork_pop", 0.05, -2.0)  # v0.5.2: own cork pop (was the jump sound at pitch 2.2)
 	var dir := -1.0 if player.sprite.flip_h else 1.0
 	var s := Area2D.new()
 	s.add_to_group("player_shots")

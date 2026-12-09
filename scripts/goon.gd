@@ -107,7 +107,7 @@ func _physics_process(delta: float) -> void:
 
 func _fire(dir: float) -> void:
 	shots += 1
-	Game.play_sfx("stomp", 0.1, -10.0, 1.8)
+	Game.play_sfx("cork_pop", 0.06, -6.0, 0.82)  # v0.5.2: enemy cork = same pop, a little lower
 	var s := Area2D.new()
 	s.add_to_group("enemy_shots")
 	s.collision_layer = 0

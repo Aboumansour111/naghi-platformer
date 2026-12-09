@@ -306,6 +306,26 @@ def music():
     save("music", st, q=4)
     return st, L
 
+def cork_pop():
+    """v0.5.2 cork blaster: original ~120 ms cork pop. A sharp pitch-dropping click (the cork
+    leaving the neck), a quick resonant "thoop" (a bottle-like cavity mode sweeping down from
+    ~700 to ~260 Hz with a fast decay) and a tiny hiss of escaping air."""
+    n = int(0.12 * SR); t = np.arange(n) / SR
+    # click: 3 ms burst of a fast downward sweep 3.2 kHz -> 900 Hz
+    fc = 900 + 2300 * np.exp(-t * 900)
+    click = np.sin(2 * np.pi * np.cumsum(fc) / SR) * np.exp(-t * 1100)
+    # thoop: resonant body, pitch falls quickly then settles; a 2nd partial gives the hollow tone
+    fb = 260 + 440 * np.exp(-t * 55)
+    ph = 2 * np.pi * np.cumsum(fb) / SR
+    benv = np.minimum(1, t / 0.0015) * np.exp(-t * 38)
+    body = (np.sin(ph) + 0.28 * np.sin(2.02 * ph) + 0.08 * np.sin(3.1 * ph)) * benv
+    # air: band-passed noise (1.5-6 kHz), very short, slightly delayed
+    air = rng.standard_normal(n); air = lowpass(air - lowpass(air, 1500), 6000)
+    aenv = np.clip((t - 0.004) / 0.006, 0, 1) * np.exp(-np.maximum(t - 0.004, 0) * 60)
+    x = 0.45 * click + 0.9 * lowpass(body, 3500) + 0.14 * air * aenv
+    x[-int(0.01 * SR):] *= np.linspace(1, 0, int(0.01 * SR))   # clean tail
+    save("cork_pop", x)
+
 if __name__ == "__main__":
     # v0.1.3: the synthesized music is retired (owner did not like it). music.ogg now comes from
     # tools/folk_music.py (CC0 instrument samples). The old synth music is kept only on request:
@@ -313,5 +333,8 @@ if __name__ == "__main__":
     if "old-music" in sys.argv[1:]:
         x, L = music()
         print("old synth music seconds", round(L, 2))
+    elif "cork" in sys.argv[1:]:
+        cork_pop()   # v0.5.2: only the new cork pop, leaves the other SFX untouched
     else:
         sfx()
+        cork_pop()
