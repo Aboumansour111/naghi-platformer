@@ -114,9 +114,9 @@ var BLASTERS: Array = []
 const AMMO_PACK := 12
 var ammo := 0
 # ---- v0.6 world 5 "آذربایجان" (levels 15-18)
-## ICE = [[x0, x1]]: frozen ground, grip 0.22 (you keep sliding; softer than oil's 0.12)
+## ICE = [[x0, x1]]: frozen ground, grip 0.14 (you keep sliding; a touch more grip than oil at 0.12)
 var ICE: Array = []
-const ICE_GRIP := 0.22
+const ICE_GRIP := 0.14
 ## GEYSERS = [[x, period, phase]]: hot-spring vent; steam warning, then a water column that
 ## launches Naghi high (never hurts). Timed: it erupts GEYSER_ERUPT s at the end of every period.
 var GEYSERS: Array = []
@@ -142,6 +142,10 @@ var SNOW := false
 ## the camera may climb above y = 0 (vertical climb, level 18); sky colour shown above the far image
 var CAM_TOP := 0.0
 var SKY_TOP := Color(0.55, 0.75, 0.95)
+## FAR_BG2 = [x, path]: a second far backdrop that cross-fades in around x (a second landmark
+## in one level, e.g. Lake Urmia after Sabalan, El-Goli before the Tabriz bazaar halls)
+var FAR_BG2: Array = []
+var _far2: Parallax2D
 ## STONE_WALLS = [[x0, x1, top]]: solid castle masonry from `top` down to the ground (stairs, ramparts)
 var STONE_WALLS: Array = []
 var BOSS_SCRIPT := "res://scripts/boss_goose.gd"
@@ -374,6 +378,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_animate_coins()
+	if _far2 != null:   # cross-fade over 1400 px of camera travel around FAR_BG2's x
+		_far2.modulate.a = clampf((player.camera.global_position.x - (float(FAR_BG2[0]) - 700.0)) / 1400.0, 0.0, 1.0)
 	if not finished:
 		elapsed += delta
 		hud.set_time(elapsed)
@@ -443,6 +449,22 @@ func _build_parallax() -> void:
 		far.add_child(sky)
 	far.add_child(fs)
 	add_child(far)
+
+	if not FAR_BG2.is_empty():
+		var t2: Texture2D = load(FAR_BG2[1])
+		_far2 = Parallax2D.new()
+		_far2.scroll_scale = Vector2(0.12, 1.0)
+		var k2 := 860.0 / t2.get_height()
+		_far2.repeat_size = Vector2(t2.get_width() * k2, 0)
+		_far2.repeat_times = 3
+		var s2 := Sprite2D.new()
+		s2.texture = t2
+		s2.centered = false
+		s2.scale = Vector2(k2, k2)
+		s2.position = Vector2(0, -140)
+		_far2.add_child(s2)
+		_far2.modulate.a = 0.0
+		add_child(_far2)
 
 	var mid_tex: Texture2D = load("res://assets/bg/bg_mid.png")
 	var mid := Parallax2D.new()

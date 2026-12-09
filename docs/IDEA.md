@@ -350,7 +350,7 @@ you go down into for coins and a reward."
   along the ground to the end of its patch, then rests 0.9 s. Never leaves its patch (never falls in a pit);
   stomp = dizzy stars and it trots off; the cork blaster also knocks it out. Boss `scripts/boss_ram.gd`
   (old ram of Babak castle: 0.9 s scrape telegraph, charge, dazed after hitting the courtyard wall, 3 stomps).
-- New level.gd tables: ICE (grip 0.22), GEYSERS (0.9 s steam warning, 1.1 s column, launch −1700 ≈ 570 px,
+- New level.gd tables: ICE (grip 0.14), GEYSERS (0.9 s steam warning, 1.1 s column, launch −1700 ≈ 570 px,
   never hurts), CHANDELIERS (pendulum, crown = one-way platform), CARPETS (rolled carpet ferry, in the "carts"
   group so the bot rides it), RAMS, STONE_WALLS (one collision box per wall/step/rampart), CRATE_TEX,
   GROUND_TINT, SNOW, CAM_TOP/SKY_TOP (camera may climb above y = 0), BOSS_SCRIPT, BOSS_GATE_TEX.
@@ -358,3 +358,10 @@ you go down into for coins and a reward."
 - Art (image model on chroma green, keyed + sliced in Python, same painted style): ram walk/charge/dizzy
   (painted facing right), carpet roll, chandelier, geyser vent, ice block, stone block, four souvenirs, four
   far backgrounds (sabalan / sarein / tabriz / babak, 860 px tall, wrap seam cross-faded).
+- Level 15 «سبلان»: ice (teach on safe flat ground, then under a ram, then right after a pit landing), the
+  first ram alone on a snowfield under a "jump over it" coin arc, snow cap (`SNOW`), ice-block stacks
+  (`CRATE_TEX`), souvenir Sabalan honey, goal Paykan. Backdrops: Sabalan with its crater lake + Kandovan cliff
+  houses, cross-fading (new `FAR_BG2 = [x, path]`, 1400 px of camera travel) into Lake Urmia's salt-white shore
+  (turquoise/pink water, flamingos, causeway bridge). Ice grip tuned 0.22 -> 0.14 (stop distance 104 -> 166 px;
+  snow 20 px). Bot: 76 s, 42/85 coins, 4 falls.
+- Owner rule for world 5: every level shows recognizable local sights (cartoon, no writing/flags/religious buildings).

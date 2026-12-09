@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks}
 			if m.has(n):
 				await m[n].call()
 			await _bot_playthrough(n)
@@ -283,6 +283,8 @@ func _run() -> void:
 	if Game.LEVEL_COUNT >= 14:
 		await _level13_checks()
 		await _level14_checks()
+	if Game.LEVEL_COUNT >= 15:
+		await _level15_checks()
 	await _brick_rule_check()
 
 	if shots_dir == "":
@@ -918,6 +920,75 @@ func _level14_checks() -> void:
 	player.invuln = 0.0
 	await _finish_level(level, player, 14)
 	await _shot("46_level14_victory")
+
+
+## v0.6 level 15 "سبلان": ice keeps you sliding; the ram telegraphs (>= 0.7 s) before it charges,
+## charges along the ground toward you, never leaves its patch, and a stomp knocks it out.
+func _level15_checks() -> void:
+	var level = await _load_level(15)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("47_level15_start")
+	player.invuln = 60.0
+	# ice: let go of the stick at full speed and measure the stop distance, on snow and on ice
+	var stops := []
+	for x0 in [400.0, float(level.ICE[0][0]) + 60.0]:
+		_place(player, Vector2(x0, level.GY - 5))
+		await _wait(0.2)
+		player.velocity = Vector2(player.RUN_SPEED, 0)
+		await get_tree().physics_frame
+		var sx: float = player.global_position.x
+		await _wait(1.2)
+		stops.append(player.global_position.x - sx)
+	print("LEVEL15 stop distance snow=", int(stops[0]), " ice=", int(stops[1]))
+	_check(stops[1] > stops[0] * 2.5 and stops[1] > 150.0, "ice does not slide")
+	# every ram's patch stays on solid ground (no ram can run into a pit)
+	var rams := get_tree().get_nodes_in_group("rams")
+	_check(rams.size() == level.RAMS.size() and rams.size() > 0, "rams missing")
+	for r in rams:
+		var ok := false
+		for seg in level.GROUND:
+			if r.patrol_min >= seg[0] + 40.0 and r.patrol_max <= seg[1] - 40.0:
+				ok = true
+		_check(ok, "ram patch %d..%d not on one ground segment" % [int(r.patrol_min), int(r.patrol_max)])
+	# telegraph then charge toward Naghi
+	var ram: Node2D = rams[0]
+	_place(player, Vector2(ram.global_position.x + 420.0, level.GY - 5))
+	var x_start: float = ram.global_position.x
+	var saw_tele := false
+	var t := 0.0
+	while t < 4.0 and ram.charges == 0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		if ram.state == "tele":
+			saw_tele = true
+	await _wait(0.35)
+	print("LEVEL15 ram tele=", saw_tele, " tele_time=", snappedf(ram.tele_time, 0.01), " charges=", ram.charges, " moved=", int(ram.global_position.x - x_start))
+	_check(saw_tele and ram.tele_time >= 0.7, "ram charged without a telegraph")
+	_check(ram.charges >= 1 and ram.global_position.x - x_start > 120.0, "ram did not charge toward Naghi")
+	await _shot("48_level15_ram")
+	await _wait(1.5)
+	_check(ram.global_position.x <= ram.patrol_max + 0.5, "ram left its patch")
+	# stomp from above knocks it out
+	var r2: Node2D = rams[1]
+	r2.set_physics_process(false)
+	_place(player, r2.global_position + Vector2(0, -190))
+	player.velocity = Vector2(0, 300)
+	await _wait(0.6)
+	r2.set_physics_process(true)
+	await _wait(0.1)
+	_check(r2.dead, "ram not knocked out by a stomp")
+	# souvenir: Sabalan honey
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	_check(sv != null, "souvenir missing in level 15")
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 20))
+		await _wait(0.4)
+		_check(level.souvenir_got and Game.souvenirs.has(15), "souvenir 15 not collected")
+	player.invuln = 0.0
+	await _finish_level(level, player, 15)
+	await _shot("49_level15_victory")
 
 
 ## rule kept since 0.1.1: no brick right above the run-up of a pit (>= 150 px clear before the edge)
