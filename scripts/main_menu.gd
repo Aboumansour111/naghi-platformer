@@ -83,7 +83,7 @@ func _ready() -> void:
 		var card := VBoxContainer.new()
 		card.add_theme_constant_override("separation", 2)
 		row.add_child(card)
-		var open := Game.unlocked >= n
+		var open := Game.UNLOCK_ALL_FOR_TESTING or Game.unlocked >= n
 		var lb := Game.make_button("%s. %s" % [Game.fa(n), Game.LEVEL_NAMES.get(n, "")] if open else "قفل", Vector2(152, 62) if Game.LEVEL_COUNT > 8 else Vector2(180, 66))
 		lb.name = "Level%dButton" % n
 		if open:

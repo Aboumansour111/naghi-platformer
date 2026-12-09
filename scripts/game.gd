@@ -14,6 +14,8 @@ const LEVEL_NAMES := {1: "روستا", 2: "شالیزار", 3: "بازار", 4: 
 const SAVE_PATH := "user://progress.cfg"
 var current_level := 1
 var unlocked := 1
+## TESTING: every level open in the menu (progress/save logic unchanged). Set to false before store release.
+const UNLOCK_ALL_FOR_TESTING := true
 var best: Dictionary = {}  # level number -> {"stars", "time", "coins"}
 # --- daily challenge (one goal per calendar day, same for the whole day) + streak of days in a row
 var daily_active := false       # true while the player is playing today's challenge
