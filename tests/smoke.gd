@@ -1155,6 +1155,13 @@ func _level18_checks() -> void:
 				saw_tele = true
 		print("LEVEL18 boss tele=", saw_tele, " charges=", boss.charges)
 		_check(saw_tele and boss.charges >= 1, "ram boss never telegraphed + charged")
+		if shots_dir != "":   # frame the shot: Naghi a short way from the ram so both are on screen
+			var mid_x: float = (float(level.BOSS[0]) + float(level.BOSS[1])) * 0.5
+			var side := 320.0 if boss.global_position.x < mid_x else -320.0
+			_place(player, Vector2(boss.global_position.x + side, level.GY - 5))
+			player.invuln = 5.0
+			for _f in 3:
+				await get_tree().physics_frame
 		await _shot("60_level18_boss")
 		var tries := 0
 		while boss.hits_taken < 3 and tries < 8:   # it charges fast: a drop can miss, then try again
