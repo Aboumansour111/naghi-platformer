@@ -70,7 +70,7 @@ func _build_page() -> void:
 	var cnt: int = w.to - w.from + 1
 	var pts: Array[Vector2] = []
 	for i in cnt:
-		var fx := 0.5 if cnt == 1 else lerpf(0.14, 0.86, float(i) / float(cnt - 1))
+		var fx := 0.5 if cnt == 1 else lerpf(0.2, 0.84, float(i) / float(cnt - 1))
 		if cnt == 2:
 			fx = [0.32, 0.68][i]
 		var fy := 0.48 + (0.16 if i % 2 == 1 else 0.0)
@@ -156,11 +156,11 @@ func _build_page() -> void:
 	# world arrows (right arrow = previous world, since pages read right-to-left)
 	if world > 0:
 		var prev := _arrow("res://assets/ui/btn_right.png", "PrevWorld")
-		Game.place(prev, [1, 0.5, 1, 0.5], [-180, -80, -20, 80])
+		Game.place(prev, [1, 0.5, 1, 0.5], [-136, -60, -16, 60])
 		prev.pressed.connect(func(): _flip(-1))
 	if world < WORLDS.size() - 1:
 		var nxt := _arrow("res://assets/ui/btn_left.png", "NextWorld")
-		Game.place(nxt, [0, 0.5, 0, 0.5], [20, -80, 180, 80])
+		Game.place(nxt, [0, 0.5, 0, 0.5], [16, -60, 136, 60])
 		nxt.pressed.connect(func(): _flip(1))
 
 	# page dots
