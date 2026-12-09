@@ -152,12 +152,23 @@ def reverb_loop(x, wet=0.15):
 
 # ------------------------------------------------------------------ SFX (deliberately not chiptune)
 def sfx():
-    n = int(0.2 * SR); t = np.arange(n) / SR
-    f = 220 * (1 + 1.6 * (1 - np.exp(-t * 18)))            # soft rubbery "boing" up
-    boing = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 12) * 0.5
-    save("jump", mix(boing, tak(0.25)))
-    # coin: santur double-strike, falling fifth with a bright bell partial (not a rising 4th)
-    save("coin", mix(santur(m2f(93), 0.35, 0.5), cat(np.zeros(int(0.05 * SR)), santur(m2f(86), 0.4, 0.45))))
+    # v0.2.1 jump: short airy "hop" - a quick upward sine sweep with a soft body and a puff of
+    # band-passed air; no thud (the old boing + tak felt heavy on phone speakers).
+    n = int(0.16 * SR); t = np.arange(n) / SR
+    f = 330 + 520 * (1 - np.exp(-t * 30))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    env = np.minimum(1, t / 0.004) * np.exp(-t * 22)
+    body = (np.sin(ph) + 0.35 * np.sin(2 * ph) + 0.12 * np.sin(3 * ph)) * env
+    air = rng.standard_normal(n); air = lowpass(air - lowpass(air, 1500), 4500) * np.exp(-t * 40) * 0.18
+    save("jump", lowpass(body, 4500) * 0.6 + air)
+    # v0.2.1 coin: crisp two-note metallic "ting-ting" (rising major third A6 -> C#7), bell-like
+    # inharmonic partials, fast decay, ~0.3 s; brighter and shorter than the old santur strike.
+    def bell(fr, dur, vol):
+        m = int(dur * SR); tt = np.arange(m) / SR
+        x = sum(a * np.sin(2 * np.pi * fr * r * tt) * np.exp(-tt * d)
+                for r, a, d in [(1, 1.0, 14), (2.76, 0.45, 22), (5.40, 0.22, 34), (8.93, 0.10, 48)])
+        return x * np.minimum(1, tt / 0.0015) * vol
+    save("coin", mix(bell(m2f(93), 0.22, 0.55), cat(np.zeros(int(0.06 * SR)), bell(m2f(97), 0.3, 0.7))))
     n = int(0.25 * SR); t = np.arange(n) / SR
     honk = np.sign(np.sin(2 * np.pi * np.cumsum(420 - 200 * t / 0.25) / SR)) * np.exp(-t * 16) * 0.12
     save("stomp", mix(dum(0.9), tak(0.4), lowpass(honk, 1500)))

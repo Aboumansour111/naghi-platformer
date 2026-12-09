@@ -87,14 +87,14 @@ func _setup_input() -> void:
 			InputMap.action_add_event(action, ev)
 
 
-func play_sfx(name: String, pitch_jitter := 0.0, volume_db := 0.0) -> void:
+func play_sfx(name: String, pitch_jitter := 0.0, volume_db := 0.0, pitch := 1.0) -> void:
 	if not sfx_on or not sfx.has(name):
 		return
 	_duck = 1.0
 	for p in _players:
 		if not p.playing:
 			p.stream = sfx[name]
-			p.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
+			p.pitch_scale = pitch + randf_range(-pitch_jitter, pitch_jitter)
 			p.volume_db = volume_db
 			p.play()
 			return

@@ -759,7 +759,7 @@ func _add_coin(pos: Vector2) -> void:
 		a.set_meta("taken", true)
 		coins += 1
 		hud.set_coins(coins)
-		Game.play_sfx("coin", 0.04, -3.0)
+		_coin_chime()
 		Effects.burst(_fx, a.position, Color(1.0, 0.86, 0.3), 12, 220.0, 0.45, 0.7, 200.0)
 		var ci := _coin_sprs.find(spr)
 		if ci >= 0:
@@ -813,7 +813,7 @@ func _pop_coin(pos: Vector2, bonus := false) -> void:
 	else:
 		coins = mini(coins + 1, total_coins)
 		hud.set_coins(coins)
-	Game.play_sfx("coin", 0.04, -3.0)
+	_coin_chime()
 	var spr := Sprite2D.new()
 	spr.texture = load("res://assets/sprites/coin.png")
 	spr.position = pos
@@ -1385,3 +1385,15 @@ func _add_boss(amin: float, amax: float) -> void:
 		tw.tween_property(gate, "position:y", GY + 600.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tw.tween_callback(gate.queue_free)
 		spawn_puff(gate.position + Vector2(0, -100), 2.0))
+
+
+## Coins picked up in quick succession chime a little higher each time (a rising run), capped,
+## so a row of coins sounds like a scale instead of the same note repeated.
+var _coin_run := 0
+var _coin_last_ms := -10000
+
+func _coin_chime() -> void:
+	var now := Time.get_ticks_msec()
+	_coin_run = _coin_run + 1 if now - _coin_last_ms < 450 else 0
+	_coin_last_ms = now
+	Game.play_sfx("coin", 0.01, -3.0, 1.0 + 0.06 * mini(_coin_run, 6))
