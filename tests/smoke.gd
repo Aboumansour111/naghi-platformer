@@ -79,15 +79,18 @@ func _run() -> void:
 			await _level_select_swipe_checks(ls)
 			ls.go_to_world(0, false)
 			await get_tree().process_frame
-			for _i in 3:
+			var last_w: int = ls.WORLDS.size() - 1
+			for _i in last_w:
 				var nw: Node = menu.find_child("NextWorld", true, false)
 				if nw:
 					nw.pressed.emit()
 					await _wait(0.55)
-			_check(ls.world == 3, "level select: chevron presses did not reach world 4 (world=%d)" % ls.world)
-			_check(menu.find_child("Level14Button", true, false) != null, "level select: world 4 page missing level 14")
+				if ls.world == 3:
+					await _shot("01c_level_select_syria")
+			_check(ls.world == last_w, "level select: chevron presses did not reach the last world (world=%d)" % ls.world)
+			_check(menu.find_child("Level%dButton" % Game.LEVEL_COUNT, true, false) != null, "level select: last world page missing level %d" % Game.LEVEL_COUNT)
 			_check(menu.find_child("NextWorld", true, false) == null, "level select: next chevron shown on the last world")
-			await _shot("01c_level_select_syria")
+			await _shot("01d_level_select_last_world")
 			menu.find_child("LevelSelectClose", true, false).pressed.emit()
 			await _wait(0.3)
 	# sound settings: toggles exist in the menu and are saved in user://progress.cfg
@@ -1012,6 +1015,7 @@ func _level16_checks() -> void:
 	var top_y: float = player.global_position.y
 	var t := 0.0
 	var n0: int = level.geyser_launches
+	var shot_taken := false
 	while t < 4.5:
 		await get_tree().physics_frame
 		var dt := get_physics_process_delta_time()
@@ -1020,6 +1024,9 @@ func _level16_checks() -> void:
 		if st == "warn" and level.geyser_launches == n0:
 			warn_t += dt
 		top_y = minf(top_y, player.global_position.y)
+		if level.geyser_launches > n0 and not shot_taken and player.velocity.y > -900.0:
+			shot_taken = true
+			await _shot("51a_level16_eruption")   # mid-air above the water column
 		if level.geyser_launches > n0 and player.is_on_floor() and t > 1.0:
 			break
 	print("LEVEL16 geyser warn=", snappedf(warn_t, 0.01), " launches=", level.geyser_launches - n0, " rise=", int(level.GY - top_y))
@@ -1488,6 +1495,12 @@ func _level_select_swipe_checks(ls: Control) -> void:
 		await _tap(dot.get_global_rect().get_center())
 		await _wait(0.5)
 		_check(ls.world == 3, "tap on page dot 4 did not jump to world 4 (world=%d)" % ls.world)
+	var last_dot: Control = ls.find_child("DotHit%d" % (ls.WORLDS.size() - 1), true, false)
+	_check(last_dot != null, "page dot of the last world missing")
+	if last_dot:   # v0.6: five worlds - the last dot reaches the last world
+		await _tap(last_dot.get_global_rect().get_center())
+		await _wait(0.5)
+		_check(ls.world == ls.WORLDS.size() - 1, "tap on the last page dot did not reach the last world (world=%d)" % ls.world)
 	ls.go_to_world(0, false)
 	await get_tree().process_frame
 	var chev: Control = ls.find_child("NextWorld", true, false)

@@ -384,3 +384,8 @@ you go down into for coins and a reward."
   wall, 3 stomps -> the stone gate drops -> Arastoo's camper. Backdrop: Babak castle on its Arasbaran ridge.
   Smoke: solid rampart, camera above y 0, rampart ram, souvenir, boss telegraph + charge, 3 stomps (the test
   retries drops up to 8x because the boss charges fast; 4 needed), gate opens. Bot 77 s, 37/78, 2 falls.
+- Level 15 look fix (from CI screenshots): the green summer village mid layer is hidden in the snow (MID_TINT
+  alpha 0) and a new FAR_Y (default -140) is 0 for Sabalan so the summit crater lake stays in frame.
+- Level select: world 5 «آذربایجان» (15-18, Sabalan backdrop) is the 5th swipe page. Smoke: safe-margin layout
+  green for all 5 worlds at 16:9 / 19.5:9 / 20:9 / 4:3, chevrons reach the last world (no next chevron there),
+  the last page dot jumps to world 5; new shots 01d_level_select_last_world and 51a_level16_eruption.
