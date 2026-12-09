@@ -1121,6 +1121,15 @@ func _level18_checks() -> void:
 		return
 	var player: CharacterBody2D = level.player
 	await _shot("57_level18_start")
+	# v0.6.1 popup font (Lalezar): the longest mid-game lines fit inside the toast's safe box
+	var hud = level.hud
+	var vr := get_viewport().get_visible_rect()
+	for t in ["ایشه!", "مگه میشه؟ مگه داریم؟", "سوغاتی رو قبلاً داشتی، ایشه!", "مرحلهٔ ۱۸ — ارسباران. برو بالا!"]:
+		hud.show_toast(t)
+		var tw: float = hud.TOAST_FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, hud.toast_fs).x
+		_check(tw <= hud.toast.size.x - 20.0, "popup text wider than its box: %s" % t)
+		_check(vr.encloses(hud.toast.get_global_rect()), "popup box off screen")
+	print("POPUP font OK: box %d px, last size %d" % [int(hud.toast.size.x), hud.toast_fs])
 	player.invuln = 60.0
 	var rampart: Array = level.STONE_WALLS[level.STONE_WALLS.size() - 1]
 	_place(player, Vector2(float(rampart[0]) + 60.0, float(rampart[2]) - 10.0))

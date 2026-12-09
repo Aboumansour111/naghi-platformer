@@ -8,6 +8,9 @@ var hearts_box: HBoxContainer
 var coin_label: Label
 var time_label: Label
 var toast: Label
+const TOAST_FONT: FontFile = preload("res://assets/fonts/Lalezar-Regular.ttf")
+const TOAST_FS := 50
+var toast_fs := TOAST_FS   ## font size the last popup used (smoke checks it fits)
 var btn_left: TouchScreenButton
 var btn_right: TouchScreenButton
 var btn_jump: TouchScreenButton
@@ -60,10 +63,17 @@ func _ready() -> void:
 	root.add_child(time_label)
 	Game.place(time_label, [0.5, 0, 0.5, 0], [-100, 14, 100, 64])
 
-	toast = Game.make_label("", 46, Color(1, 0.9, 0.4), 12)
+	# v0.6.1: mid-game popups use Lalezar (OFL, cartoon Persian display font, assets/fonts/OFL-Lalezar.txt)
+	# with a thick outline + soft drop shadow, kept inside a 6 % side safe margin
+	toast = Game.make_label("", TOAST_FS, Color(1, 0.9, 0.4), 14)
+	toast.add_theme_font_override("font", TOAST_FONT)
+	toast.add_theme_color_override("font_shadow_color", Color(0.1, 0.04, 0.0, 0.5))
+	toast.add_theme_constant_override("shadow_offset_x", 3)
+	toast.add_theme_constant_override("shadow_offset_y", 5)
+	toast.add_theme_constant_override("shadow_outline_size", 14)
 	toast.modulate.a = 0.0
 	root.add_child(toast)
-	Game.place(toast, [0, 0.22, 1, 0.22], [0, 0, 0, 70])
+	Game.place(toast, [0.06, 0.2, 0.94, 0.2], [0, 0, 0, 90])
 
 	# --- top-right: pause ---
 	pause_btn = TextureButton.new()
@@ -164,11 +174,20 @@ func set_time(t: float) -> void:
 func show_toast(text: String, color := Color(1, 0.9, 0.4)) -> void:
 	toast.text = text
 	toast.add_theme_color_override("font_color", color)
+	# shrink a long line (down to 30) so it never runs past the safe margins
+	var fs := TOAST_FS
+	while fs > 30 and TOAST_FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 40.0 > toast.size.x:
+		fs -= 2
+	toast.add_theme_font_size_override("font_size", fs)
+	toast_fs = fs
 	toast.pivot_offset = toast.size / 2
-	toast.scale = Vector2(0.6, 0.6)
+	toast.scale = Vector2(0.45, 0.45)
+	toast.rotation = -0.07
 	var tw := toast.create_tween()
-	tw.tween_property(toast, "modulate:a", 1.0, 0.12)
-	tw.parallel().tween_property(toast, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(toast, "modulate:a", 1.0, 0.1)
+	# cartoon pop: overshoot, a tiny tilt that settles
+	tw.parallel().tween_property(toast, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(toast, "rotation", 0.0, 0.4).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(1.1)
 	tw.tween_property(toast, "modulate:a", 0.0, 0.35)
 
