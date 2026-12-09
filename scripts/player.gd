@@ -211,7 +211,7 @@ func _physics_process(delta: float) -> void:
 	_was_on_floor = is_on_floor()
 
 	# running dust
-	if is_on_floor() and absf(velocity.x) > 200.0:
+	if is_on_floor() and absf(get_real_velocity().x) > 200.0:
 		_run_dust_t -= delta
 		if _run_dust_t <= 0.0:
 			_run_dust_t = 0.22
@@ -265,11 +265,11 @@ func _update_visual(delta: float) -> void:
 	var anim := sprite.animation
 	if anim == "run":
 		# 3 painted frames: frame index follows distance run, plus a soft procedural bob/lean
-		_run_phase = fmod(_run_phase + absf(velocity.x) * delta / RUN_STRIDE, 1.0)
+		_run_phase = fmod(_run_phase + absf(get_real_velocity().x) * delta / RUN_STRIDE, 1.0)
 		sprite.frame = int(_run_phase * 4.0) % 4
 		var c := absf(sin(_run_phase * TAU * 2.0))  # two steps per cycle
 		sprite.position = Vector2(0, 4.0 - c * 3.0)
-		sprite.rotation = (0.035 if not sprite.flip_h else -0.035) * clampf(absf(velocity.x) / RUN_SPEED, 0.0, 1.3)
+		sprite.rotation = (0.035 if not sprite.flip_h else -0.035) * clampf(absf(get_real_velocity().x) / RUN_SPEED, 0.0, 1.3)
 		sprite.scale = Vector2(1.0 + c * 0.015, 1.0 - c * 0.015)
 	elif anim == "idle":
 		var t := Time.get_ticks_msec() / 1000.0
@@ -330,7 +330,10 @@ func _update_anim() -> void:
 		sprite.play("hurt")
 		return
 	if is_on_floor():
-		if absf(velocity.x) > 30.0:
+		# v0.3.1: decide on the distance actually moved, not the requested velocity. Pressed into a
+		# crate/wall the requested velocity flips 0 <-> ~46 px/s every tick, which toggled run/idle
+		# 30x a second (sprite bob/lean snapping = the "hop/lag" at obstacles).
+		if absf(get_real_velocity().x) > 30.0:
 			if sprite.animation != "run":
 				sprite.play("run")
 				sprite.pause()  # frames are driven by distance in _update_visual
