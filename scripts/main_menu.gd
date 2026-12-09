@@ -71,18 +71,20 @@ func _ready() -> void:
 	spacer2.custom_minimum_size = Vector2(0, 6)
 	box.add_child(spacer2)
 
-	var row := HBoxContainer.new()
+	# v0.2: up to 4 cards per row (7 levels = two rows), centred
+	var row := GridContainer.new()
 	row.name = "LevelRow"
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 16)
+	row.columns = mini(4, Game.LEVEL_COUNT)
+	row.add_theme_constant_override("h_separation", 12)
+	row.add_theme_constant_override("v_separation", 4)
+	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(row)
-	const LEVEL_NAMES := {1: "روستا", 2: "شالیزار", 3: "بازار"}
 	for n in range(1, Game.LEVEL_COUNT + 1):
 		var card := VBoxContainer.new()
-		card.add_theme_constant_override("separation", 4)
+		card.add_theme_constant_override("separation", 2)
 		row.add_child(card)
 		var open := Game.unlocked >= n
-		var lb := Game.make_button("%s. %s" % [Game.fa(n), LEVEL_NAMES.get(n, "")] if open else "قفل", Vector2(210, 78))
+		var lb := Game.make_button("%s. %s" % [Game.fa(n), Game.LEVEL_NAMES.get(n, "")] if open else "قفل", Vector2(180, 66))
 		lb.name = "Level%dButton" % n
 		if open:
 			lb.pressed.connect(func(): Game.goto_level(n))
@@ -100,10 +102,10 @@ func _ready() -> void:
 			st.texture = load("res://assets/ui/star.png")
 			st.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			st.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			st.custom_minimum_size = Vector2(34, 32)
+			st.custom_minimum_size = Vector2(30, 28)
 			st.modulate = Color.WHITE if k < got else Color(0.2, 0.15, 0.1, 0.45)
 			stars.add_child(st)
-		if Game.best.has(n):
+		if Game.best.has(n) and Game.best[n].has("time"):
 			var bt := Game.make_label(Game.fa_time(float(Game.best[n].time)), 20, Color(1, 0.95, 0.75), 5)
 			card.add_child(bt)
 

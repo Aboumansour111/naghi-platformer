@@ -7,6 +7,7 @@ extends Node
 var shots_dir := ""
 var _fail := ""
 var _max_goose_turns := 0
+var bot_stats := {}   # level -> {time, coins, total, falls}
 
 
 func _ready() -> void:
@@ -212,12 +213,20 @@ func _run() -> void:
 	await _goose_edge_check()
 	await _level2_checks()
 	await _level3_checks()
+	if Game.LEVEL_COUNT >= 4:
+		await _level4_checks()
+	if Game.LEVEL_COUNT >= 5:
+		await _level5_checks()
+	if Game.LEVEL_COUNT >= 6:
+		await _level6_checks()
+	if Game.LEVEL_COUNT >= 7:
+		await _level7_checks()
 	await _brick_rule_check()
 
 	if shots_dir == "":
-		await _bot_playthrough(1)
-		await _bot_playthrough(2)
-		await _bot_playthrough(3)
+		for n in range(1, Game.LEVEL_COUNT + 1):
+			await _bot_playthrough(n)
+		print("BOT SUMMARY ", bot_stats)
 
 	if _fail == "":
 		print("GEESE max turns in any 1 s window (all levels): ", _max_goose_turns)
@@ -396,8 +405,222 @@ func _level3_checks() -> void:
 	Input.action_release("move_right")
 	_check(level.finished, "level 3 victory not triggered")
 	await _wait(2.4)
-	_check(level.hud.find_child("NextButton", true, false) == null, "next button shown on last level")
+	if Game.LEVEL_COUNT > 3:
+		_check(level.hud.find_child("NextButton", true, false) != null, "next button missing after level 3")
+		_check(Game.unlocked >= 4, "level 4 not unlocked after level 3")
+	else:
+		_check(level.hud.find_child("NextButton", true, false) == null, "next button shown on last level")
 	await _shot("13_level3_victory")
+
+
+## Shared end-of-level check: the camper triggers the win; the last level has no next button.
+func _finish_level(level: Node, player: CharacterBody2D, n: int) -> void:
+	for b in get_tree().get_nodes_in_group("boss_gate"):
+		b.queue_free()
+	_place(player, Vector2(level.GOAL_X - 300, level.GY - 20))
+	Input.action_press("move_right")
+	await _wait(2.0)
+	Input.action_release("move_right")
+	_check(level.finished, "level %d victory not triggered" % n)
+	await _wait(2.4)
+	var has_next: bool = level.hud.find_child("NextButton", true, false) != null
+	if n < Game.LEVEL_COUNT:
+		_check(has_next, "next button missing after level %d" % n)
+		_check(Game.unlocked >= n + 1, "level %d not unlocked after level %d" % [n + 1, n])
+	else:
+		_check(not has_next, "next button shown on last level %d" % n)
+
+
+func _load_level(n: int) -> Node:
+	Game.goto_level(n)
+	await _wait(1.0)
+	var level := get_tree().current_scene
+	_check(level != null and level.name == "Level" and Game.current_level == n, "level %d not loaded" % n)
+	if level != null:
+		print("LEVEL", n, " coins total=", level.total_coins, " geese=", level.GEESE.size(), " crows=", level.CROWS.size(),
+			" checkpoints=", level.CHECKPOINTS.size(), " secrets=", level.SECRETS.size())
+		_check(level.total_coins >= 75 and level.total_coins <= 100, "level %d coins %d not in 75..100" % [n, level.total_coins])
+		_check(level.SECRETS.size() >= 2, "level %d needs two secrets" % n)
+	return level
+
+
+## v0.2 level 4 "forest": crows glide / telegraph + dive / get knocked out from above.
+func _level4_checks() -> void:
+	var level = await _load_level(4)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("14_level4_start")
+	var crows := get_tree().get_nodes_in_group("crows")
+	_check(crows.size() == level.CROWS.size(), "crows missing")
+	# a diving crow: stand under it, it must warn then dive (and climb back)
+	var diver = null
+	for c in crows:
+		if c.dives and c.home.y > 300.0:
+			diver = c
+			break
+	_check(diver != null, "no diving crow")
+	if diver:
+		_place(player, Vector2(diver.global_position.x + 60, level.GY - 5))
+		var saw_warn := false
+		var saw_dive := false
+		var min_gap := 9999.0
+		for k in 150:
+			player.invuln = 5.0
+			await get_tree().physics_frame
+			saw_warn = saw_warn or diver.state == "warn"
+			saw_dive = saw_dive or diver.state == "dive"
+			min_gap = minf(min_gap, player.global_position.y - diver.global_position.y)
+		print("LEVEL4 crow dive: warn=", saw_warn, " dive=", saw_dive, " dives=", diver.dive_count, " closest_dy=", int(min_gap))
+		_check(saw_warn and saw_dive and diver.dive_count >= 1, "crow did not telegraph + dive")
+		_check(min_gap < 120.0, "crow dive never reached the hero")
+		await _shot("15_level4_crow")
+	# knock a crow out by falling onto it
+	var glider = crows[0]
+	if is_instance_valid(glider):
+		await _wait(0.2)
+		_place(player, glider.global_position + Vector2(0, -150))
+		player.velocity = Vector2(0, 200)
+		for k in 40:
+			await get_tree().physics_frame
+			if glider.dead:
+				break
+		print("LEVEL4 crow stomp: dead=", glider.dead, " hero_vy=", int(player.velocity.y))
+		_check(glider.dead, "falling onto a crow did not knock it out")
+	_check(get_tree().get_nodes_in_group("checkpoints").size() == level.CHECKPOINTS.size(), "level 4 checkpoints missing")
+	await _finish_level(level, player, 4)
+	await _shot("16_level4_victory")
+
+
+## v0.2 level 5 "Caspian": a surf wave rolls and hurts a hero on the sand; a boat ferries him.
+func _level5_checks() -> void:
+	var level = await _load_level(5)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("17_level5_start")
+	var waves := get_tree().get_nodes_in_group("waves")
+	_check(waves.size() == level.WAVES.size(), "waves missing")
+	# stand in the first wave zone for one period: the crest must reach and hurt
+	var w: Array = level.WAVES[0]
+	_place(player, Vector2(w[0] + 120, level.GY - 5))
+	player.invuln = 0.0
+	var h0: int = player.hearts
+	var seen_x := []
+	for k in int(w[2] * 60) + 30:
+		await get_tree().physics_frame
+		if waves[0].visible:
+			seen_x.append(int(waves[0].global_position.x))
+		if player.hearts < h0:
+			break
+	print("LEVEL5 wave: hearts ", h0, "->", player.hearts, " crest x from ", seen_x.slice(0, 1), " to ", seen_x.slice(-1))
+	_check(seen_x.size() > 10 and seen_x[0] > seen_x[-1], "wave crest does not roll")
+	_check(player.hearts == h0 - 1, "wave did not hurt a hero standing on the sand")
+	player.hearts = 3
+	# jumping over the crest avoids it
+	await _wait(1.8)
+	player.invuln = 0.0
+	_place(player, Vector2(w[0] + 120, level.GY - 5))
+	h0 = player.hearts
+	var jumped := false
+	for k in int(w[2] * 60) + 30:
+		await get_tree().physics_frame
+		player.invuln = 0.0
+		if waves[0].visible and not jumped and waves[0].global_position.x - player.global_position.x < 150.0 and waves[0].global_position.x > player.global_position.x:
+			Input.action_press("jump")
+			jumped = true
+		if jumped and player.velocity.y > 0.0:
+			Input.action_release("jump")
+	Input.action_release("jump")
+	print("LEVEL5 wave jumped: ", jumped, " hearts ", h0, "->", player.hearts)
+	_check(jumped and player.hearts == h0, "jumping over the wave still hurt")
+	await _shot("18_level5_wave")
+	# a boat moves and carries the hero
+	var boats := get_tree().get_nodes_in_group("boats")
+	_check(boats.size() == level.BOATS.size(), "boats missing")
+	if boats.size() > 0:
+		var b: Node2D = boats[0]
+		_place(player, b.global_position + Vector2(0, -40))
+		await _wait(0.5)
+		var x0 := player.global_position.x
+		var bx0 := b.global_position.x
+		await _wait(0.6)
+		print("LEVEL5 boat: dx=", int(b.global_position.x - bx0), " hero dx=", int(player.global_position.x - x0))
+		_check(absf(b.global_position.x - bx0) > 20.0 and absf((player.global_position.x - x0) - (b.global_position.x - bx0)) < 25.0, "boat does not carry the hero")
+	await _shot("19_level5_boat")
+	await _finish_level(level, player, 5)
+
+
+## v0.2 level 6 "Chalus at night": a rock warns + falls on a hero who stays; the timed
+## tunnel run sends you back without losing a heart, and succeeds at the exit.
+func _level6_checks() -> void:
+	var level = await _load_level(6)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("20_level6_start")
+	var rocks := get_tree().get_nodes_in_group("rocks")
+	_check(rocks.size() == level.ROCKS.size(), "rocks missing")
+	var r: Array = level.ROCKS[0]
+	_place(player, Vector2(r[0], level.GY - 5))
+	player.invuln = 0.0
+	var h0: int = player.hearts
+	for k in int(r[1] * 60) + 60:
+		await get_tree().physics_frame
+		if player.hearts < h0:
+			break
+	print("LEVEL6 rock: drops=", rocks[0].get_meta("drops"), " hearts ", h0, "->", player.hearts)
+	_check(player.hearts == h0 - 1, "falling rock did not hit a hero standing under it")
+	player.hearts = 3
+	await _wait(1.0)
+	# timed run: fail = back to the start, no heart lost
+	var t: Array = level.TIMED[0]
+	_place(player, Vector2(t[0] - 100, level.GY - 5))
+	Input.action_press("move_right")
+	await _wait(0.5)
+	Input.action_release("move_right")
+	_check(level.timed_active == 0, "timed run did not start at the tunnel mouth")
+	await _shot("21_level6_tunnel")
+	h0 = player.hearts
+	level.timed_left = 0.3
+	await _wait(0.6)
+	print("LEVEL6 timed fail: fails=", level.timed_fails, " x=", int(player.global_position.x), " hearts ", h0, "->", player.hearts)
+	_check(level.timed_fails == 1 and player.global_position.x < t[0] and player.hearts == h0, "timed run fail did not reset fairly")
+	level.start_timed(0)
+	_place(player, Vector2(t[1] + 20, level.GY - 5))
+	await _wait(0.3)
+	_check(level.timed_done[0] and level.timed_active == -1, "timed run not completed at the exit")
+	await _finish_level(level, player, 6)
+
+
+## v0.2 level 7 "Tehran": the big goose takes three stomps, then the gate opens.
+func _level7_checks() -> void:
+	var level = await _load_level(7)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("22_level7_start")
+	var boss = level.boss
+	_check(boss != null, "boss missing")
+	if boss:
+		_place(player, Vector2(level.BOSS[0] + 100, level.GY - 5))
+		await _wait(1.5)
+		await _shot("23_level7_boss")
+		for k in 3:
+			await _wait(1.6)   # dizzy time
+			_place(player, boss.global_position + Vector2(0, -330))
+			player.velocity = Vector2(0, 300)
+			for f in 50:
+				player.invuln = 5.0
+				await get_tree().physics_frame
+				if boss.hits_taken > k:
+					break
+		print("LEVEL7 boss: hits=", boss.hits_taken, " dead=", boss.dead)
+		_check(boss.hits_taken == 3 and boss.dead, "boss did not take three stomps")
+		await _wait(2.0)
+		_check(get_tree().get_nodes_in_group("boss_gate").is_empty(), "boss gate did not open")
+	await _finish_level(level, player, 7)
+	await _shot("24_level7_victory")
 
 
 ## rule kept since 0.1.1: no brick right above the run-up of a pit (>= 150 px clear before the edge)
@@ -411,6 +634,22 @@ func _brick_rule_check() -> void:
 			for b in level.BRICKS:
 				_check(not (b[0] + 55.0 > edge - 110.0 - 150.0 and b[0] - 55.0 < edge + 20.0),
 					"L%d brick at x=%d over the run-up of pit %d" % [n, b[0], i + 1])
+
+
+func _wide_gap_near(level: Node, x: float) -> Array:
+	for i in range(level.GROUND.size() - 1):
+		var a: float = level.GROUND[i][1]
+		var b: float = level.GROUND[i + 1][0]
+		if b - a > 300.0 and x >= a - 160.0 and x <= b:
+			return [a, b]
+	return []
+
+
+func _mover_for(gap: Array) -> Node2D:
+	for m in get_tree().get_nodes_in_group("boats") + get_tree().get_nodes_in_group("carts"):
+		if m.global_position.x > gap[0] - 200.0 and m.global_position.x < gap[1] + 200.0:
+			return m
+	return null
 
 
 ## Simple auto-player: holds right and jumps at pits, walls and geese. Damage is
@@ -428,6 +667,8 @@ func _bot_playthrough(n: int) -> void:
 		for cr in level.CRUMBLES:
 			if cr[0] > edge and cr[0] < level.GROUND[i + 1][0]:
 				bridged = true
+		if level.GROUND[i + 1][0] - edge > 300.0:
+			bridged = true   # wide gap: only a boat / cart crosses it (bot run below)
 		if bridged:   # crumbling-plank bridge: checked by a full run-across below instead
 			continue
 		player.global_position = Vector2(edge - 110, level.GY - 5)
@@ -490,6 +731,36 @@ func _bot_playthrough(n: int) -> void:
 			for g in get_tree().get_nodes_in_group("geese"):
 				if is_instance_valid(g) and g.global_position.x - x > 0 and g.global_position.x - x < 170 and absf(g.global_position.y - player.global_position.y) < 60:
 					want = true
+		# v0.2: wide sea / river gaps are crossed on a boat or cart: wait at the shore for the
+		# deck, ride it standing still, step off when the far shore is in reach.
+		var waiting := false
+		var gap := _wide_gap_near(level, x)
+		if not gap.is_empty():
+			var mv := _mover_for(gap)
+			if mv != null:
+				var riding: bool = player.is_on_floor() and player.global_position.y < level.GY - 20.0 and absf(mv.global_position.x - x) < 120.0
+				if riding:
+					want = false
+					if x + 140.0 >= gap[1]:
+						Input.action_press("move_right")
+					else:
+						Input.action_release("move_right")
+						waiting = true
+				elif player.is_on_floor() and x < gap[0] and x > gap[0] - 90.0:
+					if mv.global_position.x <= gap[0] + 100.0:
+						Input.action_press("move_right")
+						want = true
+					else:
+						Input.action_release("move_right")
+						want = false
+						waiting = true
+				else:
+					Input.action_press("move_right")
+		else:
+			Input.action_press("move_right")
+		for bs in get_tree().get_nodes_in_group("boss"):
+			if is_instance_valid(bs) and not bs.dead and player.is_on_floor() and absf(bs.global_position.x - x) < 260.0:
+				want = true
 		if want and holding <= 0.0:
 			Input.action_press("jump")
 			holding = 0.5
@@ -497,11 +768,21 @@ func _bot_playthrough(n: int) -> void:
 			holding -= dt
 			if holding <= 0.0:
 				Input.action_release("jump")
-		if absf(x - last_x) < 0.5:
+		if waiting:
+			stuck = 0.0
+		elif absf(x - last_x) < 0.5:
 			stuck += dt
 		else:
 			stuck = 0.0
 		last_x = x
+		# the bot does not really fight the boss (the fight is tested directly in _level7_checks):
+		# if it is held at the gate, the boss is stomped for it and that is logged
+		if stuck > 2.5:
+			for bs in get_tree().get_nodes_in_group("boss"):
+				if is_instance_valid(bs) and not bs.dead and bs.state != "dizzy":
+					bs.hit()
+					print("BOT boss assist: hit ", bs.hits_taken)
+					stuck = 0.0
 		_check(stuck < 6.0, "bot stuck at x=%d" % int(x))
 		if stuck >= 6.0:
 			break
@@ -509,5 +790,6 @@ func _bot_playthrough(n: int) -> void:
 	Input.action_release("jump")
 	Engine.time_scale = 1.0
 	_note_goose_turns()
+	bot_stats[n] = {"time": snappedf(t, 0.1), "coins": level.coins, "total": level.total_coins, "falls": falls[0]}
 	print("BOT level=", n, " finished=", level.finished, " x=", int(player.global_position.x), " game_time=", snappedf(t, 0.1), "s coins=", level.coins, "/", level.total_coins, " falls=", falls[0])
 	_check(level.finished, "bot could not reach the goal of level %d" % n)

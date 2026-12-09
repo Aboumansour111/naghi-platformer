@@ -9,6 +9,7 @@ var _players: Array[AudioStreamPlayer] = []
 var music_player: AudioStreamPlayer
 var last_result: Dictionary = {}
 const LEVEL_COUNT := 3
+const LEVEL_NAMES := {1: "روستا", 2: "شالیزار", 3: "بازار", 4: "جنگل", 5: "ساحل خزر", 6: "چالوس شب", 7: "تهران"}
 const SAVE_PATH := "user://progress.cfg"
 var current_level := 1
 var unlocked := 1
@@ -49,7 +50,7 @@ func _ready() -> void:
 		unlocked = clampi(int(cfg.get_value("progress", "unlocked", 1)), 1, LEVEL_COUNT)
 		for n in range(1, LEVEL_COUNT + 1):
 			var b = cfg.get_value("best", "level%d" % n, {})
-			if b is Dictionary:
+			if b is Dictionary and not b.is_empty():
 				best[n] = b
 		daily_last = str(cfg.get_value("daily", "last", ""))
 		daily_streak = int(cfg.get_value("daily", "streak", 0))

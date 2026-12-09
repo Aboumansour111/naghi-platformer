@@ -7,6 +7,8 @@ const Effects = preload("res://scripts/effects.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const GooseScript = preload("res://scripts/goose.gd")
 const HudScript = preload("res://scripts/hud.gd")
+const CrowScript = preload("res://scripts/crow.gd")
+const BossScript = preload("res://scripts/boss_goose.gd")
 
 const GY := 600.0             # ground walking surface (y)
 const GROUND_TOP_INSET := 28.0  # distance from the ground tile's top edge to the walking surface
@@ -46,6 +48,38 @@ var CARTS: Array = []
 var CRUMBLES: Array = []
 const CRUMBLE_DELAY := 0.8
 const CRUMBLE_BACK := 2.6
+# --- v0.2 (levels 4-7) ---------------------------------------------------------------
+## crows [x, y] or [x, y, patrol_half_width, dives(bool)]
+var CROWS: Array = []
+## extra checkpoints (x). Empty = the single CHECKPOINT_X. Respawn only ever moves forward.
+var CHECKPOINTS: Array = []
+## sea in the pits instead of dark soil (level 5)
+var PIT_WATER := false
+## rolling surf waves on the beach [x_from, x_to, period_s, phase_s]: a foam crest rolls
+## right-to-left over the sand; touching it on the ground hurts, so you jump it.
+var WAVES: Array = []
+const WAVE_SPEED := 300.0
+## fishing boats = moving one-way platforms with a gentle bob [x_from, x_to, top_y, seconds_one_way]
+var BOATS: Array = []
+## falling rocks on a rhythm [x, period_s, phase_s]: shadow warning, drop, rubble, reset
+var ROCKS: Array = []
+const ROCK_WARN := 0.8
+## road tunnels [x_from, x_to]: dark inside, low ceiling (solid) at TUNNEL_CEIL
+var TUNNELS: Array = []
+const TUNNEL_CEIL := 170.0
+## timed lantern runs [x_from, x_to, seconds]: get through before the lanterns die; failing
+## costs NO heart - you are put back at the start of the run (instant retry, Celeste-style)
+var TIMED: Array = []
+## night tint for the whole world (level 6)
+var NIGHT := false
+## light boss: [arena_min, arena_max]. A gate right of the arena stays shut until it gives up.
+var BOSS: Array = []
+var boss: Node = null
+var timed_active := -1        # index into TIMED while a run is going
+var timed_left := 0.0
+var timed_fails := 0          # read by the smoke test
+var timed_done: Array = []
+var _timed_label: Label
 var FAR_BG := "res://assets/bg/bg_far.jpg"
 var MID_TINT := Color(0.92, 0.95, 1.0)
 var START_TOAST := "برو که رفتیم!"
@@ -126,7 +160,20 @@ func _ready() -> void:
 		_add_crumble(cr[0], cr[1])
 	for c in CARTS:
 		_add_cart(c[0], c[1], c[2], c[3])
-	_add_checkpoint()
+	for b in BOATS:
+		_add_boat(b[0], b[1], b[2], b[3])
+	for w in WAVES:
+		_add_wave(w[0], w[1], w[2], w[3])
+	for t in TUNNELS:
+		_add_tunnel(t[0], t[1])
+	for r in ROCKS:
+		_add_rock(r[0], r[1], r[2])
+	for i in TIMED.size():
+		_add_timed(i)
+	if CHECKPOINTS.is_empty():
+		CHECKPOINTS = [CHECKPOINT_X]
+	for cx in CHECKPOINTS:
+		_add_checkpoint(cx)
 	_add_goal()
 	_add_walls()
 	_index_coins()
@@ -140,6 +187,22 @@ func _ready() -> void:
 	player.camera.limit_right = int(LEVEL_END)
 	player.hurt.connect(_on_player_hurt)
 	player.died.connect(_on_player_died)
+	for c in CROWS:
+		var cr := CrowScript.new()
+		cr.position = Vector2(c[0], c[1])
+		if c.size() > 2:
+			cr.span = c[2]
+		if c.size() > 3:
+			cr.dives = c[3]
+		cr.player = player
+		cr.level = self
+		_world.add_child(cr)
+	if not BOSS.is_empty():
+		_add_boss(BOSS[0], BOSS[1])
+	if NIGHT:
+		var cm := CanvasModulate.new()
+		cm.color = Color(0.5, 0.56, 0.82)
+		add_child(cm)
 
 	for ge in GEESE:
 		var gx: float = ge[0] if ge is Array else float(ge)
@@ -266,8 +329,13 @@ func _build_ground() -> void:
 		pit.polygon = PackedVector2Array([Vector2(a, GY + 20), Vector2(b, GY + 20), Vector2(b, GY + 240), Vector2(a, GY + 240)])
 		var top_c := Color(0.22, 0.15, 0.1, 0.0)
 		var bot_c := Color(0.07, 0.045, 0.03, 1.0)
+		if PIT_WATER:
+			top_c = Color(0.25, 0.5, 0.62, 0.95)
+			bot_c = Color(0.05, 0.16, 0.25, 1.0)
 		pit.vertex_colors = PackedColorArray([top_c, top_c, bot_c, bot_c])
 		_world.add_child(pit)
+		if PIT_WATER:
+			_add_sea_surface(a, b)
 	for seg in GROUND:
 		var soil := ColorRect.new()
 		soil.color = Color(0.33, 0.21, 0.13)
@@ -710,6 +778,8 @@ func _physics_process(_delta: float) -> void:
 		return
 	if _combo > 0 and player.is_on_floor():
 		_combo = 0
+	if timed_active >= 0:
+		_tick_timed(_delta)
 	if MUD.is_empty():
 		return
 	var mul := 1.0
@@ -860,34 +930,39 @@ func _add_tea(pos: Vector2) -> void:
 		a.queue_free())
 
 
-func _add_checkpoint() -> void:
+func _add_checkpoint(cx: float) -> void:
 	var a := Area2D.new()
-	a.position = Vector2(CHECKPOINT_X, GY)
+	a.position = Vector2(cx, GY)
 	a.collision_layer = 0
 	a.collision_mask = 2
+	a.add_to_group("checkpoints")
 	var cs := CollisionShape2D.new()
 	var r := RectangleShape2D.new()
 	r.size = Vector2(80, 300)
 	cs.shape = r
 	cs.position = Vector2(0, -150)
 	a.add_child(cs)
-	_checkpoint_flag = Sprite2D.new()
-	_checkpoint_flag.texture = load("res://assets/sprites/checkpoint.png")
-	_checkpoint_flag.offset = Vector2(0, -_checkpoint_flag.texture.get_height() / 2.0 + 6)
-	_checkpoint_flag.modulate = Color(0.75, 0.75, 0.75)
-	a.add_child(_checkpoint_flag)
+	var flag := Sprite2D.new()
+	flag.texture = load("res://assets/sprites/checkpoint.png")
+	flag.offset = Vector2(0, -flag.texture.get_height() / 2.0 + 6)
+	flag.modulate = Color(0.75, 0.75, 0.75)
+	a.add_child(flag)
+	if _checkpoint_flag == null:
+		_checkpoint_flag = flag
 	_world.add_child(a)
 	a.body_entered.connect(func(b):
-		if b != player or _checkpoint_done:
+		if b != player or a.has_meta("done"):
 			return
+		a.set_meta("done", true)
 		_checkpoint_done = true
-		player.spawn_point = Vector2(CHECKPOINT_X, GY - 10)
+		if cx > player.spawn_point.x:
+			player.spawn_point = Vector2(cx, GY - 10)
 		Game.play_sfx("checkpoint")
 		hud.show_toast("فدایی داری! ایست بازرسی ذخیره شد", Color(0.7, 1.0, 0.6))
-		_checkpoint_flag.modulate = Color.WHITE
-		_checkpoint_flag.scale = Vector2(1.2, 0.8)
-		var tw := _checkpoint_flag.create_tween()
-		tw.tween_property(_checkpoint_flag, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+		flag.modulate = Color.WHITE
+		flag.scale = Vector2(1.2, 0.8)
+		var tw := flag.create_tween()
+		tw.tween_property(flag, "scale", Vector2.ONE, 0.5).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 		Effects.burst(_fx, a.position + Vector2(0, -150), Color(0.6, 1.0, 0.5), 20, 260.0, 0.6, 1.0, 200.0))
 
 
@@ -984,3 +1059,329 @@ func shake(amount: float) -> void:
 func spawn_puff(pos: Vector2, size := 1.0) -> void:
 	if _fx:
 		Effects.burst(_fx, pos, Color(0.92, 0.84, 0.68), int(6 * size) + 2, 90.0 * size, 0.4, 0.8 * size, -60.0)
+
+
+# ------------------------------------------------------------------ v0.2: sea, boats, waves
+
+func _add_sea_surface(a: float, b: float) -> void:
+	var line := Line2D.new()
+	line.width = 7
+	line.default_color = Color(0.85, 0.95, 1.0, 0.85)
+	var pts := PackedVector2Array()
+	var n := int((b - a) / 30.0)
+	for i in n + 1:
+		pts.append(Vector2(a + (b - a) * i / n, GY + 46 + sin(i * 0.9) * 5.0))
+	line.points = pts
+	_world.add_child(line)
+	var tw := line.create_tween().set_loops()
+	tw.tween_property(line, "position:y", -8.0, 1.3).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(line, "position:y", 4.0, 1.3).set_trans(Tween.TRANS_SINE)
+
+
+## Fishing boat: like the bazaar hand cart (AnimatableBody2D on a sine tween), but the hull
+## bobs a little (drawing only; the deck you stand on stays level and steady).
+func _add_boat(x_from: float, x_to: float, top: float, secs: float) -> void:
+	var boat := AnimatableBody2D.new()
+	boat.sync_to_physics = true
+	boat.position = Vector2(x_from, top)
+	boat.add_to_group("boats")
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(200, 20)
+	cs.shape = r
+	cs.position = Vector2(0, 10)
+	cs.one_way_collision = true
+	boat.add_child(cs)
+	var vis := Node2D.new()
+	boat.add_child(vis)
+	var hull := Polygon2D.new()
+	hull.polygon = PackedVector2Array([Vector2(-118, 0), Vector2(118, 0), Vector2(96, 54), Vector2(-90, 54)])
+	hull.color = Color(0.55, 0.3, 0.16)
+	vis.add_child(hull)
+	var stripe := Polygon2D.new()
+	stripe.polygon = PackedVector2Array([Vector2(-114, 10), Vector2(114, 10), Vector2(110, 22), Vector2(-110, 22)])
+	stripe.color = Color(0.2, 0.55, 0.75)
+	vis.add_child(stripe)
+	var rim := Line2D.new()
+	rim.points = PackedVector2Array([Vector2(-120, 0), Vector2(120, 0)])
+	rim.width = 6
+	rim.default_color = Color(0.95, 0.9, 0.8)
+	vis.add_child(rim)
+	_world.add_child(boat)
+	var bob := vis.create_tween().set_loops()
+	bob.tween_property(vis, "position:y", 6.0, 0.9).set_trans(Tween.TRANS_SINE)
+	bob.parallel().tween_property(vis, "rotation", 0.03, 0.9).set_trans(Tween.TRANS_SINE)
+	bob.tween_property(vis, "position:y", -2.0, 0.9).set_trans(Tween.TRANS_SINE)
+	bob.parallel().tween_property(vis, "rotation", -0.03, 0.9).set_trans(Tween.TRANS_SINE)
+	var tw := boat.create_tween().set_loops().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.tween_property(boat, "position:x", x_to, secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_interval(0.6)
+	tw.tween_property(boat, "position:x", x_from, secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_interval(0.6)
+
+
+## Surf wave: a foam crest that rolls right-to-left over wet sand, then sinks back. Hurts only
+## a hero standing on the sand (jump it). The wet sand band shows where waves can come.
+func _add_wave(x0: float, x1: float, period: float, phase: float) -> void:
+	var wet := Polygon2D.new()
+	wet.polygon = PackedVector2Array([Vector2(x0, GY - 4), Vector2(x1, GY - 4), Vector2(x1, GY + 14), Vector2(x0, GY + 14)])
+	wet.color = Color(0.35, 0.55, 0.7, 0.45)
+	wet.z_index = 2
+	_world.add_child(wet)
+	var crest := Area2D.new()
+	crest.collision_layer = 0
+	crest.collision_mask = 2
+	crest.position = Vector2(x1, GY)
+	crest.add_to_group("waves")
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(70, 44)
+	cs.shape = r
+	cs.position = Vector2(0, -22)
+	crest.add_child(cs)
+	var body := Polygon2D.new()
+	body.polygon = PackedVector2Array([Vector2(-60, 6), Vector2(-40, -30), Vector2(-10, -52), Vector2(22, -44),
+		Vector2(14, -30), Vector2(40, -12), Vector2(70, 6)])
+	body.color = Color(0.3, 0.6, 0.78, 0.92)
+	crest.add_child(body)
+	var foam := Line2D.new()
+	foam.points = PackedVector2Array([Vector2(-44, -28), Vector2(-12, -50), Vector2(20, -44), Vector2(12, -30)])
+	foam.width = 9
+	foam.default_color = Color(0.97, 0.99, 1.0)
+	crest.add_child(foam)
+	crest.z_index = 3
+	crest.visible = false
+	cs.disabled = true
+	_world.add_child(crest)
+	var travel := (x1 - x0) / WAVE_SPEED
+	crest.body_entered.connect(func(b):
+		if b == player and crest.visible and player.global_position.y > GY - 40.0:
+			player.take_hit(crest.global_position.x + 80.0))
+	var tw := crest.create_tween().set_loops().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.tween_interval(maxf(0.01, phase))
+	tw.tween_callback(func():
+		crest.position.x = x1
+		crest.scale = Vector2(0.4, 0.4)
+		crest.visible = true
+		cs.disabled = false)
+	tw.tween_property(crest, "scale", Vector2.ONE, 0.35)
+	tw.parallel().tween_property(crest, "position:x", x1 - WAVE_SPEED * 0.35, 0.35)
+	tw.tween_property(crest, "position:x", x0 + 40.0, maxf(0.1, travel - 0.35))
+	tw.tween_property(crest, "scale", Vector2(1.2, 0.1), 0.3)
+	tw.tween_callback(func():
+		crest.visible = false
+		cs.disabled = true)
+	tw.tween_interval(maxf(0.2, period - travel - 0.3 - phase))
+
+
+# ------------------------------------------------------------------ v0.2: tunnels, rocks, timed run
+
+func _add_tunnel(x0: float, x1: float) -> void:
+	var back := ColorRect.new()
+	back.color = Color(0.1, 0.1, 0.13)
+	back.position = Vector2(x0, TUNNEL_CEIL)
+	back.size = Vector2(x1 - x0, GY - TUNNEL_CEIL - 20)
+	_world.add_child(back)
+	_world.move_child(back, 0)   # behind everything in the world, in front of the parallax
+	var ceil := StaticBody2D.new()
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(x1 - x0, 400)
+	cs.shape = r
+	cs.position = Vector2((x0 + x1) / 2.0, TUNNEL_CEIL - 200)
+	ceil.add_child(cs)
+	_world.add_child(ceil)
+	var slab := ColorRect.new()
+	slab.color = Color(0.42, 0.41, 0.4)
+	slab.position = Vector2(x0 - 20, -60)
+	slab.size = Vector2(x1 - x0 + 40, TUNNEL_CEIL + 60)
+	_world.add_child(slab)
+	var lip := ColorRect.new()
+	lip.color = Color(0.85, 0.72, 0.2)   # yellow-black road tunnel stripe
+	lip.position = Vector2(x0 - 20, TUNNEL_CEIL - 14)
+	lip.size = Vector2(x1 - x0 + 40, 14)
+	_world.add_child(lip)
+	for x in range(int(x0) + 150, int(x1), 320):
+		var lamp := Sprite2D.new()
+		lamp.texture = Effects.glow_texture(Color(1.0, 0.78, 0.35))
+		lamp.position = Vector2(x, TUNNEL_CEIL + 30)
+		lamp.scale = Vector2(3.2, 3.2)
+		lamp.modulate.a = 0.7
+		lamp.add_to_group("tunnel_lamps")
+		_world.add_child(lamp)
+		var bulb := Polygon2D.new()
+		bulb.polygon = PackedVector2Array([Vector2(-12, 0), Vector2(12, 0), Vector2(8, 14), Vector2(-8, 14)])
+		bulb.color = Color(1.0, 0.92, 0.6)
+		bulb.position = Vector2(x, TUNNEL_CEIL + 6)
+		_world.add_child(bulb)
+
+
+## Rock fall on a rhythm: shadow grows on the ground (ROCK_WARN s), the rock drops fast, lies
+## there as harmless rubble for a moment, fades, and the cycle repeats. Learn the beat, then go.
+func _add_rock(x: float, period: float, phase: float) -> void:
+	var root := Node2D.new()
+	root.position = Vector2(x, 0)
+	root.add_to_group("rocks")
+	_world.add_child(root)
+	var shadow := Sprite2D.new()
+	shadow.texture = Effects.glow_texture(Color(0, 0, 0))
+	shadow.position = Vector2(0, GY + 2)
+	shadow.scale = Vector2(0.3, 0.12)
+	shadow.modulate.a = 0.0
+	root.add_child(shadow)
+	var rock := Polygon2D.new()
+	var pts := PackedVector2Array()
+	for k in 9:
+		var ang := k * TAU / 9.0
+		pts.append(Vector2(cos(ang), sin(ang)) * (34.0 + (8.0 if k % 2 == 0 else -2.0)))
+	rock.polygon = pts
+	rock.color = Color(0.48, 0.45, 0.42)
+	rock.position = Vector2(0, -80)
+	root.add_child(rock)
+	var shade := Polygon2D.new()
+	shade.polygon = PackedVector2Array([Vector2(-20, 6), Vector2(24, 2), Vector2(18, 26), Vector2(-14, 24)])
+	shade.color = Color(0.32, 0.3, 0.29)
+	rock.add_child(shade)
+	root.set_meta("falling", false)
+	root.set_meta("drops", 0)
+	var tw := root.create_tween().set_loops().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.tween_interval(maxf(0.01, phase))
+	tw.tween_callback(func():
+		rock.position.y = -80.0
+		rock.modulate.a = 1.0
+		shadow.scale = Vector2(0.3, 0.12))
+	tw.tween_property(shadow, "modulate:a", 0.55, ROCK_WARN)
+	tw.parallel().tween_property(shadow, "scale", Vector2(1.5, 0.4), ROCK_WARN)
+	tw.tween_callback(func(): root.set_meta("falling", true))
+	tw.tween_method(func(y: float):
+		rock.position.y = y
+		if root.get_meta("falling") and player != null:
+			var p := player.global_position
+			if absf(p.x - x) < 52.0 and p.y > y - 30.0 and p.y - 118.0 < y + 36.0:
+				player.take_hit(x)
+		, -80.0, GY - 36.0, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		root.set_meta("falling", false)
+		root.set_meta("drops", int(root.get_meta("drops")) + 1)
+		spawn_puff(Vector2(x, GY - 10), 1.4)
+		if player != null and absf(player.global_position.x - x) < 700.0:
+			shake(4.0)
+			Game.play_sfx("stomp", 0.2, -10.0))
+	tw.tween_interval(0.5)
+	tw.tween_property(rock, "modulate:a", 0.0, 0.3)
+	tw.parallel().tween_property(shadow, "modulate:a", 0.0, 0.3)
+	tw.tween_interval(maxf(0.2, period - ROCK_WARN - 0.34 - 0.8 - phase))
+
+
+func _add_timed(i: int) -> void:
+	var t: Array = TIMED[i]
+	timed_done.append(false)
+	var a := Area2D.new()
+	a.position = Vector2(t[0], GY)
+	a.collision_layer = 0
+	a.collision_mask = 2
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(40, 600)
+	cs.shape = r
+	cs.position = Vector2(0, -300)
+	a.add_child(cs)
+	_world.add_child(a)
+	# a lantern post marks the start
+	var post := Line2D.new()
+	post.points = PackedVector2Array([Vector2(t[0] - 40, GY), Vector2(t[0] - 40, GY - 190)])
+	post.width = 8
+	post.default_color = Color(0.25, 0.22, 0.2)
+	_world.add_child(post)
+	var lg := Sprite2D.new()
+	lg.texture = Effects.glow_texture(Color(1.0, 0.8, 0.3))
+	lg.position = Vector2(t[0] - 40, GY - 200)
+	lg.scale = Vector2(2.4, 2.4)
+	_world.add_child(lg)
+	a.body_entered.connect(func(b):
+		if b != player or timed_done[i] or timed_active == i:
+			return
+		start_timed(i))
+
+
+## Starts lantern run i (public for the smoke test).
+func start_timed(i: int) -> void:
+	timed_active = i
+	timed_left = float(TIMED[i][2])
+	if _timed_label == null:
+		var layer := CanvasLayer.new()
+		layer.layer = 5
+		add_child(layer)
+		_timed_label = Game.make_label("", 54, Color(1.0, 0.88, 0.4), 12)
+		Game.place(_timed_label, [0.5, 0, 0.5, 0], [-200, 90, 200, 160])
+		layer.add_child(_timed_label)
+	_timed_label.visible = true
+	hud.show_toast("فانوس‌ها روشن شد! قبل از خاموش شدن از تونل رد شو", Color(1.0, 0.85, 0.4))
+
+
+func _tick_timed(delta: float) -> void:
+	var t: Array = TIMED[timed_active]
+	timed_left -= delta
+	var px := player.global_position.x
+	if px >= t[1]:
+		timed_done[timed_active] = true
+		timed_active = -1
+		_timed_label.visible = false
+		Game.play_sfx("checkpoint")
+		hud.show_toast("رسیدی! فدایی داری", Color(0.7, 1.0, 0.6))
+		return
+	if px < t[0] - 60.0:   # fell / respawned before the run: cancel quietly
+		timed_active = -1
+		_timed_label.visible = false
+		return
+	_timed_label.text = "⏱ " + Game.fa(int(ceil(maxf(timed_left, 0.0))))
+	_timed_label.modulate = Color(1, 0.45, 0.35) if timed_left < 3.0 else Color.WHITE
+	for lamp in get_tree().get_nodes_in_group("tunnel_lamps"):
+		lamp.modulate.a = 0.7 if timed_left >= 3.0 else (0.25 + 0.45 * float(int(timed_left * 8.0) % 2))
+	if timed_left <= 0.0:
+		timed_fails += 1
+		timed_active = -1
+		_timed_label.visible = false
+		for lamp in get_tree().get_nodes_in_group("tunnel_lamps"):
+			lamp.modulate.a = 0.7
+		hud.show_toast("فانوس خاموش شد! مگه میشه؟ از اول تونل", Color(1.0, 0.65, 0.5))
+		player.global_position = Vector2(t[0] - 140.0, GY - 10.0)
+		player.velocity = Vector2.ZERO
+		player.reset_physics_interpolation()
+		player.snap_camera()
+
+
+# ------------------------------------------------------------------ v0.2: boss
+
+func _add_boss(amin: float, amax: float) -> void:
+	var b := BossScript.new()
+	b.position = Vector2(amax - 160.0, GY)
+	b.arena_min = amin
+	b.arena_max = amax
+	b.player = player
+	b.level = self
+	_world.add_child(b)
+	boss = b
+	var gate := StaticBody2D.new()
+	gate.position = Vector2(amax + 190.0, GY)
+	gate.add_to_group("boss_gate")
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(90, 900)
+	cs.shape = r
+	cs.position = Vector2(0, -450)
+	gate.add_child(cs)
+	for i in 5:
+		var s := Sprite2D.new()
+		s.texture = load("res://assets/sprites/crate.png")
+		s.position = Vector2(0, -48 - 96 * i)
+		s.modulate = Color(0.85, 0.75, 0.75)
+		gate.add_child(s)
+	_world.add_child(gate)
+	b.defeated.connect(func():
+		cs.set_deferred("disabled", true)
+		var tw := gate.create_tween()
+		tw.tween_interval(0.8)
+		tw.tween_property(gate, "position:y", GY + 600.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_callback(gate.queue_free)
+		spawn_puff(gate.position + Vector2(0, -100), 2.0))
