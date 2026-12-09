@@ -168,7 +168,15 @@ func _run() -> void:
 	print("COINS animated in window ", level.coins_animated, " of ", level._coin_x.size())
 
 	# run right and hop over the first obstacles
+	_check(player.sprite.sprite_frames.get_frame_count("run") == 8, "run anim should have 8 frames (v0.5.2)")
+	# v0.5.2: a flat run (first crate is at x=900) must step through all 8 painted frames
+	var run_seen := {}
 	Input.action_press("move_right")
+	var t_end := Time.get_ticks_msec() + 900
+	while Time.get_ticks_msec() < t_end and player.global_position.x < 760.0:
+		await get_tree().process_frame
+		if player.sprite.animation == "run":
+			run_seen[player.sprite.frame] = true
 	for i in 14:
 		await _wait(0.25)
 		if i % 3 == 0:
@@ -180,7 +188,8 @@ func _run() -> void:
 	Input.action_release("jump")
 	Input.action_release("move_right")
 	var x1 := player.global_position.x
-	print("player moved from ", x0, " to ", x1, ", coins ", level.coins, ", hearts ", player.hearts)
+	print("player moved from ", x0, " to ", x1, ", coins ", level.coins, ", hearts ", player.hearts, ", run frames seen ", run_seen.keys())
+	_check(run_seen.size() == 8, "run cycle did not show all 8 frames: %s" % [run_seen.keys()])
 	_check(x1 > x0 + 600.0, "player did not move right enough (%f -> %f)" % [x0, x1])
 
 	# pause / resume

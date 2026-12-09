@@ -52,7 +52,7 @@ const CAM_ZOOM := 0.9
 var _phys_prev := Vector2.ZERO  # body position at the previous / current physics tick: the camera
 var _phys_cur := Vector2.ZERO   # follows their lerp by Engine.get_physics_interpolation_fraction()
 const CAM_SMOOTH := 7.0       # same feel as the old position_smoothing_speed
-const RUN_STRIDE := 190.0     # px per full 6-frame run cycle (frame rate follows run speed)
+const RUN_STRIDE := 172.0     # px per full 8-frame run cycle (v0.5.2: measured planted-foot travel ~22 px/frame x 8 x 0.92 scale, so feet do not slide)
 
 var visual: Node2D
 var visual_scale_node: Node2D
@@ -142,7 +142,7 @@ func _build_frames() -> SpriteFrames:
 	f.remove_animation("default")
 	var anims := {
 		"idle": [["idle"], 1.0, true],
-		"run": [["run1", "run2", "run3", "run4", "run5", "run6"], 14.0, true],  # v0.5.1: real 6-pose cycle
+		"run": [["run1", "run2", "run3", "run4", "run5", "run6", "run7", "run8"], 14.0, true],  # v0.5.2: 8 poses (contact, down, passing, up) x2
 		"jump": [["jump"], 1.0, false],
 		"fall": [["fall"], 1.0, false],
 		"hurt": [["hurt"], 1.0, false],
@@ -264,11 +264,11 @@ func _update_visual(delta: float) -> void:
 		visual.scale = Vector2.ONE
 	var anim := sprite.animation
 	if anim == "run":
-		# 6 painted frames: frame index follows distance run, plus a soft procedural bob/lean
+		# 8 painted frames: frame index follows distance run, plus a soft procedural bob/lean
 		_run_phase = fmod(_run_phase + absf(get_real_velocity().x) * delta / RUN_STRIDE, 1.0)
-		sprite.frame = int(_run_phase * 6.0) % 6
+		sprite.frame = int(_run_phase * 8.0) % 8
 		var c := absf(sin(_run_phase * TAU * 2.0))  # two steps per cycle
-		sprite.position = Vector2(0, 4.0 - c * 3.0)
+		sprite.position = Vector2(0, 4.0 - c * 2.0)  # v0.5.2: subtler, the frames carry the bounce
 		sprite.rotation = (0.035 if not sprite.flip_h else -0.035) * clampf(absf(get_real_velocity().x) / RUN_SPEED, 0.0, 1.3)
 		sprite.scale = Vector2(1.0 + c * 0.015, 1.0 - c * 0.015)
 	elif anim == "idle":
