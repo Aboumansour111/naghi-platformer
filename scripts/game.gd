@@ -8,7 +8,7 @@ var sfx: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var music_player: AudioStreamPlayer
 var last_result: Dictionary = {}
-const LEVEL_COUNT := 5
+const LEVEL_COUNT := 6
 const LEVEL_NAMES := {1: "روستا", 2: "شالیزار", 3: "بازار", 4: "جنگل", 5: "ساحل خزر", 6: "چالوس شب", 7: "تهران"}
 const SAVE_PATH := "user://progress.cfg"
 var current_level := 1
@@ -19,7 +19,7 @@ var daily_active := false       # true while the player is playing today's chall
 var daily_last := ""            # "YYYY-MM-DD" of the last completed daily challenge
 var daily_streak := 0
 var daily_date_override := ""   # tests only
-const DAILY_PAR := {1: 120.0, 2: 70.0, 3: 110.0, 4: 130.0, 5: 130.0}  # seconds for the "finish fast" goal
+const DAILY_PAR := {1: 120.0, 2: 70.0, 3: 110.0, 4: 130.0, 5: 130.0, 6: 140.0}  # seconds for the "finish fast" goal
 var screenshot_mode := false  # set by tests/screenshot tooling to freeze random juice
 # sound settings (saved in user://progress.cfg, section "settings")
 var music_on := true
