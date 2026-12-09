@@ -45,6 +45,17 @@ func _check(cond: bool, msg: String) -> void:
 
 func _run() -> void:
 	await _wait(1.0)
+	# dev shortcut: `godot --headless --path . -- --smoke --only=N` runs level N's checks + bot only
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):
+			var n := int(arg.substr(7))
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks}
+			if m.has(n):
+				await m[n].call()
+			await _bot_playthrough(n)
+			print("SMOKE ONLY ", n, " ", "OK" if _fail == "" else "FAIL: " + _fail, " ", bot_stats)
+			get_tree().quit(0 if _fail == "" else 1)
+			return
 	var menu := get_tree().current_scene
 	_check(menu != null and menu.name == "MainMenu", "main menu not loaded")
 	_check(menu.find_child("PlayButton", true, false) != null, "play button missing")
@@ -732,31 +743,43 @@ func _bot_playthrough(n: int) -> void:
 				if is_instance_valid(g) and g.global_position.x - x > 0 and g.global_position.x - x < 170 and absf(g.global_position.y - player.global_position.y) < 60:
 					want = true
 		# v0.2: wide sea / river gaps are crossed on a boat or cart: wait at the shore for the
-		# deck, ride it standing still, step off when the far shore is in reach.
+		# deck, board it (walk on a flush boat deck, hop onto a higher cart), ride standing
+		# still, step off when the deck reaches the far shore.
 		var waiting := false
 		var gap := _wide_gap_near(level, x)
-		if not gap.is_empty():
-			var mv := _mover_for(gap)
-			if mv != null:
-				var riding: bool = player.is_on_floor() and player.global_position.y < level.GY - 20.0 and absf(mv.global_position.x - x) < 120.0
-				if riding:
-					want = false
-					if x + 140.0 >= gap[1]:
-						Input.action_press("move_right")
-					else:
-						Input.action_release("move_right")
-						waiting = true
-				elif player.is_on_floor() and x < gap[0] and x > gap[0] - 90.0:
-					if mv.global_position.x <= gap[0] + 100.0:
-						Input.action_press("move_right")
-						want = true
-					else:
-						Input.action_release("move_right")
-						want = false
-						waiting = true
-				else:
+		var mv: Node2D = _mover_for(gap) if not gap.is_empty() else null
+		if mv != null:
+			want = false
+			var py := player.global_position.y
+			var riding: bool = x >= gap[0] + 5.0 and absf(py - mv.global_position.y) < 14.0 and absf(mv.global_position.x - x) < 115.0 and absf(player.velocity.y) < 200.0
+			if riding:
+				if mv.global_position.x + 100.0 >= gap[1] + 20.0 or x > gap[1] - 30.0:   # deck reaches the far shore
 					Input.action_press("move_right")
+				else:
+					Input.action_release("move_right")
+					waiting = true
+			elif player.is_on_floor() and x < gap[0] and x > gap[0] - 110.0:
+				if mv.global_position.x - 100.0 <= x + 10.0 and mv.global_position.x + 100.0 >= gap[0] + 30.0:
+					Input.action_press("move_right")
+					want = mv.global_position.y < level.GY - 20.0   # hop onto a raised cart bed
+				else:
+					Input.action_release("move_right")
+					waiting = true
+			elif not player.is_on_floor() and x > gap[0] - 20.0 and x < gap[1]:
+				# steer in the air toward the deck
+				Input.action_release("move_left")
+				if x > mv.global_position.x + 30.0:
+					Input.action_release("move_right")
+					Input.action_press("move_left")
+				elif x < mv.global_position.x - 40.0:
+					Input.action_press("move_right")
+				else:
+					Input.action_release("move_right")
+			else:
+				Input.action_release("move_left")
+				Input.action_press("move_right")
 		else:
+			Input.action_release("move_left")
 			Input.action_press("move_right")
 		for bs in get_tree().get_nodes_in_group("boss"):
 			if is_instance_valid(bs) and not bs.dead and player.is_on_floor() and absf(bs.global_position.x - x) < 260.0:
@@ -787,6 +810,7 @@ func _bot_playthrough(n: int) -> void:
 		if stuck >= 6.0:
 			break
 	Input.action_release("move_right")
+	Input.action_release("move_left")
 	Input.action_release("jump")
 	Engine.time_scale = 1.0
 	_note_goose_turns()
