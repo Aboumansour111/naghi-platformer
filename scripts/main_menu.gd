@@ -48,10 +48,10 @@ func _ready() -> void:
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 10)
-	Game.place(box, [0.38, 0.0, 1.0, 0.86], [0, 30, -20, 0])
+	Game.place(box, [0.38, 0.0, 1.0, 0.88], [0, 10, -20, 0])
 	add_child(box)
 
-	var title := Game.make_label(Game.title(), 104, Color(1.0, 0.86, 0.35), 18)
+	var title := Game.make_label(Game.title(), 88 if Game.LEVEL_COUNT > 4 else 104, Color(1.0, 0.86, 0.35), 18)
 	title.name = "Title"
 	title.pivot_offset = Vector2(300, 60)
 	box.add_child(title)
@@ -62,7 +62,7 @@ func _ready() -> void:
 	spacer.custom_minimum_size = Vector2(0, 8)
 	box.add_child(spacer)
 	var cont := Game.unlocked if Game.unlocked > 1 and not Game.best.has(Game.unlocked) else 1
-	var play := Game.make_button("بزن بریم!" if cont == 1 else "ادامه: مرحلهٔ %s" % Game.fa(cont), Vector2(400, 110))
+	var play := Game.make_button("بزن بریم!" if cont == 1 else "ادامه: مرحلهٔ %s" % Game.fa(cont), Vector2(380, 94) if Game.LEVEL_COUNT > 4 else Vector2(400, 110))
 	play.name = "PlayButton"
 	play.pressed.connect(func(): Game.goto_level(cont))
 	box.add_child(play)
