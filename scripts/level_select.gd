@@ -11,7 +11,7 @@ const WORLDS := [
 	{"name": "جادهٔ سفر", "from": 8, "to": 10, "bg": "res://assets/bg/bg_far_haraz.jpg"},
 	{"name": "ترکیه", "from": 11, "to": 12, "bg": "res://assets/bg/bg_far_istanbul.jpg"},
 	{"name": "سوریه", "from": 13, "to": 14, "bg": "res://assets/bg/bg_far_syria.jpg"},
-	{"name": "آذربایجان", "from": 15, "to": 18, "bg": "res://assets/bg/bg_far_sabalan.jpg"},
+	{"name": "آذربایجان ایران", "from": 15, "to": 18, "bg": "res://assets/bg/bg_far_sabalan.jpg"},
 ]
 
 const SWIPE_START := 25.0      # px of horizontal travel before a press becomes a swipe
@@ -270,10 +270,15 @@ func _make_page(wi: int, live: bool) -> Control:
 	banner.position = banner_r.position
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.add_child(banner)
-	var title := Game.make_label("دنیای %s — %s" % [Game.fa(wi + 1), w.name], 42, Color(1.0, 0.86, 0.35), 10)
+	var title_txt := "دنیای %s — %s" % [Game.fa(wi + 1), w.name]
+	var title_fs := 42   # v0.6.1: shrink a long world title (down to 30) so it stays inside the banner
+	while title_fs > 30 and _text_w(title_txt, title_fs, 10) > banner_w - 32.0:
+		title_fs -= 2
+	var title := Game.make_label(title_txt, title_fs, Color(1.0, 0.86, 0.35), 10)
 	Game.full(title)
 	banner.add_child(title)
 	rects.banner = banner_r
+	rects.title_w = _text_w(title_txt, title_fs, 10)
 
 	# --- medallions: safe content box between the chrome
 	var n0: int = w.from

@@ -1416,6 +1416,7 @@ func _level_select_layout_checks(ls: Control) -> void:
 	var min_chev := 1e9
 	var min_edge := 1e9
 	var min_dots := 1e9
+	var max_title := -1e9
 	for vs in [Vector2(1280, 720), Vector2(1560, 720), Vector2(1600, 720), Vector2(1280, 960)]:
 		ls.view_size_override = vs
 		for wi in ls.WORLDS.size():
@@ -1427,6 +1428,8 @@ func _level_select_layout_checks(ls: Control) -> void:
 			var screen := Rect2(Vector2.ZERO, vs)
 			var medals: Array = r.medals
 			var labels: Array = r.labels
+			_check(float(r.title_w) <= r.banner.size.x - 24.0, "layout %s: world title wider than its banner (%d > %d)" % [tag, int(r.title_w), int(r.banner.size.x - 24.0)])
+			max_title = maxf(max_title, float(r.title_w) - r.banner.size.x)
 			_check(medals.size() > 0, "layout %s: no medals" % tag)
 			for k in medals.size():
 				var m: Rect2 = medals[k]
@@ -1460,7 +1463,7 @@ func _level_select_layout_checks(ls: Control) -> void:
 	ls.world = 0
 	ls._rebuild()
 	await get_tree().process_frame
-	print("LEVEL SELECT layout OK: min medal-chevron gap %d px, min medal-edge %d px, min label-dots gap %d px (16:9, 19.5:9, 20:9, 4:3)" % [int(min_chev), int(min_edge), int(min_dots)])
+	print("LEVEL SELECT layout OK: min medal-chevron gap %d px, min medal-edge %d px, min label-dots gap %d px, widest title vs banner %d px (16:9, 19.5:9, 20:9, 4:3)" % [int(min_chev), int(min_edge), int(min_dots), int(max_title)])
 
 
 func _level_select_swipe_checks(ls: Control) -> void:

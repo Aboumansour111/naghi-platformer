@@ -1,5 +1,5 @@
 extends "res://scripts/level.gd"
-## Level 18 "قلعه بابک" (world 5 finale). New idea: the VERTICAL CLIMB - the camera follows Naghi up
+## Level 18 "ارسباران" (shown name since v0.6.1; Babak castle in the Arasbaran hills; world 5 finale). New idea: the VERTICAL CLIMB - the camera follows Naghi up
 ## the castle (it may rise above the usual sky line, CAM_TOP) - and the BOSS: the old ram of the
 ## castle (scripts/boss_ram.gd: paces the courtyard, scrapes the ground 0.9 s, charges into the wall
 ## and stands dazed; three stomps on its head and it gives up and the stone gate drops).
@@ -21,7 +21,7 @@ func _setup() -> void:
 	FAR_Y = 0.0                                     # keep the dome top in frame
 	FAR_BG2 = [6800.0, "res://assets/bg/bg_far_babak.jpg"]   # then Babak castle on its ridge (the climb)
 	MID_TINT = Color(1, 1, 1, 0)   # v0.6 polish: no ghosted green Mazandaran village layer here
-	START_TOAST = "مرحلهٔ ۱۸ — قلعه بابک. برو بالا!"
+	START_TOAST = "مرحلهٔ ۱۸ — ارسباران. برو بالا!"
 	GOAL_SPRITE = "res://assets/sprites/camper.png"
 	CRATE_TEX = "res://assets/sprites/stone_block.png"
 	BOSS_SCRIPT = "res://scripts/boss_ram.gd"
