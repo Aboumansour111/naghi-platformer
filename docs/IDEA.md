@@ -300,7 +300,7 @@ you go down into for coins and a reward."
 - Level 12 «کاپادوکیا»: HOT-AIR BALLOONS (`BALLOONS [x, top_low, top_high]`): stand in the basket -> burner on, rises 130 px/s; off -> sinks 60 px/s. They lead to optional high shelves (coins, tea, souvenir). Gusts + crows + gulls below. Goal: cream Paykan with a carpet on the roof.
 - Collection hook: one hidden SOUVENIR per Turkey level (`SOUVENIR [x, y, sprite, name]`), saved forever in `progress.cfg [souvenirs]`; menu shows «سوغاتی: n از ۲»; a collected one stays visible but faded.
 - Bug fixed (v0.3.1, 9469899): pressed into a crate/wall the anim flipped run/idle every tick (requested vx 0 <-> 46) = the visible "hop/lag" at obstacles. Anim, run cycle and run dust now use `get_real_velocity()`.
-- Menu: 12 levels = two rows of 6; hint text no longer says "Aristo's bus".
+- Menu (at v0.4.0): the level cards sat in two rows of 6 in the main menu; hint text no longer says "Aristo's bus". Superseded: since v0.5.1 levels live on a separate painted level-select page per world (`scripts/level_select.gd`), and since v0.5.2 you swipe between the world pages (see v0.5.2).
 - Not yet phone-tested: gull strafe fairness, balloon feel.
 
 
