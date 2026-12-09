@@ -4,8 +4,10 @@
 A warm, funny 2D side-scrolling platformer in the spirit of classic Super Mario, set in a
 green Mazandaran village at sunset. The hero **Naghi** — curly grey-black hair, thick
 eyebrows, a big dark mustache, slim athletic build, red wrestling singlet with
-"N.Mamooli" on the chest and black wrestling shoes — runs, jumps and stomps his way to his
-cousin's blue pickup truck.
+"N.Mamooli" on the chest and black wrestling shoes — runs, jumps and stomps his way to Arastoo's camper bus
+(the goal of every level since v0.1.3c; it was a blue pickup truck before).
+The display name will change (owner picks a new one) and the look/catchphrases will move a little
+further away from the TV series.
 
 ## Look (approved)
 - Painted, semi-realistic stylized cartoon; warm sunset light; premium mobile look.
@@ -39,7 +41,9 @@ cousin's blue pickup truck.
 ## Tech
 - Godot 4.3 (GDScript), GL Compatibility renderer, 1280×720 canvas_items/expand, landscape.
 - Level is data-driven (tables at the top of `scripts/level.gd`).
-- Offline, no ads, no internet permission. Package `ir.mamooli.naghi`, v0.1.3 (code 4).
+- Offline, no ads, no internet permission (yet: see the release plan below). Package `ir.mamooli.naghi`,
+  v0.2.0 (code 5). Adaptive launcher icon (transparent foreground + orange sunburst background, 432 px)
+  and an orange boot splash since 74f9bb7.
 - UI font: Vazirmatn (OFL) — Persian shaping/RTL via Godot's TextServerAdvanced.
 
 ## Audio (v0.1.1)
@@ -232,7 +236,33 @@ finale (Hayashida's kishōtenketsu structure); 95–99 coins, 2 secrets, 1 risky
   was bigger than a goose (−25%), an empty saved best entry crashed the menu.
 - CI can also export a release APK signed with the owner's keystore from GitHub Secrets (README).
 
+## project.godot explained
+`project.godot` is the engine configuration file Godot reads first (INI style, `config_version=5` = Godot 4).
+- `[application]`: `config/name` is the ONLY place the display name lives (menu title via `Game.title()`,
+  Android label because `package/name` in export_presets.cfg is empty). `config/version` feeds the menu's
+  version label. `run/main_scene` = the main menu. `boot_splash/*` = the orange splash Godot shows while
+  loading (`bg_color` orange, `image` assets/ui/splash.png, not full-size, filtered). `config/icon` = desktop/editor icon.
+- `[autoload]`: `Game` (scripts/game.gd) is a global singleton: progress, levels, audio, UI helpers, test hooks.
+- `[display]`: 1280×720 design size, `canvas_items` + `expand` stretch (wider phones see more, nothing is cut),
+  `orientation=4` = sensor landscape, vsync on.
+- `[gui]`: default font Vazirmatn Bold (Persian shaping); `[internationalization]` bundles the ICU data
+  TextServerAdvanced needs for RTL/Persian on Android.
+- `[input_devices]`: mouse clicks emulate touch so desktop testing works with the touch buttons.
+- `[physics]`: 60 ticks/s, at most 4 catch-up steps per frame, jitter fix off and physics interpolation on
+  (smooth motion on 90/120 Hz screens, see v0.1.1–0.1.3 notes).
+- `[rendering]`: GL Compatibility renderer on desktop and mobile (widest Android support), ETC2/ASTC
+  texture compression for Android, linear texture filter, sky-blue clear colour.
+
+## Release plan (approved by the owner, not built yet)
+- First release: 12 levels in three worlds (North, Road, Tehran), each world ending with a boss; more via updates.
+  Levels 1–7 exist; 8–12 still to build (the worlds will be regrouped when they are).
+- Monetisation: levels 1–4 free; one in-app purchase (Cafe Bazaar / Myket) unlocks the whole game; an optional
+  rewarded ad (Tapsell) for an extra heart. Never a forced ad.
+- New name + a professional Persian wordmark logo for the menu and splash (name from the owner).
+- Release APK needs the signing Secrets (RELEASE_KEYSTORE_BASE64/USER/PASSWORD), not set yet.
+
 ## Future ideas (not built yet)
-- More levels (8+): Tehran rooftops, a wedding; boss = rival باجناق.
-- Wrestling-move special (grab & throw a goose), collectible "junk treasures".
-- Save progress, level select, settings (sound/music toggles), haptics.
+- Real-phone feedback pass for levels 4–7 (crow dive fairness, level-5 boats/waves, 16 s tunnel, boss difficulty).
+- Collectible "junk treasures" (گنج‌های خرت‌وپرت), a third enemy type, levels 8–12, a wedding / rooftops level,
+  a rival باجناق boss, a wrestling-move special (grab & throw a goose), more run frames for Naghi.
+- Done since this list was first written: save progress, level select, sound/music toggles, haptics, crow enemy, boss.

@@ -7,11 +7,11 @@
 ## مخزن
 - GitHub خصوصی: `Aboumansour111/naghi-platformer`، شاخهٔ `main`.
 - بعد از هر قدم معنادار commit کن و در **همهٔ** commitها `docs/IDEA.md` و همین فایل را به‌روز نگه دار.
-- CI (`.github/workflows/build.yml`) با هر push اجرا می‌شود: دانلود Godot 4.3 و قالب‌های اندروید ← import ← تست دود (smoke) هدلس ← اسکرین‌شات با xvfb ← ساخت keystore دیباگ ← خروجی APK دیباگ ← آپلود artifact (`naghi-0.1.3-debug-apk` و `screenshots`).
+- CI (`.github/workflows/build.yml`) با هر push اجرا می‌شود: دانلود Godot 4.3 و قالب‌های اندروید ← import ← تست دود (smoke) هدلس ← اسکرین‌شات با xvfb ← ساخت keystore دیباگ ← خروجی APK دیباگ ← آپلود artifact (`naghi-0.2.0-debug-apk` و `screenshots`).
 
 ## ساختار
 - `project.godot` — Godot 4.3، رندرر GL Compatibility، ۱۲۸۰×۷۲۰، `canvas_items`/`expand`، افقی، فونت Vazirmatn، autoload `Game`.
-- `export_presets.cfg` — پریست Android: پکیج `ir.mamooli.naghi`، نسخه 0.1.3 (code 4)، بدون مجوز اینترنت، فقط مجوز VIBRATE، arm64 + armv7، بدون gradle.
+- `export_presets.cfg` — پریست Android: پکیج `ir.mamooli.naghi`، نسخه 0.2.0 (code 5)، آیکون تطبیقی (`assets/ui/icon_fg_432.png` شفاف + `assets/ui/icon_bg_432.png` آفتاب‌پرتوی نارنجی، `icon.png` ۱۹۲)، بدون مجوز اینترنت، فقط مجوز VIBRATE، arm64 + armv7، بدون gradle.
 - `scenes/main_menu.tscn`, `scenes/level.tscn`, `scenes/level2.tscn` — فقط گره ریشه + اسکریپت؛ بقیه با کد ساخته می‌شود.
 - `scripts/game.gd` — autoload: `current_level`، `LEVEL_COUNT=7`، `unlocked` (ذخیره در `user://progress.cfg`)، `goto_level(n)`، InputMap، صدا (SFX + موسیقی حلقه‌ای)، اعداد فارسی (`fa`)، سازندهٔ لیبل/دکمه/پنل، تغییر صحنه، قلاب تست (`-- --smoke` و `-- --shots=DIR`).
 - `scripts/main_menu.gd` — منوی اصلی (عنوان «نقی معمولی»، دکمهٔ «بزن بریم!» = مرحلهٔ ۱، دکمهٔ «مرحلهٔ ۲: شالیزار» بعد از باز شدن، شمارهٔ نسخه از project.godot).
@@ -82,6 +82,17 @@
 - تست: برای هر مرحله تست مستقیم مکانیک تازه + پرش چاله‌ها + ربات تا اتوبوس؛ `-- --smoke --only=N` برای یک مرحله. تایم‌اوت CI ۷۲۰ ثانیه.
 - CI: اگر Secrets انتشار باشد APK release هم می‌سازد (README).
 
+## بعد از 0.2.0
+- **آیکون تازه** (کامیت 74f9bb7): پیش‌زمینهٔ شفاف + پس‌زمینهٔ نارنجی، `icon.png` ۱۹۲، اسپلش نارنجی (`boot_splash` در project.godot: `Color(0.93, 0.55, 0.2)`، `assets/ui/splash.png`). نسخهٔ ۵۱۲ برای صفحهٔ فروشگاه بیرون از ریپوست. `assets/ui/icon_432.png` قدیمی دیگر استفاده نمی‌شود.
+- **مستندات:** در IDEA.md بخش «project.godot explained»، «Release plan» و Future ideas تازه شد؛ توضیح project.godot به‌روز.
+- محیط Hark: سندباکس aarch64 است؛ Godot 4.3 نسخهٔ `linux.arm64` لازم است (x86_64 اجرا نمی‌شود). پوش با `/workspace/work/naghi_push.py <root> "<msg>" <head_prefix> <files…>`.
+
+## برنامهٔ تأییدشده (به ترتیب)
+1. اسم تازه (از صاحب بازی) در `application/config/name`، منو، README و برچسب اندروید + لوگوی نوشتاری فارسی برای منو و اسپلش؛ ظاهر و تکیه‌کلام‌ها کمی از سریال فاصله بگیرند.
+2. بازخورد گوشی واقعی: قایق‌های مرحلهٔ ۵، شیرجهٔ کلاغ، تونل ۱۶ ثانیه، باس.
+3. جمع‌کردنی «گنج‌های خرت‌وپرت»، دشمن سوم، مرحله‌های ۸ تا ۱۲ (انتشار اول: ۱۲ مرحله در سه دنیا شمال/جاده/تهران، هر دنیا یک باس).
+4. درآمد: ۴ مرحلهٔ اول رایگان + یک خرید کافه‌بازار/مایکت + تبلیغ جایزه‌دار اختیاری تپسل (قلب اضافه)؛ بدون تبلیغ اجباری.
+
 ## باقی‌مانده (نسخهٔ بعد)
 1. تست مرحله‌های ۴ تا ۷ روی گوشی واقعی (انصاف شیرجهٔ کلاغ، موج‌ها، ۱۶ ثانیهٔ تونل، سختی باس).
 2. keystore انتشار: صاحب بازی باید Secrets را در گیت‌هاب بگذارد (README)؛ بعد APK release خودکار ساخته می‌شود.
@@ -103,6 +114,6 @@
 
 ## روش ساخت
 - محلی: Godot 4.3 → پوشه را باز کن → F5. تست: `godot --headless --path . -- --smoke`.
-- APK: هر push به main → تب Actions → artifact `naghi-0.1.3-debug-apk` (شامل هر دو مرحله).
+- APK: هر push به main → تب Actions → artifact `naghi-0.2.0-debug-apk` (همهٔ ۷ مرحله).
 - اگر از API گیت‌هاب push می‌کنی (Git Data API)، معمولاً رویداد push خودش CI را اجرا می‌کند؛ اگر اجرا نشد workflow را با `workflow_dispatch` دستی بزن (هر دو با هم = دو اجرای تکراری).
 - افکت‌ها: `python3 tools/synth.py` (numpy + ffmpeg). موسیقی: `python3 tools/folk_music.py`؛ بررسی: `python3 tools/analyze_music.py assets/audio/music.ogg`.
