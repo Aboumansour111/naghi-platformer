@@ -279,9 +279,9 @@ you go down into for coins and a reward."
 - `[rendering]`: GL Compatibility renderer on desktop and mobile (widest Android support), ETC2/ASTC
   texture compression for Android, linear texture filter, sky-blue clear colour.
 
-## Release plan (approved by the owner, not built yet)
+## Release plan (approved by the owner; content done, store steps not yet)
 - First release: 12 levels in three worlds (North, Road, Tehran), each world ending with a boss; more via updates.
-  Levels 1–10 exist (8–10 = world 2 "the road" start); 11–12 still to build (the worlds will be regrouped when they are).
+  All 12 levels exist (v0.4.0): 1–7 north + Tehran, 8–10 the road, 11–12 Turkey. Still to do: name, IAP gate, store listing.
 - Monetisation: levels 1–4 free; one in-app purchase (Cafe Bazaar / Myket) unlocks the whole game; an optional
   rewarded ad (Tapsell) for an extra heart. Never a forced ad.
 - New name + a professional Persian wordmark logo for the menu and splash (name from the owner).
@@ -289,9 +289,9 @@ you go down into for coins and a reward."
 
 ## Future ideas (not built yet)
 - Real-phone feedback pass for levels 4–7 (crow dive fairness, level-5 boats/waves, 16 s tunnel, boss difficulty).
-- Collectible "junk treasures" (گنج‌های خرت‌وپرت), a third enemy type, levels 8–12, a wedding / rooftops level,
+- Collectible "junk treasures" (گنج‌های خرت‌وپرت) for worlds 1–2 (Turkey has souvenirs), a wedding / rooftops level,
   a rival باجناق boss, a wrestling-move special (grab & throw a goose), more run frames for Naghi.
-- Done since this list was first written: save progress, level select, sound/music toggles, haptics, crow enemy, boss.
+- Done since this list was first written: save progress, level select, sound/music toggles, haptics, crow enemy, boss, third enemy (gull), levels 8–12, souvenirs.
 
 
 ## v0.4.0 — world 3 "Turkey" (levels 11–12), seagulls, balloons, souvenirs (owner request 2026-12-09)

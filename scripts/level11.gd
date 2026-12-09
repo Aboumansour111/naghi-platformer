@@ -16,6 +16,7 @@ func _setup() -> void:
 	GOAL_SPRITE = "res://assets/sprites/goal_tourbus.png"
 	PIT_WATER = true
 	GROUND = [[0, 3000], [3450, 5600], [6050, 8200], [8430, 10400], [10630, 13000]]
+	# [x, y, patrol_half_width] - the 3rd value is how far it patrols, NOT its speed (speed = crow SPEED)
 	GULLS = [[1900, 330, 200.0],                  # teach: alone on the quay
 		[4600, 320, 220.0],                       # far quay after ferry 1
 		[7000, 330, 200.0], [7700, 300, 180.0],   # Galata: two of them

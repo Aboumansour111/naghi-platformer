@@ -56,7 +56,7 @@ jobs:
       - name: Smoke test (headless)
         run: |
           set -o pipefail
-          timeout 720 godot --headless --path . -- --smoke 2>&1 | tee smoke.log
+          timeout 1200 godot --headless --path . -- --smoke 2>&1 | tee smoke.log
           if grep -E "SCRIPT ERROR|Parse Error|Failed to load script|SMOKE CHECK FAILED" smoke.log; then echo "::error::script errors in smoke test"; exit 1; fi
           grep -q "SMOKE OK" smoke.log
 

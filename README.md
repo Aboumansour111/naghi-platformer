@@ -9,6 +9,11 @@ unlocked by finishing the one before:
 5. «ساحل خزر» Caspian shore — surf waves to jump, fishing boats over the sea
 6. «جادهٔ چالوس، شب» Chalus road at night — rhythm rock falls, a timed lantern tunnel
 7. «تهران» Tehran finale — every mechanic once, then the big goose boss (3 stomps)
+8. «جادهٔ هراز» Haraz road — rhythmic mountain gusts, falling rocks, a warp pipe to a bonus cellar
+9. «کویر» desert highway — oil slicks, traffic (dodge it or ride its roof)
+10. «اتوبان» motorway works — construction lifts, wind + oil + traffic once each
+11. «استانبول» Istanbul — seagulls (third enemy: flat strafe at head height), Bosphorus ferries, souvenir
+12. «کاپادوکیا» Cappadocia — hot-air balloons that rise while you stand in them, souvenir
 
 Level design notes, sources and the bot measurements per level: `docs/LEVEL_DESIGN.md`.
 
