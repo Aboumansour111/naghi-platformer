@@ -74,7 +74,7 @@ func _ready() -> void:
 	# v0.2: up to 4 cards per row (7 levels = two rows), centred
 	var row := GridContainer.new()
 	row.name = "LevelRow"
-	row.columns = 6 if Game.LEVEL_COUNT > 10 else 5 if Game.LEVEL_COUNT > 8 else mini(4, Game.LEVEL_COUNT)  # v0.3: 10 levels = two rows of 5
+	row.columns = 7 if Game.LEVEL_COUNT > 12 else 6 if Game.LEVEL_COUNT > 10 else 5 if Game.LEVEL_COUNT > 8 else mini(4, Game.LEVEL_COUNT)  # v0.3: 10 levels = two rows of 5
 	row.add_theme_constant_override("h_separation", 12)
 	row.add_theme_constant_override("v_separation", 4)
 	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -84,7 +84,7 @@ func _ready() -> void:
 		card.add_theme_constant_override("separation", 2)
 		row.add_child(card)
 		var open := Game.UNLOCK_ALL_FOR_TESTING or Game.unlocked >= n
-		var lb := Game.make_button("%s. %s" % [Game.fa(n), Game.LEVEL_NAMES.get(n, "")] if open else "قفل", Vector2(142, 58) if Game.LEVEL_COUNT > 10 else Vector2(152, 62) if Game.LEVEL_COUNT > 8 else Vector2(180, 66))
+		var lb := Game.make_button("%s. %s" % [Game.fa(n), Game.LEVEL_NAMES.get(n, "")] if open else "قفل", Vector2(128, 56) if Game.LEVEL_COUNT > 12 else Vector2(142, 58) if Game.LEVEL_COUNT > 10 else Vector2(152, 62) if Game.LEVEL_COUNT > 8 else Vector2(180, 66))
 		lb.name = "Level%dButton" % n
 		if open:
 			lb.pressed.connect(func(): Game.goto_level(n))

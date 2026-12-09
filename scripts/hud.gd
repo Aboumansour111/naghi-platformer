@@ -11,6 +11,8 @@ var toast: Label
 var btn_left: TouchScreenButton
 var btn_right: TouchScreenButton
 var btn_jump: TouchScreenButton
+var btn_shoot: TouchScreenButton
+var ammo_label: Label
 var btn_down: TouchScreenButton  # v0.3: only shown while standing on a warp pipe
 var pause_btn: TextureButton
 var pause_layer: Control
@@ -87,6 +89,19 @@ func _ready() -> void:
 	btn_down.name = "DownButton"
 	btn_down.rotation = -PI / 2.0
 	btn_down.visible = false
+	btn_shoot = _touch("res://assets/ui/btn_jump.png", "shoot")   # v0.5: only while armed
+	btn_shoot.name = "ShootButton"
+	btn_shoot.scale = Vector2(0.8, 0.8)
+	btn_shoot.passby_press = false
+	btn_shoot.visible = false
+	var gun := Sprite2D.new()
+	gun.texture = load("res://assets/sprites/blaster.png")
+	gun.position = Vector2(95, 95)
+	gun.scale = Vector2(1.3, 1.3)
+	btn_shoot.add_child(gun)
+	ammo_label = Game.make_label("", 30, Color(1, 0.95, 0.7), 5)
+	ammo_label.position = Vector2(150, 150)
+	btn_shoot.add_child(ammo_label)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 
@@ -115,6 +130,7 @@ func _layout() -> void:
 	btn_left.position = Vector2(36, s.y - 186)
 	btn_right.position = Vector2(220, s.y - 186)
 	btn_jump.position = Vector2(s.x - 216, s.y - 210)
+	btn_shoot.position = Vector2(s.x - 420, s.y - 190)
 	btn_down.position = Vector2(s.x - 400, s.y - 20)  # rotated -90 deg: arrow points down
 
 
@@ -155,6 +171,11 @@ func show_toast(text: String, color := Color(1, 0.9, 0.4)) -> void:
 	tw.parallel().tween_property(toast, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(1.1)
 	tw.tween_property(toast, "modulate:a", 0.0, 0.35)
+
+
+func set_ammo(n: int) -> void:
+	btn_shoot.visible = n > 0
+	ammo_label.text = Game.fa(n)
 
 
 func set_down_visible(v: bool) -> void:

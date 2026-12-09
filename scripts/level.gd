@@ -9,6 +9,7 @@ const GooseScript = preload("res://scripts/goose.gd")
 const HudScript = preload("res://scripts/hud.gd")
 const CrowScript = preload("res://scripts/crow.gd")
 const GullScript = preload("res://scripts/gull.gd")
+const GoonScript = preload("res://scripts/goon.gd")
 const BossScript = preload("res://scripts/boss_goose.gd")
 
 const GY := 600.0             # ground walking surface (y)
@@ -105,6 +106,13 @@ var GULLS: Array = []
 var BALLOONS: Array = []
 ## the level's hidden souvenir [x, y, sprite_path, name] (one per Turkey level, kept forever)
 var SOUVENIR: Array = []
+## v0.5 world 4 (Syria): henchmen [x, "chase", x_trigger] or [x, "shoot", period_s]
+var GOONS: Array = []
+## blaster pickups [x, y]: +AMMO_PACK cork shots; a fire button shows while you have any
+var BLASTERS: Array = []
+const AMMO_PACK := 12
+var ammo := 0
+var shots_fired := 0
 var _balloons: Array = []     # [{body, low, high, x}]
 var souvenir_got := false
 var in_room := -1
@@ -232,6 +240,19 @@ func _ready() -> void:
 	player.camera.limit_right = int(LEVEL_END)
 	player.hurt.connect(_on_player_hurt)
 	player.died.connect(_on_player_died)
+	for gd in GOONS:
+		var go := GoonScript.new()
+		go.position = Vector2(gd[0], GY)
+		go.mode = gd[1]
+		if gd[1] == "chase":
+			go.x_trigger = gd[2]
+		else:
+			go.period = gd[2]
+		go.player = player
+		go.level = self
+		_world.add_child(go)
+	for bl in BLASTERS:
+		_add_blaster(Vector2(bl[0], bl[1]))
 	for gl in GULLS:
 		var gu := GullScript.new()
 		gu.position = Vector2(gl[0], gl[1])
@@ -841,6 +862,8 @@ func _physics_process(_delta: float) -> void:
 		_tick_timed(_delta)
 	_tick_v03()
 	_tick_balloons(_delta)
+	if ammo > 0 and player.controls_enabled and Input.is_action_just_pressed("shoot"):
+		fire_blaster()
 	if MUD.is_empty():
 		return
 	var mul := 1.0
@@ -1905,3 +1928,85 @@ func _add_souvenir() -> void:
 		hud.show_toast(("سوغاتی پیدا شد: %s! (%s از ۲)" % [SOUVENIR[3], Game.fa(Game.souvenirs.size())]) if first else "سوغاتی رو قبلاً داشتی، ایشه!", Color(0.7, 0.9, 1.0))
 		Effects.burst(_fx, a.position, Color(0.6, 0.85, 1.0), 30, 340.0, 0.8, 1.2, 100.0)
 		a.queue_free())
+
+
+# ------------------------------------------------------------------ v0.5: blaster (cork shots)
+
+func _add_blaster(pos: Vector2) -> void:
+	var a := Area2D.new()
+	a.position = pos
+	a.add_to_group("blasters")
+	a.collision_layer = 0
+	a.collision_mask = 2
+	var cs := CollisionShape2D.new()
+	var c := CircleShape2D.new()
+	c.radius = 40
+	cs.shape = c
+	a.add_child(cs)
+	var glow := Sprite2D.new()
+	glow.texture = Effects.glow_texture(Color(1.0, 0.6, 0.2))
+	glow.scale = Vector2(2.4, 2.4)
+	a.add_child(glow)
+	var spr := Sprite2D.new()
+	spr.texture = load("res://assets/sprites/blaster.png")
+	a.add_child(spr)
+	_world.add_child(a)
+	var tw := a.create_tween().set_loops()
+	tw.tween_property(spr, "position:y", -8.0, 0.6).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(spr, "position:y", 0.0, 0.6).set_trans(Tween.TRANS_SINE)
+	a.body_entered.connect(func(b):
+		if b != player:
+			return
+		ammo += AMMO_PACK
+		hud.set_ammo(ammo)
+		hud.show_toast("تفنگ پنبه‌ای! دکمهٔ تفنگ رو بزن", Color(1.0, 0.8, 0.4))
+		Game.play_sfx("powerup", 0.0, -2.0, 1.1)
+		a.queue_free())
+
+
+## A cork shot flies the way Naghi faces; it knocks out henchmen and birds (not geese).
+func fire_blaster() -> void:
+	if ammo <= 0:
+		return
+	ammo -= 1
+	shots_fired += 1
+	hud.set_ammo(ammo)
+	Game.play_sfx("jump", 0.05, -4.0, 2.2)
+	var dir := -1.0 if player.sprite.flip_h else 1.0
+	var s := Area2D.new()
+	s.add_to_group("player_shots")
+	s.collision_layer = 0
+	s.collision_mask = 0
+	var cs := CollisionShape2D.new()
+	var c := CircleShape2D.new()
+	c.radius = 14
+	cs.shape = c
+	s.add_child(cs)
+	var dot := Polygon2D.new()
+	dot.polygon = PackedVector2Array([Vector2(-14, -6), Vector2(10, -8), Vector2(14, 0), Vector2(10, 8), Vector2(-14, 6)])
+	dot.color = Color(0.95, 0.8, 0.5)
+	dot.scale = Vector2(dir, 1)
+	s.add_child(dot)
+	s.position = player.global_position + Vector2(dir * 50.0, -60.0)
+	_world.add_child(s)
+	var start_x := s.position.x
+	var hit_check := func():
+		for g in get_tree().get_nodes_in_group("goons") + get_tree().get_nodes_in_group("crows") + get_tree().get_nodes_in_group("gulls"):
+			if g.dead:
+				continue
+			var gp: Vector2 = g.global_position + (Vector2(0, -70) if g.is_in_group("goons") else Vector2.ZERO)
+			if absf(gp.x - s.position.x) < 50.0 and absf(gp.y - s.position.y) < 75.0:
+				if g.is_in_group("goons") and g.dizzy > 0.0:
+					continue
+				g.knock_out(null)
+				Effects.burst(_fx, s.position, Color(1.0, 0.85, 0.5), 12, 220.0, 0.4, 0.8, 0.0)
+				s.queue_free()
+				return
+	var tw := s.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.tween_method(func(x: float):
+		if is_instance_valid(s):
+			s.position.x = x
+			hit_check.call(), start_x, start_x + dir * 900.0, 0.9)
+	tw.tween_callback(func():
+		if is_instance_valid(s):
+			s.queue_free())

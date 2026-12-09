@@ -8,9 +8,9 @@ var sfx: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var music_player: AudioStreamPlayer
 var last_result: Dictionary = {}
-const LEVEL_COUNT := 12
+const LEVEL_COUNT := 14
 const LEVEL_NAMES := {1: "روستا", 2: "شالیزار", 3: "بازار", 4: "جنگل", 5: "ساحل خزر", 6: "چالوس شب", 7: "تهران",
-	8: "جادهٔ هراز", 9: "کویر", 10: "اتوبان", 11: "استانبول", 12: "کاپادوکیا"}
+	8: "جادهٔ هراز", 9: "کویر", 10: "اتوبان", 11: "استانبول", 12: "کاپادوکیا", 13: "حلب", 14: "تدمر"}
 const SAVE_PATH := "user://progress.cfg"
 var current_level := 1
 var unlocked := 1
@@ -24,7 +24,7 @@ var daily_active := false       # true while the player is playing today's chall
 var daily_last := ""            # "YYYY-MM-DD" of the last completed daily challenge
 var daily_streak := 0
 var daily_date_override := ""   # tests only
-const DAILY_PAR := {1: 120.0, 2: 70.0, 3: 110.0, 4: 130.0, 5: 130.0, 6: 140.0, 7: 150.0, 8: 130.0, 9: 130.0, 10: 140.0, 11: 140.0, 12: 150.0}  # seconds for the "finish fast" goal
+const DAILY_PAR := {1: 120.0, 2: 70.0, 3: 110.0, 4: 130.0, 5: 130.0, 6: 140.0, 7: 150.0, 8: 130.0, 9: 130.0, 10: 140.0, 11: 140.0, 12: 150.0, 13: 130.0, 14: 150.0}  # seconds for the "finish fast" goal
 var screenshot_mode := false  # set by tests/screenshot tooling to freeze random juice
 # sound settings (saved in user://progress.cfg, section "settings")
 var music_on := true
@@ -87,6 +87,7 @@ func _setup_input() -> void:
 		"move_down": [KEY_DOWN, KEY_S],
 		"jump": [KEY_SPACE, KEY_UP, KEY_W],
 		"pause": [KEY_ESCAPE, KEY_P],
+		"shoot": [KEY_F, KEY_X, KEY_J],
 	}
 	for action in map:
 		if not InputMap.has_action(action):

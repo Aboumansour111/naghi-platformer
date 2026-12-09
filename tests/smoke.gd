@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks}
 			if m.has(n):
 				await m[n].call()
 			await _bot_playthrough(n)
@@ -239,6 +239,9 @@ func _run() -> void:
 	if Game.LEVEL_COUNT >= 12:
 		await _level11_checks()
 		await _level12_checks()
+	if Game.LEVEL_COUNT >= 14:
+		await _level13_checks()
+		await _level14_checks()
 	await _brick_rule_check()
 
 	if shots_dir == "":
@@ -812,6 +815,68 @@ func _level12_checks() -> void:
 		_check(b.global_position.y > y0 - rise + 60.0, "balloon does not sink back")
 	await _finish_level(level, player, 12)
 	await _shot("40_level12_victory")
+
+
+## v0.5 level 13: chasers wake when you pass their trigger and close in when you stop; a stomp
+## makes one dizzy (it gets up again); guards aim and fire corks.
+func _level13_checks() -> void:
+	var level = await _load_level(13)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("41_level13_start")
+	var goons := get_tree().get_nodes_in_group("goons")
+	_check(goons.size() == level.GOONS.size(), "goons missing")
+	var ch: Node2D = goons[0]
+	player.invuln = 60.0
+	_place(player, Vector2(1500, level.GY - 5))
+	await _wait(0.3)
+	_check(ch.chasing, "chaser did not wake")
+	var d0: float = player.global_position.x - ch.global_position.x
+	await _wait(2.0)
+	var d1: float = player.global_position.x - ch.global_position.x
+	print("LEVEL13 chaser gap ", int(d0), " -> ", int(d1))
+	_check(d1 < d0 - 300.0, "chaser does not close in")
+	await _shot("42_level13_chase")
+	ch.knock_out(null)
+	_check(ch.dizzy > 0.0 and not ch.dead, "chaser should be dizzy, not gone")
+	var gd: Node2D = goons[2]
+	_place(player, Vector2(gd.global_position.x - 500, level.GY - 5))
+	await _wait(3.6)
+	print("LEVEL13 guard shots=", gd.shots)
+	_check(gd.shots >= 1, "guard never fired")
+	await _shot("43_level13_guard")
+	player.invuln = 0.0
+	await _finish_level(level, player, 13)
+	await _shot("44_level13_victory")
+
+
+## v0.5 level 14: the blaster pickup gives ammo, a fire button, and a shot knocks out a guard.
+func _level14_checks() -> void:
+	var level = await _load_level(14)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	player.invuln = 60.0
+	_place(player, Vector2(level.BLASTERS[0][0] - 60, level.GY - 5))
+	await _wait(0.6)
+	_check(level.ammo == level.AMMO_PACK, "blaster pickup gave no ammo")
+	_check(level.hud.btn_shoot.visible, "fire button not shown")
+	var gd: Node2D = get_tree().get_nodes_in_group("goons")[0]
+	gd.set_physics_process(false)
+	_place(player, Vector2(gd.global_position.x - 450, level.GY - 5))
+	player.sprite.flip_h = false
+	await _wait(0.3)
+	Input.action_press("shoot")
+	await _wait(0.1)
+	Input.action_release("shoot")
+	await _wait(0.8)
+	print("LEVEL14 ammo=", level.ammo, " guard dead=", gd.dead)
+	_check(gd.dead and level.ammo == level.AMMO_PACK - 1, "cork shot did not knock out the guard")
+	await _shot("45_level14_shot")
+	player.invuln = 0.0
+	await _finish_level(level, player, 14)
+	await _shot("46_level14_victory")
 
 
 ## rule kept since 0.1.1: no brick right above the run-up of a pit (>= 150 px clear before the edge)
