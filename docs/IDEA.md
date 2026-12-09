@@ -281,7 +281,7 @@ you go down into for coins and a reward."
 
 ## Release plan (approved by the owner; content done, store steps not yet)
 - First release: 12 levels in three worlds (North, Road, Tehran), each world ending with a boss; more via updates.
-  All 12 levels exist (v0.4.0): 1–7 north + Tehran, 8–10 the road, 11–12 Turkey. Still to do: name, IAP gate, store listing.
+  14 levels exist (v0.5.0): 1–7 north + Tehran, 8–10 the road, 11–12 Turkey, 13–14 Syria. Still to do: name, IAP gate, store listing.
 - Monetisation: levels 1–4 free; one in-app purchase (Cafe Bazaar / Myket) unlocks the whole game; an optional
   rewarded ad (Tapsell) for an extra heart. Never a forced ad.
 - New name + a professional Persian wordmark logo for the menu and splash (name from the owner).
@@ -302,3 +302,12 @@ you go down into for coins and a reward."
 - Bug fixed (v0.3.1, 9469899): pressed into a crate/wall the anim flipped run/idle every tick (requested vx 0 <-> 46) = the visible "hop/lag" at obstacles. Anim, run cycle and run dust now use `get_real_velocity()`.
 - Menu: 12 levels = two rows of 6; hint text no longer says "Aristo's bus".
 - Not yet phone-tested: gull strafe fairness, balloon feel.
+
+
+## v0.5.0 — world 4 "Syria" (levels 13–14): chase + cork blaster (owner request 2026-12-09)
+- Owner: «یه فصل پایتخت تو سوریه بود... داعشی‌ها دنبالشن... برای فصل‌های پیشرفته‌تر سلاح و تیراندازی».
+- Tone rule (store safety): cartoon henchmen in plain black, goofy faces; NO flags, symbols, writing or religious signs; no blood; knocked-out = dizzy stars. The blaster shoots CORKS.
+- `scripts/goon.gd`: mode "chase" (wakes when you pass x_trigger, runs 320 px/s vs Naghi 390; stomp/shot = dizzy 3 s then up again; if you fall and respawn behind it, it is put 650 px behind you) and mode "shoot" (aims 0.6 s with a squash telegraph, fires a slow cork at hip height 330 px/s; stomp/shot = out for good).
+- Blaster: `BLASTERS [x, y]` pickups (+12 corks); HUD fire button (also F / X / J) only while ammo > 0; a cork flies 900 px the way Naghi faces and knocks out henchmen, crows and gulls (not geese).
+- Level 13 «حلب» (chase + guards, goal Peugeot Pars), Level 14 «تدمر» (blaster, guards, armed chase, goal blue Zamyad pickup).
+- Not phone-tested: chase pressure, fire-button position (left of jump).

@@ -4,8 +4,8 @@ config_version=5
 [application]
 
 config/name="نقی معمولی"
-config/description="Naghi Mamooli - a 2D platformer through northern Iran to Tehran and on to Turkey (12 levels)"
-config/version="0.4.0"
+config/description="Naghi Mamooli - a 2D platformer through northern Iran to Tehran and on to Turkey and Syria (14 levels)"
+config/version="0.5.0"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 boot_splash/bg_color=Color(0.93, 0.55, 0.2, 1)
