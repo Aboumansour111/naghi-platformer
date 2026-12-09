@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 0: _moves_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 0: _moves_checks}
 			if n == 0:
 				await _moves_checks()
 				print("SMOKE ONLY moves ", "OK" if _fail == "" else "FAIL: " + _fail)
@@ -306,6 +306,8 @@ func _run() -> void:
 		await _level20_checks()
 	if Game.LEVEL_COUNT >= 21:
 		await _level21_checks()
+	if Game.LEVEL_COUNT >= 22:
+		await _level22_checks()
 	await _moves_checks()
 	await _brick_rule_check()
 
@@ -693,6 +695,64 @@ func _level21_checks() -> void:
 	player.invuln = 0.0
 	await _finish_level(level, player, 21)
 	await _shot("71_level21_victory")
+
+
+## v0.7 level 22 "اروند": palm-trunk walls, dates souvenir on the tall trunk, the buffalo boss
+## (telegraph, charge, three stomps, the palm gate drops), the camper.
+func _level22_checks() -> void:
+	var level = await _load_level(22)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("72_level22_start")
+	_check(player.skin_prefix() == "suit_" and player.can_dash and player.can_wall_jump, "level 22: suit / moves setup wrong")
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	_check(sv != null, "souvenir missing in level 22")
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 20))
+		await _wait(0.4)
+		_check(level.souvenir_got and Game.souvenirs.has(22), "souvenir 22 not collected")
+	var boss = level.boss
+	_check(boss != null and boss.skin == "buffalo", "buffalo boss missing")
+	if boss:
+		_place(player, Vector2(level.BOSS[0] + 100, level.GY - 5))
+		var saw_tele := false
+		var t := 0.0
+		while t < 5.0 and boss.charges == 0:
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+			player.invuln = 5.0
+			if boss.state == "tele":
+				saw_tele = true
+		print("LEVEL22 boss tele=", saw_tele, " charges=", boss.charges)
+		_check(saw_tele and boss.charges >= 1, "buffalo never telegraphed + charged")
+		if shots_dir != "":
+			var mid_x: float = (float(level.BOSS[0]) + float(level.BOSS[1])) * 0.5
+			var side := 320.0 if boss.global_position.x < mid_x else -320.0
+			_place(player, Vector2(boss.global_position.x + side, level.GY - 5))
+			player.invuln = 5.0
+			for _f in 3:
+				await get_tree().physics_frame
+		await _shot("73_level22_boss")
+		var tries := 0
+		while boss.hits_taken < 3 and tries < 8:
+			tries += 1
+			var before: int = boss.hits_taken
+			await _wait(1.6)
+			_place(player, boss.global_position + Vector2(0, -330))
+			player.velocity = Vector2(0, 300)
+			for f in 50:
+				player.invuln = 5.0
+				await get_tree().physics_frame
+				if boss.hits_taken > before:
+					break
+		print("LEVEL22 boss: hits=", boss.hits_taken, " dead=", boss.dead, " drops=", tries)
+		_check(boss.hits_taken == 3 and boss.dead, "buffalo did not take three stomps")
+		await _wait(2.0)
+		_check(get_tree().get_nodes_in_group("boss_gate").is_empty(), "palm gate did not open")
+	player.invuln = 0.0
+	await _finish_level(level, player, 22)
+	await _shot("74_level22_victory")
 
 
 func _tap_action(action: String, hold := 0.1) -> void:

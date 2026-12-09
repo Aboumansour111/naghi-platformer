@@ -9,6 +9,10 @@ extends CharacterBody2D
 
 signal defeated
 
+## v0.7: level 22 reuses this boss as «گاومیش اروند» (the Arvand water buffalo) with skin "buffalo"
+var skin := "ram"
+var coat := Color(0.92, 0.86, 0.8)
+
 const SCALE := 1.45
 const WALK := 110.0
 const CHARGE := 470.0
@@ -40,9 +44,9 @@ func _ready() -> void:
 	add_to_group("boss")
 	collision_layer = 4
 	collision_mask = 1
-	_tex_walk = load("res://assets/sprites/ram_walk.png")
-	_tex_charge = load("res://assets/sprites/ram_charge.png")
-	_tex_dizzy = load("res://assets/sprites/ram_dizzy.png")
+	_tex_walk = load("res://assets/sprites/%s_walk.png" % skin)
+	_tex_charge = load("res://assets/sprites/%s_charge.png" % skin)
+	_tex_dizzy = load("res://assets/sprites/%s_dizzy.png" % skin)
 	var cs := CollisionShape2D.new()
 	var r := RectangleShape2D.new()
 	r.size = Vector2(150, 120)
@@ -51,7 +55,7 @@ func _ready() -> void:
 	add_child(cs)
 	sprite = Sprite2D.new()
 	sprite.scale = Vector2(SCALE, SCALE)
-	sprite.modulate = Color(0.92, 0.86, 0.8)   # an older, greyer coat than the small rams
+	sprite.modulate = coat   # ram: an older, greyer coat than the small rams
 	_set_tex(_tex_walk)
 	add_child(sprite)
 	area = Area2D.new()

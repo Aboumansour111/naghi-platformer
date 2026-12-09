@@ -153,6 +153,8 @@ var STONE_WALLS: Array = []
 ## v0.7 HANG_WALLS = [[x0, x1, top, bottom]]: masonry hanging from `top` to `bottom` (Naghi walks
 ## under it); with a STONE_WALL beside it, it makes a wall-jump chimney with a safe floor
 var HANG_WALLS: Array = []
+## texture for STONE_WALLS / HANG_WALLS (level 22: palm trunks)
+var WALL_TEX := "res://assets/sprites/stone_block.png"
 ## CHIMNEYS = [[x0, x1, top]]: wall-jump shaft interiors (data only: the bot and the smoke use them)
 var CHIMNEYS: Array = []
 ## v0.7 level 21: AUTO_RUN = Naghi rides the donkey (always runs right; jump + dash only)
@@ -179,6 +181,7 @@ var _hints_done: Dictionary = {}
 var WALL_JUMP := false
 var BOSS_SCRIPT := "res://scripts/boss_goose.gd"
 var BOSS_GATE_TEX := "res://assets/sprites/crate.png"
+var BOSS_SKIN := ""   # v0.7: boss_ram.gd skin (level 22: "buffalo")
 var shots_fired := 0
 var _balloons: Array = []     # [{body, low, high, x}]
 var souvenir_got := false
@@ -1599,6 +1602,9 @@ func _tick_timed(delta: float) -> void:
 
 func _add_boss(amin: float, amax: float) -> void:
 	var b: Node = load(BOSS_SCRIPT).new()
+	if BOSS_SKIN != "":
+		b.skin = BOSS_SKIN
+		b.coat = Color(1, 1, 1)
 	b.position = Vector2(amax - 160.0, GY)
 	b.arena_min = amin
 	b.arena_max = amax
@@ -2405,7 +2411,7 @@ func _add_carpet(x_from: float, x_to: float, top: float, secs: float) -> void:
 func _add_stone_wall(x0: float, x1: float, top: float) -> void:
 	_add_solid(Vector2((x0 + x1) / 2.0, (top + GY + 20.0) / 2.0), Vector2(x1 - x0, GY + 20.0 - top))
 	var spr := Sprite2D.new()
-	spr.texture = load("res://assets/sprites/stone_block.png")
+	spr.texture = load(WALL_TEX)
 	spr.centered = false
 	spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	spr.region_enabled = true
@@ -2514,7 +2520,7 @@ func reset_chasers() -> void:
 func _add_hang_wall(x0: float, x1: float, top: float, bottom: float) -> void:
 	_add_solid(Vector2((x0 + x1) / 2.0, (top + bottom) / 2.0), Vector2(x1 - x0, bottom - top))
 	var spr := Sprite2D.new()
-	spr.texture = load("res://assets/sprites/stone_block.png")
+	spr.texture = load(WALL_TEX)
 	spr.centered = false
 	spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	spr.region_enabled = true

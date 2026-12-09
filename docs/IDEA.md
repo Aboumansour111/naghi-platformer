@@ -453,4 +453,6 @@ you go down into for coins and a reward."
   Khavar. Level 21 «مسجدسلیمان تا آبادان» DONE: oil-country bg, donkey ride (player.set_mount / AUTO_RUN: always
   runs right, sits on donkey, jump + dash only), CHASERS (2 geese + ram at 340 px/s, reset behind on respawn),
   FLARES [[x, period, phase]] (0.8 s sparks warning, 0.9 s short flame that hurts below GY-210, so a jump
-  clears it), oil-pipe platforms, 3 dash gaps, no souvenir, Scania. Next: level 22 «اروند» + buffalo boss.
+  clears it), oil-pipe platforms, 3 dash gaps, no souvenir, Scania. Level 22 «اروند» DONE (world 6 finale): palm groves bg, WALL_TEX palm_trunk.png for trunk chimneys, dash
+  canals, Arvand river boat, dates souvenir on the tall trunk, boss «گاومیش اروند» = boss_ram.gd with
+  skin "buffalo" (BOSS_SKIN), palm-trunk gate, camper goal (goal_camper.png). Next: world-6 page in level select.
