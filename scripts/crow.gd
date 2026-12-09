@@ -57,7 +57,7 @@ func _ready() -> void:
 	area.collision_mask = 2
 	var cs := CollisionShape2D.new()
 	var r := RectangleShape2D.new()
-	r.size = Vector2(80, 54)
+	r.size = Vector2(66, 46)
 	cs.shape = r
 	area.add_child(cs)
 	add_child(area)
