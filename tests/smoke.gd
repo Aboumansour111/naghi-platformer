@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks}
 			if m.has(n):
 				await m[n].call()
 			await _bot_playthrough(n)
@@ -289,6 +289,8 @@ func _run() -> void:
 		await _level16_checks()
 	if Game.LEVEL_COUNT >= 17:
 		await _level17_checks()
+	if Game.LEVEL_COUNT >= 18:
+		await _level18_checks()
 	await _brick_rule_check()
 
 	if shots_dir == "":
@@ -1102,6 +1104,70 @@ func _level17_checks() -> void:
 	player.invuln = 0.0
 	await _finish_level(level, player, 17)
 	await _shot("56_level17_victory")
+
+
+## v0.6 level 18 "قلعه بابک": the camera climbs above the usual sky line on the rampart; the ram
+## boss telegraphs, charges, takes three stomps and the gate drops.
+func _level18_checks() -> void:
+	var level = await _load_level(18)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("57_level18_start")
+	player.invuln = 60.0
+	var rampart: Array = level.STONE_WALLS[level.STONE_WALLS.size() - 1]
+	_place(player, Vector2(float(rampart[0]) + 60.0, float(rampart[2]) - 10.0))
+	await _wait(1.0)
+	print("LEVEL18 rampart hero y=", int(player.global_position.y), " camera y=", int(player.camera.global_position.y), " limit_top=", player.camera.limit_top)
+	_check(player.is_on_floor() and absf(player.global_position.y - float(rampart[2])) < 6.0, "rampart is not solid")
+	_check(player.camera.global_position.y < 100.0 and player.camera.limit_top < 0, "camera does not climb")
+	await _shot("58_level18_rampart")
+	var rr: Array = []
+	for r in get_tree().get_nodes_in_group("rams"):
+		if r.global_position.y < 0.0:
+			rr.append(r)
+	_check(rr.size() == 1, "rampart ram missing")
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	_check(sv != null, "souvenir missing in level 18")
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 20))
+		await _wait(0.4)
+		_check(level.souvenir_got and Game.souvenirs.has(18), "souvenir 18 not collected")
+		await _shot("59_level18_souvenir")
+	var boss = level.boss
+	_check(boss != null and boss.has_method("_end_charge"), "ram boss missing")
+	if boss:
+		_place(player, Vector2(level.BOSS[0] + 100, level.GY - 5))
+		var saw_tele := false
+		var t := 0.0
+		while t < 5.0 and boss.charges == 0:
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+			player.invuln = 5.0
+			if boss.state == "tele":
+				saw_tele = true
+		print("LEVEL18 boss tele=", saw_tele, " charges=", boss.charges)
+		_check(saw_tele and boss.charges >= 1, "ram boss never telegraphed + charged")
+		await _shot("60_level18_boss")
+		var tries := 0
+		while boss.hits_taken < 3 and tries < 8:   # it charges fast: a drop can miss, then try again
+			tries += 1
+			var before: int = boss.hits_taken
+			await _wait(1.6)
+			_place(player, boss.global_position + Vector2(0, -330))
+			player.velocity = Vector2(0, 300)
+			for f in 50:
+				player.invuln = 5.0
+				await get_tree().physics_frame
+				if boss.hits_taken > before:
+					break
+		print("LEVEL18 boss: hits=", boss.hits_taken, " dead=", boss.dead, " drops=", tries)
+		_check(boss.hits_taken == 3 and boss.dead, "ram boss did not take three stomps")
+		await _wait(2.0)
+		_check(get_tree().get_nodes_in_group("boss_gate").is_empty(), "boss gate did not open")
+	player.invuln = 0.0
+	await _finish_level(level, player, 18)
+	await _shot("61_level18_victory")
 
 
 ## rule kept since 0.1.1: no brick right above the run-up of a pit (>= 150 px clear before the edge)

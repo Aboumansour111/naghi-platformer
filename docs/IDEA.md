@@ -377,3 +377,10 @@ you go down into for coins and a reward."
   El-Goli pavilion in its pool, cross-fading (FAR_BG2 at x 3600) into the bazaar's brick vaults/timches.
   Smoke: carpet moved 106 px in 0.9 s carrying Naghi, chandelier swing range 267 px with Naghi staying on its
   crown. Bot 37 s, 34/75, 0 falls (75 coins = the allowed minimum).
+- Level 18 «قلعه بابک»: vertical climb - an 8-step stone staircase (STONE_WALLS, 96 px steps) to the rampart at
+  y = -168, camera limit_top -700 (SKY_TOP fills above the far image), a ram on the rampart (`[x, min, max, y]`),
+  two one-way ledges to the hidden Zanjan keepsake (a closed decorative knife in a glass display box - keepsake
+  only, never usable). Then the courtyard boss «قوچ پیر قلعه» (boss_ram.gd): 0.9 s scrape, charge, dazed at the
+  wall, 3 stomps -> the stone gate drops -> Arastoo's camper. Backdrop: Babak castle on its Arasbaran ridge.
+  Smoke: solid rampart, camera above y 0, rampart ram, souvenir, boss telegraph + charge, 3 stomps (the test
+  retries drops up to 8x because the boss charges fast; 4 needed), gate opens. Bot 77 s, 37/78, 2 falls.
