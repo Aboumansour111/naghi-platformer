@@ -2171,7 +2171,46 @@ func _add_geyser(x: float, period: float, phase: float) -> void:
 		g.texture = Effects.glow_texture(Color(0.85, 0.95, 1.0))
 		g.position = Vector2(0, -60.0 - k * 95.0)
 		g.scale = Vector2(1.5 - k * 0.12, 2.4)
+		g.set_meta("sx", g.scale.x)
 		col.add_child(g)
+	for k in 4:   # v0.6.1 polish: a brighter wobbling core inside the column
+		var core := Sprite2D.new()
+		core.texture = Effects.glow_texture(Color(1.0, 1.0, 1.0))
+		core.position = Vector2(0, -70.0 - k * 100.0)
+		core.scale = Vector2(0.65, 2.0)
+		core.modulate.a = 0.85
+		core.set_meta("sx", 0.65)
+		col.add_child(core)
+	var spray := CPUParticles2D.new()   # droplets spilling off the top of the column
+	spray.name = "Spray"
+	spray.position = Vector2(0, -470)
+	spray.amount = 36
+	spray.lifetime = 1.0
+	spray.direction = Vector2(0, -1)
+	spray.spread = 75.0
+	spray.initial_velocity_min = 120.0
+	spray.initial_velocity_max = 260.0
+	spray.gravity = Vector2(0, 900)
+	spray.scale_amount_min = 4.0
+	spray.scale_amount_max = 8.0
+	spray.color = Color(0.82, 0.94, 1.0, 0.9)
+	spray.emitting = false
+	col.add_child(spray)
+	var splash := CPUParticles2D.new()   # and a splash ring at the vent
+	splash.name = "Splash"
+	splash.position = Vector2(0, 30)
+	splash.amount = 20
+	splash.lifetime = 0.6
+	splash.direction = Vector2(0, -1)
+	splash.spread = 80.0
+	splash.initial_velocity_min = 90.0
+	splash.initial_velocity_max = 180.0
+	splash.gravity = Vector2(0, 700)
+	splash.scale_amount_min = 3.0
+	splash.scale_amount_max = 6.0
+	splash.color = Color(0.85, 0.95, 1.0, 0.85)
+	splash.emitting = false
+	col.add_child(splash)
 	col.visible = false
 	_world.add_child(col)
 	var steam := CPUParticles2D.new()
@@ -2216,7 +2255,20 @@ func _tick_geysers() -> void:
 		var col: Node2D = d.col
 		col.visible = on
 		if on:
-			col.scale = Vector2(1.0 + 0.08 * sin(elapsed * 40.0), 1.0)
+			if not d.erupting:
+				d["t_on"] = elapsed
+			# v0.6.1 polish (looks only): the column shoots up fast, then sways and boils
+			var rise := clampf((elapsed - float(d.get("t_on", elapsed))) / 0.22, 0.12, 1.0)
+			col.scale = Vector2(1.0 + 0.08 * sin(elapsed * 40.0), rise)
+			var j := 0
+			for ch in col.get_children():
+				if ch is Sprite2D:
+					var sx: float = ch.get_meta("sx", 1.0)
+					ch.position.x = sin(elapsed * 9.0 + j * 1.3) * 7.0
+					ch.scale.x = sx * (1.0 + 0.14 * sin(elapsed * 23.0 + j * 2.1))
+					j += 1
+		(col.get_node("Spray") as CPUParticles2D).emitting = on
+		(col.get_node("Splash") as CPUParticles2D).emitting = on
 		if on and not d.erupting and absf(player.global_position.x - float(d.x)) < 900.0:
 			shake(3.0)
 		d.erupting = on
