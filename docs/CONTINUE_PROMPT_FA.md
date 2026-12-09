@@ -13,7 +13,7 @@
 - `project.godot` — Godot 4.3، رندرر GL Compatibility، ۱۲۸۰×۷۲۰، `canvas_items`/`expand`، افقی، فونت Vazirmatn، autoload `Game`.
 - `export_presets.cfg` — پریست Android: پکیج `ir.mamooli.naghi`، نسخه 0.1.3 (code 4)، بدون مجوز اینترنت، فقط مجوز VIBRATE، arm64 + armv7، بدون gradle.
 - `scenes/main_menu.tscn`, `scenes/level.tscn`, `scenes/level2.tscn` — فقط گره ریشه + اسکریپت؛ بقیه با کد ساخته می‌شود.
-- `scripts/game.gd` — autoload: `current_level`، `LEVEL_COUNT=2`، `unlocked` (ذخیره در `user://progress.cfg`)، `goto_level(n)`، InputMap، صدا (SFX + موسیقی حلقه‌ای)، اعداد فارسی (`fa`)، سازندهٔ لیبل/دکمه/پنل، تغییر صحنه، قلاب تست (`-- --smoke` و `-- --shots=DIR`).
+- `scripts/game.gd` — autoload: `current_level`، `LEVEL_COUNT=7`، `unlocked` (ذخیره در `user://progress.cfg`)، `goto_level(n)`، InputMap، صدا (SFX + موسیقی حلقه‌ای)، اعداد فارسی (`fa`)، سازندهٔ لیبل/دکمه/پنل، تغییر صحنه، قلاب تست (`-- --smoke` و `-- --shots=DIR`).
 - `scripts/main_menu.gd` — منوی اصلی (عنوان «نقی معمولی»، دکمهٔ «بزن بریم!» = مرحلهٔ ۱، دکمهٔ «مرحلهٔ ۲: شالیزار» بعد از باز شدن، شمارهٔ نسخه از project.godot).
 - `scripts/level.gd` — مرحلهٔ ۱ «روستای سرسبز»، کاملاً داده‌محور (جدول‌های GROUND/PLATFORMS/PILLARS/CRATES/BRICKS/GEESE/TEA/...). پارالاکس دولایه، سکه‌ها، چای، ایست بازرسی، وانت پایان، لرزش صفحه، ستاره‌ها. جدول‌ها `var` هستند تا مراحل بعد در `_setup()` عوضشان کنند؛ جدول‌های عمومی جدید: `COIN_BRICKS` (آجر طلایی که با ضربه از زیر سکه می‌دهد)، `SECRETS` (بلوک مخفی با درخشش کم‌رنگ)، `MUD` (گِل، سرعت ۵۵٪).
 - `scripts/level2.gd` — مرحلهٔ ۲ «شالیزار»: `extends level.gd`، فقط جدول‌ها را در `_setup()` عوض می‌کند و `_build_coins()` خودش را دارد. پس‌زمینهٔ `assets/bg/bg_far_paddy.jpg`.
@@ -75,9 +75,16 @@
 
 - **0.1.3c (بازخورد صاحب بازی):** اتوبوس کمپر ارسطو جای وانت (camper.png)، نقی ۱۵٪ بزرگ‌تر، رفع گیر کردن به دیوار (برخورد یکپارچهٔ جعبه‌ها و آجرها + _unstick در player.gd)، پل خراب‌شونده در مرحلهٔ ۳، منوی تازه با کارت مرحله‌ها و ستاره‌ها.
 
+## انجام‌شده (v0.2.0، versionCode 5) — دستهٔ مرحله‌های ۴ تا ۷
+- مطالعهٔ طراحی مرحله با منبع در `docs/LEVEL_DESIGN.md` (1-1 ماریو، کیشوتنکتسو، منحنی سختی، رازها، Celeste) + جدول اندازه‌گیری ربات و یادگرفته‌ها.
+- مرحلهٔ ۴ «جنگل هیرکانی» (کلاغ + تختهٔ خراب‌شونده)، ۵ «ساحل خزر» (موج + قایق)، ۶ «جادهٔ چالوس، شب» (سنگ ریتمی + تونل زمان‌دار)، ۷ «تهران» (ترکیب همه + باس غاز گنده). هر کدام `scripts/levelN.gd` + `scenes/levelN.tscn` + `assets/bg/bg_far_*.jpg`.
+- موتور: جدول‌های تازه در level.gd (CROWS، CHECKPOINTS، PIT_WATER، WAVES، BOATS، ROCKS، TUNNELS، TIMED، NIGHT، BOSS)، `scripts/crow.gd`، `scripts/boss_goose.gd`. منو: کارت‌ها ۴تایی در هر ردیف. `LEVEL_COUNT=7`، `LEVEL_NAMES`، `DAILY_PAR` تا ۷.
+- تست: برای هر مرحله تست مستقیم مکانیک تازه + پرش چاله‌ها + ربات تا اتوبوس؛ `-- --smoke --only=N` برای یک مرحله. تایم‌اوت CI ۷۲۰ ثانیه.
+- CI: اگر Secrets انتشار باشد APK release هم می‌سازد (README).
+
 ## باقی‌مانده (نسخهٔ بعد)
-1. دشمن کلاغ (پرواز موجی، با پریدن رویش له می‌شود) — ساخته نشده.
-2. چالش روزانه + streak ساخته شد (Game.daily_challenge / daily_check، دکمهٔ بالا-چپ منو). بعدی: یک بخش زمان‌دار/پرریسک، دشمن کلاغ، keystore انتشار از GitHub Secrets.
+1. تست مرحله‌های ۴ تا ۷ روی گوشی واقعی (انصاف شیرجهٔ کلاغ، موج‌ها، ۱۶ ثانیهٔ تونل، سختی باس).
+2. keystore انتشار: صاحب بازی باید Secrets را در گیت‌هاب بگذارد (README)؛ بعد APK release خودکار ساخته می‌شود.
 3. تست روی گوشی ۶۰ و ۹۰/۱۲۰ هرتز با نمایشگر FPS (نگه داشتن دکمهٔ مکث).
 
 ## محدودیت‌های فعلی (صادقانه)

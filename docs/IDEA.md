@@ -206,7 +206,33 @@ Status: level 2 complete, CI green (bot finishes both levels).
 - Bot time cap raised to 240 s (the bot is clumsy at crate stacks right before pits; real-player pit jumps are
   checked separately).
 
+## v0.2.0 — levels 4 to 7 built as one batch (design notes + sources: docs/LEVEL_DESIGN.md)
+Each level = one new idea taught on safe ground, tested, twisted with an older idea, then a short
+finale (Hayashida's kishōtenketsu structure); 95–99 coins, 2 secrets, 1 risky high route, 3–4 checkpoints.
+- Level 4 «جنگل هیرکانی»: hooded crow (scripts/crow.gd: sine glide at y≈400, 0.55 s hover-and-puff
+  telegraph, dive at where Naghi was, climb back; stomp from above knocks it out, counts in combos) +
+  crumbling plank bridges; risky high plank route over pit 4.
+- Level 5 «ساحل خزر»: PIT_WATER sea, WAVES (foam crest rolls right-to-left over wet sand; hurts only on
+  the sand, jump it), BOATS (moving decks flush with the sand, bobbing hull, reach 20 px past the shore).
+- Level 6 «جادهٔ چالوس، شب»: NIGHT tint, ROCKS on a rhythm (growing shadow 0.8 s → drop → rubble), TUNNELS
+  (dark back wall, low solid ceiling, lamps), TIMED lantern run (16 s; failing costs no heart, instant
+  restart at the mouth), river ferry under risky high planks.
+- Level 7 «تهران»: every mechanic once (awnings, crows, rocks, scaffolding crumble bridge, cart, a 7 s
+  underpass run), then the big goose (scripts/boss_goose.gd: 2.3x, walk / honk / charge / dizzy, 3 stomps,
+  sulks off, the crate gate to the camper drops).
+- Engine (level.gd): CROWS, CHECKPOINTS (respawn only moves forward), PIT_WATER, WAVES, BOATS, ROCKS,
+  TUNNELS, TIMED, NIGHT, BOSS tables. Menu: level cards in a 4-per-row grid, Game.LEVEL_NAMES.
+- Art: crow (3 frames) and 4 far backgrounds (2560×860, seamless) made with the image model on chroma green,
+  keyed + despilled; no real actors, no text.
+- Smoke: per-level direct tests of each new mechanic, every jumpable pit, bot to the camper for all 7
+  levels (waits for boats/carts), BOT SUMMARY line, `--only=N` dev flag. CI smoke timeout 720 s.
+- Bot (time / coins / falls): L4 42 s 59/99 2 · L5 96 s 64/95 8 · L6 59 s 49/96 3 · L7 46 s 47/95 0.
+- Fixes found while testing: sheep bounces landed in pits (pillars moved), boat decks raised 44 px made
+  players overshoot into the sea (now flush), crow stomp missed at fall speed (one-tick tolerance), crow
+  was bigger than a goose (−25%), an empty saved best entry crashed the menu.
+- CI can also export a release APK signed with the owner's keystore from GitHub Secrets (README).
+
 ## Future ideas (not built yet)
-- More levels: rice paddies, the bazaar, Tehran rooftops; boss = rival باجناق.
+- More levels (8+): Tehran rooftops, a wedding; boss = rival باجناق.
 - Wrestling-move special (grab & throw a goose), collectible "junk treasures".
 - Save progress, level select, settings (sound/music toggles), haptics.
