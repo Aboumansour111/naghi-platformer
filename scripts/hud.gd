@@ -11,6 +11,7 @@ var toast: Label
 var btn_left: TouchScreenButton
 var btn_right: TouchScreenButton
 var btn_jump: TouchScreenButton
+var btn_down: TouchScreenButton  # v0.3: only shown while standing on a warp pipe
 var pause_btn: TextureButton
 var pause_layer: Control
 var _pause_down_ms := 0
@@ -82,6 +83,10 @@ func _ready() -> void:
 	btn_right = _touch("res://assets/ui/btn_right.png", "move_right")
 	btn_jump = _touch("res://assets/ui/btn_jump.png", "jump")
 	btn_jump.scale = Vector2(1.15, 1.15)
+	btn_down = _touch("res://assets/ui/btn_left.png", "move_down")
+	btn_down.name = "DownButton"
+	btn_down.rotation = -PI / 2.0
+	btn_down.visible = false
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 
@@ -110,6 +115,7 @@ func _layout() -> void:
 	btn_left.position = Vector2(36, s.y - 186)
 	btn_right.position = Vector2(220, s.y - 186)
 	btn_jump.position = Vector2(s.x - 216, s.y - 210)
+	btn_down.position = Vector2(s.x - 400, s.y - 20)  # rotated -90 deg: arrow points down
 
 
 func set_hearts(n: int) -> void:
@@ -149,6 +155,16 @@ func show_toast(text: String, color := Color(1, 0.9, 0.4)) -> void:
 	tw.parallel().tween_property(toast, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(1.1)
 	tw.tween_property(toast, "modulate:a", 0.0, 0.35)
+
+
+func set_down_visible(v: bool) -> void:
+	if btn_down.visible == v:
+		return
+	btn_down.visible = v
+	if v:
+		btn_down.scale = Vector2(0.6, 0.6)
+		var tw := btn_down.create_tween()
+		tw.tween_property(btn_down, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func set_controls_visible(v: bool) -> void:

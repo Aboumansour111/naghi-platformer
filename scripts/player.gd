@@ -28,6 +28,8 @@ var invuln := 0.0
 var spawn_point := Vector2.ZERO
 var last_hurt := ""  # "hit" or "pit", read by the level for the right catchphrase
 var speed_mul := 1.0  # set by the level (mud)
+var wind := 0.0       # v0.3: horizontal push (px/s) set by the level (mountain gusts)
+var grip := 1.0       # v0.3: ground grip, < 1 on oil slicks (slides)
 var level  # reference to level.gd (for camera shake / effects)
 
 var _coyote := 0.0
@@ -177,12 +179,13 @@ func _physics_process(delta: float) -> void:
 
 	# horizontal
 	var speed := RUN_SPEED * (1.3 if powered > 0.0 else 1.0) * speed_mul
+	var g_mul := grip if on_floor else 1.0
 	if dir != 0.0:
 		var acc := ACCEL_GROUND if on_floor else ACCEL_AIR
-		velocity.x = move_toward(velocity.x, dir * speed, acc * delta)
+		velocity.x = move_toward(velocity.x, dir * speed + wind, acc * g_mul * delta)
 		sprite.flip_h = dir < 0.0
 	else:
-		velocity.x = move_toward(velocity.x, 0.0, (FRICTION if on_floor else ACCEL_AIR * 0.5) * delta)
+		velocity.x = move_toward(velocity.x, wind, (FRICTION if on_floor else ACCEL_AIR * 0.5) * g_mul * delta)
 
 	# vertical
 	var g := GRAVITY_UP if velocity.y < 0.0 else GRAVITY_DOWN

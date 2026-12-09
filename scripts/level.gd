@@ -80,6 +80,26 @@ var timed_left := 0.0
 var timed_fails := 0          # read by the smoke test
 var timed_done: Array = []
 var _timed_label: Label
+# --- v0.3 (levels 8-10) ---------------------------------------------------------------
+## the vehicle waiting at the goal (front faces left, toward the hero)
+var GOAL_SPRITE := "res://assets/sprites/camper.png"
+## warp pipes [x, coins_in_room]: stand on top + press down -> a hidden cellar full of bonus
+## coins and a cinnamon tea (+1 heart); the exit pipe there brings you back next to the pipe.
+var PIPES: Array = []
+## mountain gusts [x_from, x_to, strength_px_s (negative = against you), period_s, phase_s]:
+## the wind blows for the first 55% of each period; streaks show it (and warn 0.6 s before).
+var WINDS: Array = []
+## oil slicks on the road [x_from, x_to]: almost no grip, Naghi slides.
+var OIL: Array = []
+## traffic [x_start, x_end, seconds, sprite_path, delay_s]: a car drives right -> left along the
+## road, again and again. Its side hurts; its roof is a ride.
+var TRAFFIC: Array = []
+## construction lifts = vertical moving one-way platforms [x, top_low, top_high, seconds]
+var LIFTS: Array = []
+var in_room := -1
+var _pipes: Array = []        # [{x, top, room, exit(bool), back_x}]
+var _rooms_x: Array = []      # left x of each bonus room
+var _wind_fx: Array = []      # CPUParticles2D per wind zone
 var FAR_BG := "res://assets/bg/bg_far.jpg"
 var MID_TINT := Color(0.92, 0.95, 1.0)
 var START_TOAST := "برو که رفتیم!"
@@ -170,6 +190,16 @@ func _ready() -> void:
 		_add_rock(r[0], r[1], r[2])
 	for i in TIMED.size():
 		_add_timed(i)
+	for o in OIL:
+		_add_oil(o[0], o[1])
+	for w in WINDS:
+		_add_wind_fx(w)
+	for l in LIFTS:
+		_add_lift(l[0], l[1], l[2], l[3])
+	for tr in TRAFFIC:
+		_add_traffic(tr[0], tr[1], tr[2], tr[3], tr[4])
+	for i in PIPES.size():
+		_add_pipe(PIPES[i][0], i, PIPES[i][1])
 	if CHECKPOINTS.is_empty():
 		CHECKPOINTS = [CHECKPOINT_X]
 	for cx in CHECKPOINTS:
@@ -390,6 +420,8 @@ func _goose_bounds(gx: float) -> Vector2:
 		obst.append([c[0], 48.0])
 	for p in PILLARS:
 		obst.append([p[0], 70.0])
+	for p in PIPES:
+		obst.append([p[0], 66.0])
 	for o in obst:
 		if o[0] < gx:
 			lo = maxf(lo, o[0] + o[1] + 45.0)
@@ -737,7 +769,7 @@ func _arc(pts: Array[Vector2], cx: float, top: float, n: int, step: float) -> vo
 		pts.append(Vector2(cx + t * step, top + t * t * 18.0))
 
 
-func _add_coin(pos: Vector2) -> void:
+func _add_coin(pos: Vector2, bonus := false) -> void:
 	var a := Area2D.new()
 	a.position = pos
 	a.collision_layer = 0
@@ -757,8 +789,12 @@ func _add_coin(pos: Vector2) -> void:
 		if b != player or a.get_meta("taken", false):
 			return
 		a.set_meta("taken", true)
-		coins += 1
-		hud.set_coins(coins)
+		if bonus:   # cellar coins: separate bonus, never part of total / the 75% star
+			bonus_coins += 1
+			hud.set_bonus(bonus_coins)
+		else:
+			coins += 1
+			hud.set_coins(coins)
 		_coin_chime()
 		Effects.burst(_fx, a.position, Color(1.0, 0.86, 0.3), 12, 220.0, 0.45, 0.7, 200.0)
 		var ci := _coin_sprs.find(spr)
@@ -780,6 +816,7 @@ func _physics_process(_delta: float) -> void:
 		_combo = 0
 	if timed_active >= 0:
 		_tick_timed(_delta)
+	_tick_v03()
 	if MUD.is_empty():
 		return
 	var mul := 1.0
@@ -969,7 +1006,7 @@ func _add_checkpoint(cx: float) -> void:
 func _add_goal() -> void:
 	# goal: Arastoo's old camper bus (from the series), door side facing the hero
 	var camper := Sprite2D.new()
-	camper.texture = load("res://assets/sprites/camper.png")
+	camper.texture = load(GOAL_SPRITE)
 	camper.position = Vector2(GOAL_X, GY + 10 - camper.texture.get_height() / 2.0)
 	_world.add_child(camper)
 	var a := Area2D.new()
@@ -1397,3 +1434,364 @@ func _coin_chime() -> void:
 	_coin_run = _coin_run + 1 if now - _coin_last_ms < 450 else 0
 	_coin_last_ms = now
 	Game.play_sfx("coin", 0.01, -3.0, 1.0 + 0.06 * mini(_coin_run, 6))
+
+
+# ------------------------------------------------------------------ v0.3: pipes, wind, oil, traffic, lifts
+
+func _tick_v03() -> void:
+	if finished:
+		hud.set_down_visible(false)
+		return
+	# wind
+	var w := 0.0
+	for i in WINDS.size():
+		var z: Array = WINDS[i]
+		var ph := fmod(elapsed + float(z[4]), float(z[3])) / float(z[3])
+		var on := ph < 0.55
+		var fx: CPUParticles2D = _wind_fx[i]
+		fx.emitting = on or ph > 1.0 - 0.6 / float(z[3])
+		if on and player.global_position.x >= z[0] and player.global_position.x <= z[1]:
+			w = float(z[2]) * clampf(ph / 0.08, 0.0, 1.0)   # quick ramp-in
+	player.wind = w
+	# oil
+	var g := 1.0
+	if player.is_on_floor():
+		for o in OIL:
+			if player.global_position.x >= o[0] and player.global_position.x <= o[1]:
+				g = 0.12
+	player.grip = g
+	# pipes
+	var on_pipe := -1
+	if player.is_on_floor() and player.controls_enabled:
+		for k in _pipes.size():
+			var pp: Dictionary = _pipes[k]
+			if absf(player.global_position.x - pp.x) < 46.0 and absf(player.global_position.y - pp.top) < 10.0:
+				on_pipe = k
+	hud.set_down_visible(on_pipe >= 0)
+	if on_pipe >= 0 and Input.is_action_pressed("move_down"):
+		enter_pipe(on_pipe)
+
+
+func _pipe_visual(x: float, top: float, h: float, flip := false) -> Node2D:
+	# painted iron water main (teal-blue, a little rust), lip on top - an Iranian village pipe
+	var n := Node2D.new()
+	n.position = Vector2(x, top)
+	n.z_index = 6
+	var body_c := Color(0.16, 0.5, 0.56)
+	var dark := Color(0.08, 0.28, 0.33)
+	var body := Polygon2D.new()
+	body.polygon = PackedVector2Array([Vector2(-52, 26), Vector2(52, 26), Vector2(52, h), Vector2(-52, h)])
+	body.vertex_colors = PackedColorArray([body_c.lightened(0.15), dark, dark, body_c.lightened(0.15)])
+	n.add_child(body)
+	var lip := Polygon2D.new()
+	lip.polygon = PackedVector2Array([Vector2(-66, 0), Vector2(66, 0), Vector2(66, 30), Vector2(-66, 30)])
+	lip.vertex_colors = PackedColorArray([body_c.lightened(0.3), body_c.darkened(0.2), body_c.darkened(0.35), body_c.lightened(0.2)])
+	n.add_child(lip)
+	var hi := Line2D.new()
+	hi.points = PackedVector2Array([Vector2(-40, 34), Vector2(-40, h - 6)])
+	hi.width = 8
+	hi.default_color = Color(1, 1, 1, 0.22)
+	n.add_child(hi)
+	var hole := Polygon2D.new()
+	hole.polygon = PackedVector2Array([Vector2(-50, 2), Vector2(50, 2), Vector2(44, 9), Vector2(-44, 9)])
+	hole.color = Color(0.03, 0.05, 0.06)
+	n.add_child(hole)
+	for bx in [-54, 54]:   # bolts
+		var b := Polygon2D.new()
+		b.polygon = PackedVector2Array([Vector2(-4, -4), Vector2(4, -4), Vector2(4, 4), Vector2(-4, 4)])
+		b.color = Color(0.75, 0.75, 0.7)
+		b.position = Vector2(bx * 0.9, 15)
+		n.add_child(b)
+	var rust := Polygon2D.new()
+	rust.polygon = PackedVector2Array([Vector2(10, 50), Vector2(34, 46), Vector2(40, 70), Vector2(16, 78)])
+	rust.color = Color(0.6, 0.3, 0.12, 0.55)
+	n.add_child(rust)
+	if flip:
+		n.scale.y = -1.0
+	_world.add_child(n)
+	return n
+
+
+func _add_pipe(x: float, room: int, n_coins: int) -> void:
+	var h := 150.0
+	var top := GY - h
+	_pipe_visual(x, top, h + 30.0)
+	_add_solid(Vector2(x, GY - h / 2.0), Vector2(132, h))
+	_pipes.append({"x": x, "top": top, "room": room, "exit": false, "back_x": x + 180.0})
+	_build_room(room, n_coins, x + 180.0)
+
+
+## A hidden cellar right of the level (outside the camera limits until you enter it).
+func _build_room(room: int, n_coins: int, back_x: float) -> void:
+	var rx := LEVEL_END + 900.0 + room * 2600.0
+	_rooms_x.append(rx)
+	var w := 1520.0
+	var bg := Polygon2D.new()
+	bg.polygon = PackedVector2Array([Vector2(rx - 800, -400), Vector2(rx + w + 800, -400), Vector2(rx + w + 800, GY + 500), Vector2(rx - 800, GY + 500)])
+	bg.vertex_colors = PackedColorArray([Color(0.18, 0.12, 0.1), Color(0.18, 0.12, 0.1), Color(0.3, 0.2, 0.14), Color(0.3, 0.2, 0.14)])
+	_world.add_child(bg)
+	for row in 7:   # faint brick courses
+		var ln := Line2D.new()
+		ln.points = PackedVector2Array([Vector2(rx - 800, 80 + row * 80), Vector2(rx + w + 800, 80 + row * 80)])
+		ln.width = 3
+		ln.default_color = Color(0, 0, 0, 0.25)
+		_world.add_child(ln)
+	var lamp := Sprite2D.new()   # warm lantern glow
+	lamp.texture = Effects.glow_texture(Color(1.0, 0.75, 0.4))
+	lamp.scale = Vector2(9, 6)
+	lamp.position = Vector2(rx + w / 2.0, 260)
+	lamp.modulate = Color(1, 1, 1, 0.35)
+	_world.add_child(lamp)
+	var floor_v := Polygon2D.new()
+	floor_v.polygon = PackedVector2Array([Vector2(rx - 60, GY), Vector2(rx + w + 60, GY), Vector2(rx + w + 60, GY + 400), Vector2(rx - 60, GY + 400)])
+	floor_v.vertex_colors = PackedColorArray([Color(0.52, 0.36, 0.22), Color(0.52, 0.36, 0.22), Color(0.2, 0.13, 0.08), Color(0.2, 0.13, 0.08)])
+	_world.add_child(floor_v)
+	_add_solid(Vector2(rx + w / 2.0, GY + 100), Vector2(w + 200, 200))
+	_add_solid(Vector2(rx - 40, GY - 400), Vector2(80, 1200))
+	_add_solid(Vector2(rx + w + 40, GY - 400), Vector2(80, 1200))
+	_add_solid(Vector2(rx + w / 2.0, -20), Vector2(w + 200, 80))
+	_pipe_visual(rx + 160, 170, 150.0).rotation = PI   # entry pipe hangs from the ceiling
+	# coins: three arcs + a floor row, all bonus
+	var pts: Array[Vector2] = []
+	var per := maxi(1, n_coins / 4)
+	_arc(pts, rx + 480, GY - 230, per, 70.0)
+	_arc(pts, rx + 860, GY - 330, per, 70.0)
+	for i in per:
+		pts.append(Vector2(rx + 1080 + i * 50, GY - 200))
+	for i in n_coins - pts.size():
+		pts.append(Vector2(rx + 320 + i * 60, GY - 60))
+	for p in pts:
+		_add_coin(p, true)
+	_add_block("res://assets/sprites/bricks.png", Vector2(rx + 860, GY - 140), Vector2(110, 81))
+	_add_heart_tea(Vector2(rx + 860, GY - 240))
+	var exit_x := rx + w - 170.0
+	_pipe_visual(exit_x, GY - 150.0, 180.0)
+	_add_solid(Vector2(exit_x, GY - 75.0), Vector2(132, 150))
+	_pipes.append({"x": exit_x, "top": GY - 150.0, "room": room, "exit": true, "back_x": back_x})
+
+
+func _add_heart_tea(pos: Vector2) -> void:
+	var a := Area2D.new()
+	a.position = pos
+	a.collision_layer = 0
+	a.collision_mask = 2
+	var cs := CollisionShape2D.new()
+	var c := CircleShape2D.new()
+	c.radius = 40
+	cs.shape = c
+	a.add_child(cs)
+	var glow := Sprite2D.new()
+	glow.texture = Effects.glow_texture(Color(1.0, 0.4, 0.45))
+	glow.scale = Vector2(2.6, 2.6)
+	a.add_child(glow)
+	var spr := Sprite2D.new()
+	spr.texture = load("res://assets/sprites/tea.png")
+	spr.modulate = Color(1.0, 0.8, 0.8)
+	a.add_child(spr)
+	_world.add_child(a)
+	var tw := a.create_tween().set_loops()
+	tw.tween_property(spr, "position:y", -10.0, 0.5).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(spr, "position:y", 0.0, 0.5).set_trans(Tween.TRANS_SINE)
+	a.body_entered.connect(func(b):
+		if b != player:
+			return
+		if player.hearts < 3:
+			player.hearts += 1
+			hud.set_hearts(player.hearts)
+			hud.show_toast("چای دارچین! یه قلب برگشت", Color(1.0, 0.6, 0.6))
+		else:
+			bonus_coins += 5
+			hud.set_bonus(bonus_coins)
+			hud.show_toast("چای دارچین! قلبت پره، ۵ سکهٔ جایزه", Color(1.0, 0.8, 0.5))
+		Game.play_sfx("powerup")
+		Effects.burst(_fx, a.position, Color(1.0, 0.5, 0.5), 26, 320.0, 0.7, 1.2, 100.0)
+		a.queue_free())
+
+
+## Slide down a pipe: into its cellar, or (exit pipe) back up next to the entry pipe.
+func enter_pipe(k: int) -> void:
+	var pp: Dictionary = _pipes[k]
+	player.controls_enabled = false
+	player.set_physics_process(false)
+	player.velocity = Vector2.ZERO
+	hud.set_down_visible(false)
+	Game.play_sfx("stomp", 0.0, -6.0, 0.7)
+	player.global_position.x = pp.x
+	var tw := create_tween()
+	tw.tween_property(player, "global_position:y", pp.top + 110.0, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		if pp.exit:
+			in_room = -1
+			player.global_position = Vector2(pp.back_x, GY - 10)
+			player.camera.limit_left = 0
+			player.camera.limit_right = int(LEVEL_END)
+		else:
+			in_room = pp.room
+			var rx: float = _rooms_x[pp.room]
+			player.global_position = Vector2(rx + 160, 230)
+			player.camera.limit_left = int(rx - 40)
+			player.camera.limit_right = int(rx + 1560)
+			hud.show_toast("زیرزمین گنج!", Color(1.0, 0.85, 0.4))
+		player.reset_physics_interpolation()
+		player.snap_camera()
+		player.set_physics_process(true)
+		player.controls_enabled = true)
+
+
+func _add_wind_fx(z: Array) -> void:
+	var p := CPUParticles2D.new()
+	p.position = Vector2((z[0] + z[1]) / 2.0, GY - 260)
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = Vector2((z[1] - z[0]) / 2.0, 240)
+	p.amount = 60
+	p.lifetime = 0.7
+	p.direction = Vector2(signf(z[2]), 0)
+	p.spread = 4.0
+	p.gravity = Vector2.ZERO
+	p.initial_velocity_min = absf(z[2]) * 3.0
+	p.initial_velocity_max = absf(z[2]) * 4.0
+	p.scale_amount_min = 1.0
+	p.scale_amount_max = 2.0
+	var img := Image.create(24, 3, false, Image.FORMAT_RGBA8)
+	img.fill(Color(1, 1, 1, 0.7))
+	p.texture = ImageTexture.create_from_image(img)
+	p.color = Color(1, 1, 1, 0.55)
+	p.emitting = false
+	p.z_index = 15
+	_world.add_child(p)
+	_wind_fx.append(p)
+	for x in [z[0], z[1]]:   # windsocks mark the zone
+		var pole := Line2D.new()
+		pole.points = PackedVector2Array([Vector2(x, GY), Vector2(x, GY - 170)])
+		pole.width = 6
+		pole.default_color = Color(0.4, 0.4, 0.42)
+		_world.add_child(pole)
+		var sock := Polygon2D.new()
+		sock.polygon = PackedVector2Array([Vector2(0, -16), Vector2(70 * signf(z[2]), -8), Vector2(70 * signf(z[2]), 8), Vector2(0, 16)])
+		sock.vertex_colors = PackedColorArray([Color(1, 0.45, 0.1), Color(1, 1, 1), Color(1, 1, 1), Color(1, 0.45, 0.1)])
+		sock.position = Vector2(x, GY - 160)
+		_world.add_child(sock)
+
+
+func _add_oil(x0: float, x1: float) -> void:
+	var o := Polygon2D.new()
+	var pts := PackedVector2Array()
+	var cx := (x0 + x1) / 2.0
+	var hw := (x1 - x0) / 2.0
+	for k in 20:
+		var t := k * TAU / 20.0
+		pts.append(Vector2(cx + cos(t) * hw * (1.0 + 0.06 * sin(t * 3.0)), GY - 4 + sin(t) * 9))
+	o.polygon = pts
+	o.color = Color(0.06, 0.05, 0.08, 0.85)
+	o.z_index = 2
+	_world.add_child(o)
+	var sheen := Line2D.new()
+	sheen.points = PackedVector2Array([Vector2(cx - hw * 0.5, GY - 6), Vector2(cx + hw * 0.3, GY - 7)])
+	sheen.width = 3
+	sheen.gradient = Gradient.new()
+	sheen.gradient.set_color(0, Color(0.5, 0.3, 0.9, 0.7))
+	sheen.gradient.set_color(1, Color(0.2, 0.8, 0.7, 0.7))
+	sheen.z_index = 3
+	_world.add_child(sheen)
+
+
+func _add_lift(x: float, low: float, high: float, secs: float) -> void:
+	var lift := AnimatableBody2D.new()
+	lift.sync_to_physics = true
+	lift.position = Vector2(x, low)
+	lift.add_to_group("lifts")
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(170, 20)
+	cs.shape = r
+	cs.position = Vector2(0, 10)
+	cs.one_way_collision = true
+	lift.add_child(cs)
+	var deck := Polygon2D.new()
+	deck.polygon = PackedVector2Array([Vector2(-90, 0), Vector2(90, 0), Vector2(90, 22), Vector2(-90, 22)])
+	deck.color = Color(0.95, 0.68, 0.12)
+	lift.add_child(deck)
+	for k in 6:   # hazard stripes
+		var st := Polygon2D.new()
+		st.polygon = PackedVector2Array([Vector2(-84 + k * 30, 22), Vector2(-70 + k * 30, 22), Vector2(-80 + k * 30, 0), Vector2(-94 + k * 30, 0)])
+		st.color = Color(0.1, 0.1, 0.1)
+		lift.add_child(st)
+	var rail := Line2D.new()
+	rail.points = PackedVector2Array([Vector2(x, high - 60), Vector2(x, GY)])
+	rail.width = 10
+	rail.default_color = Color(0.35, 0.35, 0.38)
+	_world.add_child(rail)
+	var cable := Line2D.new()
+	cable.points = PackedVector2Array([Vector2(-80, 0), Vector2(0, -60), Vector2(80, 0)])
+	cable.width = 3
+	cable.default_color = Color(0.2, 0.2, 0.2)
+	lift.add_child(cable)
+	_world.add_child(lift)
+	var tw := lift.create_tween().set_loops().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.tween_interval(0.8)
+	tw.tween_property(lift, "position:y", high, secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_interval(0.8)
+	tw.tween_property(lift, "position:y", low, secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## A car driving right -> left along the road. Side = hurt (unless Naghi is on its roof),
+## roof = one-way platform that carries him. Loops after a short pause off-screen.
+func _add_traffic(x_start: float, x_end: float, secs: float, tex_path: String, delay: float) -> void:
+	var tex: Texture2D = load(tex_path)
+	var hw := tex.get_width() / 2.0
+	var h := float(tex.get_height())
+	var car := AnimatableBody2D.new()
+	car.sync_to_physics = true
+	car.position = Vector2(x_start, GY + 8)
+	car.add_to_group("traffic")
+	var roof := CollisionShape2D.new()
+	var rr := RectangleShape2D.new()
+	rr.size = Vector2(hw * 1.1, 16)
+	roof.shape = rr
+	roof.position = Vector2(hw * 0.12, -h * 0.92 + 8)
+	roof.one_way_collision = true
+	car.add_child(roof)
+	var spr := Sprite2D.new()
+	spr.texture = tex
+	spr.position = Vector2(0, -h / 2.0)
+	car.add_child(spr)
+	var dust_p := CPUParticles2D.new()
+	dust_p.position = Vector2(hw - 10, -10)
+	dust_p.amount = 14
+	dust_p.lifetime = 0.6
+	dust_p.direction = Vector2(1, -0.3)
+	dust_p.initial_velocity_min = 60
+	dust_p.initial_velocity_max = 120
+	dust_p.gravity = Vector2(0, -40)
+	dust_p.scale_amount_min = 6
+	dust_p.scale_amount_max = 12
+	dust_p.color = Color(0.85, 0.78, 0.65, 0.5)
+	car.add_child(dust_p)
+	var hurt := Area2D.new()
+	hurt.collision_layer = 0
+	hurt.collision_mask = 2
+	var hc := CollisionShape2D.new()
+	var hr := RectangleShape2D.new()
+	hr.size = Vector2(hw * 1.8, h * 0.55)
+	hc.shape = hr
+	hc.position = Vector2(0, -h * 0.3)
+	hurt.add_child(hc)
+	car.add_child(hurt)
+	hurt.body_entered.connect(func(b):
+		if b == player and player.global_position.y > car.global_position.y - h * 0.62:
+			player.take_hit(car.global_position.x - hw))
+	_world.add_child(car)
+	# hidden and not solid while it waits at the start (it must never block a pit jump there)
+	car.visible = false
+	roof.disabled = true
+	hurt.monitoring = false
+	var show := func(v: bool):
+		car.visible = v
+		roof.set_deferred("disabled", not v)
+		hurt.set_deferred("monitoring", v)
+	var tw := car.create_tween().set_loops().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.tween_interval(maxf(delay, 0.01))
+	tw.tween_callback(show.bind(true))
+	tw.tween_property(car, "position:x", x_end, secs)
+	tw.tween_callback(show.bind(false))
+	tw.tween_property(car, "position:x", x_start, 0.01)

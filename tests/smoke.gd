@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks}
 			if m.has(n):
 				await m[n].call()
 			await _bot_playthrough(n)
@@ -232,6 +232,10 @@ func _run() -> void:
 		await _level6_checks()
 	if Game.LEVEL_COUNT >= 7:
 		await _level7_checks()
+	if Game.LEVEL_COUNT >= 10:
+		await _level8_checks()
+		await _level9_checks()
+		await _level10_checks()
 	await _brick_rule_check()
 
 	if shots_dir == "":
@@ -632,6 +636,117 @@ func _level7_checks() -> void:
 		_check(get_tree().get_nodes_in_group("boss_gate").is_empty(), "boss gate did not open")
 	await _finish_level(level, player, 7)
 	await _shot("24_level7_victory")
+
+
+## v0.3 level 8 "Haraz road": a headwind slows the hero; the warp pipe leads to the cellar
+## (bonus coins, not part of the total) and the exit pipe brings him back next to the entry.
+func _level8_checks() -> void:
+	var level = await _load_level(8)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("25_level8_start")
+	_check(level.WINDS.size() >= 3 and level.GOAL_SPRITE.ends_with("goal_khavar.png"), "level 8 wind / goal vehicle missing")
+	# wait for a gust in zone 1, then run right into it
+	var z: Array = level.WINDS[0]
+	_place(player, Vector2(z[0] + 200, level.GY - 5))
+	var tries := 0
+	while tries < 300 and absf(player.wind) < 1.0:
+		tries += 1
+		await get_tree().physics_frame
+	Input.action_press("move_right")
+	await _wait(0.4)
+	var v := player.velocity.x
+	Input.action_release("move_right")
+	print("LEVEL8 wind=", int(player.wind), " run speed in headwind=", int(v))
+	_check(player.wind < -100.0 and v < player.RUN_SPEED - 100.0 and v > 60.0, "headwind did not slow the hero (wind %d, v %d)" % [int(player.wind), int(v)])
+	await _shot("26_level8_wind")
+	# pipe round trip
+	var px: float = level.PIPES[0][0]
+	_place(player, Vector2(px, level.GY - 160))
+	await _wait(0.5)
+	_check(level.hud.btn_down.visible, "down button not shown on the pipe")
+	var t0: int = level.total_coins
+	Input.action_press("move_down")
+	await _wait(0.9)
+	Input.action_release("move_down")
+	print("LEVEL8 pipe: in_room=", level.in_room, " x=", int(player.global_position.x))
+	_check(level.in_room == 0 and player.global_position.x > level.LEVEL_END, "pipe did not lead to the cellar")
+	await _wait(0.4)
+	await _shot("27_level8_cellar")
+	var b0: int = level.bonus_coins
+	var rx: float = level._rooms_x[0]
+	_place(player, Vector2(rx + 300, level.GY - 5))
+	Input.action_press("move_right")
+	await _wait(1.6)
+	Input.action_release("move_right")
+	print("LEVEL8 cellar bonus ", b0, " -> ", level.bonus_coins, " total ", t0, " -> ", level.total_coins)
+	_check(level.bonus_coins > b0 and level.total_coins == t0, "cellar coins wrong")
+	var ex: Dictionary = level._pipes[1]
+	_place(player, Vector2(ex.x, ex.top - 10))
+	await _wait(0.4)
+	Input.action_press("move_down")
+	await _wait(0.9)
+	Input.action_release("move_down")
+	print("LEVEL8 back: in_room=", level.in_room, " x=", int(player.global_position.x))
+	_check(level.in_room == -1 and absf(player.global_position.x - (px + 180.0)) < 100.0, "exit pipe did not bring the hero back")
+	await _finish_level(level, player, 8)
+	await _shot("28_level8_victory")
+
+
+## v0.3 level 9 "desert": oil slicks keep the slide going; traffic drives and has a roof.
+func _level9_checks() -> void:
+	var level = await _load_level(9)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("29_level9_start")
+	var o: Array = level.OIL[0]
+	_place(player, Vector2(o[0] - 150, level.GY - 5))
+	player.velocity.x = player.RUN_SPEED
+	Input.action_press("move_right")
+	await _wait(0.45)
+	Input.action_release("move_right")
+	await _wait(0.35)
+	var slide := player.velocity.x
+	print("LEVEL9 oil: grip=", player.grip, " speed 0.35 s after letting go=", int(slide))
+	_check(player.grip < 0.5 and slide > 150.0, "oil did not make the hero slide")
+	var cars := get_tree().get_nodes_in_group("traffic")
+	_check(cars.size() == level.TRAFFIC.size(), "traffic missing")
+	if cars.size() > 0:
+		var c: Node2D = cars[0]
+		var x0 := c.global_position.x
+		await _wait(1.5)
+		print("LEVEL9 car moved ", int(x0 - c.global_position.x))
+		_check(absf(c.global_position.x - x0) > 50.0, "car does not drive")
+		_place(player, Vector2(c.global_position.x + 600, level.GY - 5))
+		await _wait(0.2)
+		await _shot("30_level9_traffic")
+	await _finish_level(level, player, 9)
+	await _shot("31_level9_victory")
+
+
+## v0.3 level 10 "highway": construction lifts move up and down and carry the hero.
+func _level10_checks() -> void:
+	var level = await _load_level(10)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("32_level10_start")
+	var lifts := get_tree().get_nodes_in_group("lifts")
+	_check(lifts.size() == level.LIFTS.size() and lifts.size() > 0, "lifts missing")
+	if lifts.size() > 0:
+		var lf: Node2D = lifts[0]
+		_place(player, lf.global_position + Vector2(0, -40))
+		await _wait(0.4)
+		var y0 := player.global_position.y
+		var ly0 := lf.global_position.y
+		await _wait(1.6)
+		print("LEVEL10 lift dy=", int(lf.global_position.y - ly0), " hero dy=", int(player.global_position.y - y0))
+		_check(absf(lf.global_position.y - ly0) > 60.0 and absf((player.global_position.y - y0) - (lf.global_position.y - ly0)) < 30.0, "lift does not carry the hero")
+		await _shot("33_level10_lift")
+	await _finish_level(level, player, 10)
+	await _shot("34_level10_victory")
 
 
 ## rule kept since 0.1.1: no brick right above the run-up of a pit (>= 150 px clear before the edge)
