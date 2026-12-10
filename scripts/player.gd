@@ -48,6 +48,8 @@ var grip := 1.0       # v0.3: ground grip, < 1 on oil slicks (slides)
 var can_dash := false
 ## v0.9 world 7 (Hormozgan): set by the level while Naghi is inside a SEA zone
 var swimming := false
+var grav_mul := 1.0           # v0.9 world 8 (space): the level's GRAVITY_MUL (moon 0.4, Mars 0.6)
+var jump_mul := 1.0           # sqrt(JUMP_HEIGHT_MUL * grav_mul): higher, much floatier jumps
 var pit_y := 900.0            # falling below this = a pit (sea levels move it under the sea bed)
 var swim_surface := 150.0     # water surface y (the level's SEA_SURFACE)
 var strokes := 0              # read by the smoke test
@@ -270,8 +272,8 @@ func _physics_process(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, wind, (FRICTION if on_floor else ACCEL_AIR * 0.5) * g_mul * delta)
 
 	# vertical
-	var g := GRAVITY_UP if velocity.y < 0.0 else GRAVITY_DOWN
-	velocity.y = minf(velocity.y + g * delta, MAX_FALL)
+	var g := (GRAVITY_UP if velocity.y < 0.0 else GRAVITY_DOWN) * grav_mul
+	velocity.y = minf(velocity.y + g * delta, MAX_FALL * (0.6 if grav_mul < 1.0 else 1.0))
 	if _buffer > 0.0 and _coyote > 0.0:
 		_do_jump(JUMP_VELOCITY * (1.12 if powered > 0.0 else 1.0))
 	elif _buffer > 0.0 and wall_dir != 0.0:
@@ -482,7 +484,7 @@ func _wall_jump() -> void:
 
 
 func _do_jump(v: float) -> void:
-	velocity.y = v
+	velocity.y = v * jump_mul
 	_buffer = 0.0
 	_coyote = 0.0
 	_squash(Vector2(0.8, 1.2))
@@ -492,9 +494,9 @@ func _do_jump(v: float) -> void:
 
 
 func bounce(strength := 0.75) -> void:
-	velocity.y = JUMP_VELOCITY * strength
+	velocity.y = JUMP_VELOCITY * strength * jump_mul
 	if Input.is_action_pressed("jump"):
-		velocity.y = JUMP_VELOCITY * (strength + 0.25)
+		velocity.y = JUMP_VELOCITY * (strength + 0.25) * jump_mul
 	_squash(Vector2(0.82, 1.18))
 
 

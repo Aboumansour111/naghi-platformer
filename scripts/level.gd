@@ -137,6 +137,8 @@ var RAMS: Array = []
 var CRATE_TEX := "res://assets/sprites/crate.png"
 ## tint of the ground strip (snow on Sabalan)
 var GROUND_TINT := Color(1, 1, 1)
+var GROUND_TEX := "res://assets/sprites/ground.png"
+var SOIL_COLOR := Color(0.33, 0.21, 0.13)   # v0.9: moon / Mars dust variants (world 8)
 ## snow cap drawn over the ground strip (Sabalan)
 var SNOW := false
 ## the camera may climb above y = 0 (vertical climb, level 18); sky colour shown above the far image
@@ -214,6 +216,21 @@ var _currents_fx: Array = []
 var _air_bar: Control
 var _air_fill: ColorRect
 var _air_warned := false
+## v0.9 world 8 (space): GRAVITY_MUL < 1 = low gravity; jumps go JUMP_HEIGHT_MUL x higher and float
+## much longer (moon 0.4: ~2x the distance). HELMET = a glass bubble helmet on Naghi.
+## METEORS = [[x, period, phase]]: a red target ring glows on the ground METEOR_WARN s, then a meteor
+## strikes there (hurts within 80 px). ALIENS = [[x, min, max]]: little hopping blobs; stomp them.
+var GRAVITY_MUL := 1.0
+const JUMP_HEIGHT_MUL := 1.45
+var HELMET := false
+var METEORS: Array = []
+const METEOR_WARN := 1.1
+const METEOR_FALL := 0.55
+var ALIENS: Array = []
+var _meteors: Array = []
+var _aliens: Array = []
+var meteor_hits := 0          # read by the smoke test
+var aliens_stomped := 0       # read by the smoke test
 var FAR_BG := "res://assets/bg/bg_far.jpg"
 var MID_TINT := Color(0.92, 0.95, 1.0)
 var START_TOAST := "برو که رفتیم!"
@@ -277,6 +294,8 @@ func _ready() -> void:
 	add_child(_world)
 	_build_decor()
 	_build_ground()
+	for z in SEA:   # v0.9: right after the ground, so coins, walls and enemies draw over the sea painting
+		_add_sea(z[0], z[1])
 	for p in PLATFORMS:
 		_add_platform(p[0], p[1])
 	for p in PILLARS:
@@ -353,8 +372,6 @@ func _ready() -> void:
 		_add_chandelier(ch[0], ch[1], ch[2], ch[3], ch[4])
 	for cp in CARPETS:
 		_add_carpet(cp[0], cp[1], cp[2], cp[3])
-	for z in SEA:
-		_add_sea(z[0], z[1])
 	for b in AIR_BUBBLES:
 		_add_air_bubble(Vector2(b[0], b[1]))
 	for j in JELLIES:
@@ -384,6 +401,8 @@ func _ready() -> void:
 	player.spawn_point = player.position
 	player.can_dash = DASH
 	player.can_wall_jump = WALL_JUMP
+	player.grav_mul = GRAVITY_MUL
+	player.jump_mul = sqrt(JUMP_HEIGHT_MUL * GRAVITY_MUL) if GRAVITY_MUL < 1.0 else 1.0
 	if _auto_cam:
 		player.cam_lead = 150.0
 	_world.add_child(player)
@@ -411,6 +430,12 @@ func _ready() -> void:
 		_world.add_child(go)
 	for bl in BLASTERS:
 		_add_blaster(Vector2(bl[0], bl[1]))
+	for m in METEORS:
+		_add_meteor(m)
+	for al in ALIENS:
+		_add_alien(al)
+	if HELMET:
+		_add_helmet()
 	for gl in GULLS:
 		var gu := GullScript.new()
 		gu.position = Vector2(gl[0], gl[1])
@@ -611,7 +636,7 @@ func _build_parallax() -> void:
 
 
 func _build_ground() -> void:
-	var tex: Texture2D = load("res://assets/sprites/ground.png")
+	var tex: Texture2D = load(GROUND_TEX)
 	# v0.1.3b: the lower camera shows what is under the ground strip: soil below each segment
 	# and a dark shaded depth inside each pit (otherwise the sky colour would show through).
 	var deep := ColorRect.new()
@@ -622,6 +647,8 @@ func _build_ground() -> void:
 	for i in range(GROUND.size() - 1):
 		var a: float = GROUND[i][1]
 		var b: float = GROUND[i + 1][0]
+		if in_sea((a + b) / 2.0):
+			continue   # v0.9: a sea gap draws its own water, rock walls and sand bed (_add_sea)
 		var pit := Polygon2D.new()
 		pit.polygon = PackedVector2Array([Vector2(a, GY + 20), Vector2(b, GY + 20), Vector2(b, GY + 240), Vector2(a, GY + 240)])
 		var top_c := Color(0.22, 0.15, 0.1, 0.0)
@@ -635,7 +662,7 @@ func _build_ground() -> void:
 			_add_sea_surface(a, b)
 	for seg in GROUND:
 		var soil := ColorRect.new()
-		soil.color = Color(0.33, 0.21, 0.13)
+		soil.color = SOIL_COLOR
 		soil.position = Vector2(seg[0] + 4, GY - GROUND_TOP_INSET + 150)
 		soil.size = Vector2(seg[1] - seg[0] - 8, 120)
 		_world.add_child(soil)
@@ -1112,6 +1139,8 @@ func _physics_process(_delta: float) -> void:
 		_tick_chandeliers()
 	if not SEA.is_empty():
 		_tick_sea(_delta)
+	if not _meteors.is_empty() or not _aliens.is_empty():
+		_tick_space(_delta)
 	if ammo > 0 and player.controls_enabled and Input.is_action_just_pressed("shoot"):
 		fire_blaster()
 	if MUD.is_empty():
@@ -2741,7 +2770,7 @@ func _add_sea(x0: float, x1: float) -> void:
 	back.region_enabled = true
 	back.region_rect = Rect2(0, 0, (x1 - x0) / sc, back.texture.get_height())
 	back.position = Vector2(x0, SEA_SURFACE)
-	back.z_index = -1
+	back.z_index = 0   # same z as the far parallax but added later, so it draws over it
 	_world.add_child(back)
 	# rock walls under the quays and a sand bed
 	for side in [[x0 - 70.0, x0], [x1, x1 + 70.0]]:
@@ -2948,3 +2977,121 @@ func _tick_sea(delta: float) -> void:
 			if pp.x >= float(c[0]) and pp.x <= float(c[1]) and pp.y - 90.0 >= float(c[2]) and pp.y - 90.0 <= float(c[3]):
 				w = float(c[4])
 		player.wind = w
+
+
+# ------------------------------------------------------------------ v0.9: space (world 8)
+
+func _add_helmet() -> void:
+	var h := Node2D.new()
+	h.name = "Helmet"
+	h.position = Vector2(4, -150)
+	var glass := _soft_ellipse(62.0, 58.0, Color(0.75, 0.9, 1.0, 0.18))
+	h.add_child(glass)
+	var rim := Line2D.new()
+	rim.width = 5.0
+	rim.default_color = Color(0.9, 0.97, 1.0, 0.8)
+	for k in 33:
+		rim.add_point(Vector2(cos(k * TAU / 32.0) * 62.0, sin(k * TAU / 32.0) * 58.0))
+	h.add_child(rim)
+	var shine := Line2D.new()
+	shine.width = 6.0
+	shine.default_color = Color(1, 1, 1, 0.7)
+	for k in 7:
+		var an := -2.4 + k * 0.12
+		shine.add_point(Vector2(cos(an) * 46.0, sin(an) * 42.0))
+	h.add_child(shine)
+	player.visual.add_child(h)
+
+
+func _add_meteor(m: Array) -> void:
+	var ring := Line2D.new()   # the warning: a pulsing red target on the ground
+	ring.width = 6.0
+	ring.default_color = Color(1.0, 0.3, 0.2, 0.9)
+	for k in 33:
+		ring.add_point(Vector2(cos(k * TAU / 32.0) * 70.0, sin(k * TAU / 32.0) * 16.0))
+	ring.position = Vector2(m[0], GY - 4.0)
+	ring.z_index = 3
+	ring.visible = false
+	_world.add_child(ring)
+	var rock := Sprite2D.new()
+	rock.name = "Meteor"
+	rock.texture = load("res://assets/sprites/meteor.png")
+	rock.z_index = 5
+	rock.visible = false
+	_world.add_child(rock)
+	_meteors.append({"x": float(m[0]), "period": float(m[1]), "t": float(m[2]), "ring": ring, "rock": rock, "hit": false})
+
+
+func meteor_state(m: Dictionary) -> String:
+	var u := fmod(float(m.t), float(m.period))
+	var f0: float = float(m.period) - METEOR_FALL
+	if u >= f0:
+		return "fall"
+	if u >= f0 - METEOR_WARN:
+		return "warn"
+	return "off"
+
+
+func _add_alien(a: Array) -> void:
+	var s := Sprite2D.new()
+	s.name = "Alien"
+	s.texture = load("res://assets/sprites/alien.png")
+	s.position = Vector2(a[0], GY - 55.0)
+	s.z_index = 2
+	s.add_to_group("aliens")
+	_world.add_child(s)
+	_aliens.append({"node": s, "min": float(a[1]), "max": float(a[2]), "dir": -1.0, "vy": 0.0, "y": 0.0, "dead": false})
+
+
+func _tick_space(delta: float) -> void:
+	var pp := player.global_position
+	for m in _meteors:
+		m.t = float(m.t) + delta
+		var st := meteor_state(m)
+		var ring: Line2D = m.ring
+		var rock: Sprite2D = m.rock
+		ring.visible = st != "off"
+		rock.visible = st == "fall"
+		if st == "warn":
+			var k := sin(Time.get_ticks_msec() * 0.02) * 0.5 + 0.5
+			ring.default_color = Color(1.0, 0.3 + 0.3 * k, 0.2, 0.6 + 0.4 * k)
+			m.hit = false
+		elif st == "fall":
+			var u := (fmod(float(m.t), float(m.period)) - (float(m.period) - METEOR_FALL)) / METEOR_FALL
+			rock.position = Vector2(float(m.x) + 420.0 * (1.0 - u), GY - 60.0 - 900.0 * (1.0 - u))
+			if u > 0.92 and not m.hit:
+				m.hit = true
+				shake(8.0)
+				spawn_puff(Vector2(float(m.x), GY - 10.0), 2.0)
+				Game.play_sfx("stomp", 0.05, -2.0, 0.5)
+				if absf(pp.x - float(m.x)) < 80.0 and pp.y > GY - 150.0 and player.invuln <= 0.0:
+					meteor_hits += 1
+					player.take_hit(float(m.x))
+	for a in _aliens:
+		if a.dead:
+			continue
+		var s: Sprite2D = a.node
+		# hop along the patrol: little low-gravity hops
+		a.vy = float(a.vy) + 900.0 * GRAVITY_MUL * delta
+		a.y = minf(float(a.y) + float(a.vy) * delta, 0.0)
+		if float(a.y) >= 0.0:
+			a.vy = -380.0
+		s.position.x += float(a.dir) * 90.0 * delta
+		if s.position.x < float(a.min):
+			a.dir = 1.0
+		elif s.position.x > float(a.max):
+			a.dir = -1.0
+		s.flip_h = float(a.dir) > 0.0
+		s.position.y = GY - 55.0 + float(a.y)
+		var d := (pp + Vector2(0, -60)) - s.position
+		if absf(d.x) < 60.0 and absf(d.y) < 80.0:
+			if player.velocity.y > 50.0 and pp.y < s.position.y - 10.0:
+				a.dead = true
+				aliens_stomped += 1
+				player.bounce()
+				Game.play_sfx("stomp")
+				Effects.burst(_fx, s.position, Color(0.6, 1.0, 0.4), 18, 260.0, 0.6, 1.0, 200.0)
+				_pop_coin(s.position + Vector2(0, -40), true)
+				s.queue_free()
+			elif player.invuln <= 0.0:
+				player.take_hit(s.position.x)
