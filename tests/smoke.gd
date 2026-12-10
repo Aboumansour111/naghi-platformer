@@ -2006,5 +2006,10 @@ func _shop_level_checks() -> void:
 		_check(level.player.hearts == 4 and level.hud.hearts_box.get_child_count() >= 4, "shop: extra heart not given (%d)" % level.player.hearts)
 		_check(int(Game.owned.get("heart", 0)) == 0, "shop: extra heart not used up")
 		await _shot("01f_shop_extra_heart")
+	Game.owned = {"tea": 1}
+	level = await _load_level(2)
+	if level != null:
+		_check(level.player.powered > 0.0 and level.player.hearts == 3, "shop: extra tea not given")
+		_check(int(Game.owned.get("tea", 0)) == 0, "shop: extra tea not used up")
 	Game.owned = keep_owned
 	Game._save()

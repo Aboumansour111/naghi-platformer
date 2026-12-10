@@ -31,6 +31,8 @@ var last_wallet_gain := 0
 const SHOP_ITEMS := {
 	"heart": {"name": "یک دل اضافه", "price": 60, "kind": "consumable",
 		"desc": "مرحلهٔ بعدی را با چهار دل شروع می‌کنی."},
+	"tea": {"name": "چای اضافه", "price": 40, "kind": "consumable",
+		"desc": "مرحلهٔ بعدی با یک استکان چای شروع می‌شود (۸ ثانیه شکست‌ناپذیر)."},
 }
 # --- daily challenge (one goal per calendar day, same for the whole day) + streak of days in a row
 var daily_active := false       # true while the player is playing today's challenge

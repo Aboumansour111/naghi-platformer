@@ -1,1 +1,1 @@
-- Shop item: extra heart (60 coins, consumable): used up automatically at the next level start, 4 hearts that level.
+- Shop item: extra tea (40 coins, consumable): the next level starts with the tea power-up (8 s).

@@ -451,6 +451,9 @@ func _ready() -> void:
 		player.hearts += 1
 		hud.ensure_heart_slots(player.hearts)
 		toast = "دل اضافه! " + toast
+	if Game.use_item("tea"):   # v0.8 shop: start the level with a glass of tea (the usual power-up)
+		player.power_up()
+		toast = "چای اضافه! " + toast
 	hud.set_hearts(player.hearts)
 	hud.set_coins(0)
 	hud.set_dash_visible(DASH)
