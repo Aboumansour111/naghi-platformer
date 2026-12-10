@@ -27,7 +27,7 @@ func _setup() -> void:
 	HANG_WALLS = [[1900, 2020, GY - 560, GY - 210], [8400, 8520, GY - 660, GY - 210]]
 	STONE_WALLS = [[2220, 2340, GY - 560], [8720, 8840, GY - 660]]
 	CHIMNEYS = [[2020, 2220, GY - 560], [8520, 8720, GY - 660]]
-	BOATS = [[6950, 7500, 596, 2.3]]               # Arvand river boat (450 px)
+	BOATS = [[6920, 7430, 596, 2.2]]               # Arvand river boat (450 px)
 	PILLARS = []
 	PLATFORMS = [[4600, 440], [9300, 440]]
 	CROWS = [[4800, 360]]
@@ -36,7 +36,7 @@ func _setup() -> void:
 	BRICKS = []
 	COIN_BRICKS = [[1500, 360, 3], [6500, 360, 3]]
 	SECRETS = [[4200, 360, 6], [9200, 360, 6]]
-	GEESE = [[2900, 2600, 3200], [4400, 4100, 4500], 6400, [9000, 8900, 9400]]
+	GEESE = [[2900, 2600, 3200], [4400, 4100, 4500], [6300, 6150, 6500], [9000, 8900, 9400]]
 	TEA = [Vector2(4600, 360)]
 	PIPES = []
 	SOUVENIR = [8780, GY - 740, "res://assets/sprites/souvenir_dates.png", "خرمای خوزستان"]
