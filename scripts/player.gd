@@ -46,6 +46,19 @@ var speed_mul := 1.0  # set by the level (mud)
 var wind := 0.0       # v0.3: horizontal push (px/s) set by the level (mountain gusts)
 var grip := 1.0       # v0.3: ground grip, < 1 on oil slicks (slides)
 var can_dash := false
+## v0.9 world 7 (Hormozgan): set by the level while Naghi is inside a SEA zone
+var swimming := false
+var pit_y := 900.0            # falling below this = a pit (sea levels move it under the sea bed)
+var swim_surface := 150.0     # water surface y (the level's SEA_SURFACE)
+var strokes := 0              # read by the smoke test
+var _stroke_cd := 0.0
+const SWIM_SPEED := 270.0
+const SWIM_ACCEL := 1500.0
+const SWIM_SINK := 640.0      # gravity under water
+const SWIM_MAX_SINK := 300.0
+const SWIM_STROKE := -560.0   # one tap = one breast stroke up
+const SWIM_LEAP := -1150.0    # a stroke with the head at the surface leaps out (onto a quay)
+const SWIM_STROKE_CD := 0.16
 var can_wall_jump := false
 var dash_t := 0.0             # > 0 while dashing
 var dashes := 0               # read by the smoke test
@@ -242,6 +255,9 @@ func _physics_process(delta: float) -> void:
 	if dash_t > 0.0:
 		_dash_tick(delta)
 		return
+	if swimming:
+		_swim_tick(delta, dir)
+		return
 
 	# horizontal
 	var speed := RUN_SPEED * (1.3 if powered > 0.0 else 1.0) * speed_mul
@@ -291,7 +307,7 @@ func _physics_process(delta: float) -> void:
 	_update_anim()
 	_update_flash()
 
-	if global_position.y > 900.0:
+	if global_position.y > pit_y:
 		fell_in_pit()
 
 
@@ -321,6 +337,8 @@ var cam_lead := 40.0   # v0.7.1: 150 on levels with an automatic CAM_TOP (camera
 
 func _target_cam(p: Vector2) -> Vector2:
 	# keep the camera vertically still for normal jumps; follow only big bounces / high ledges
+	if swimming:   # v0.9: under water the camera follows Naghi down (the level lowers limit_bottom)
+		return Vector2(p.x + _cam_look, p.y - 80.0)
 	return Vector2(p.x + _cam_look, minf(400.0, p.y + cam_lead))
 
 
@@ -354,6 +372,14 @@ func _update_visual(delta: float) -> void:
 	var anim := sprite.animation
 	if anim == "ride" and mount != null and mount.visible:
 		_update_mount(delta)
+	elif anim == "run" and swimming and not is_on_floor():
+		_run_phase = fmod(_run_phase + delta * (0.9 + absf(velocity.x) / SWIM_SPEED * 0.6), 1.0)
+		sprite.frame = int(_run_phase * 8.0) % 8
+		var t := Time.get_ticks_msec() / 1000.0
+		var lean := clampf(absf(velocity.x) / SWIM_SPEED, 0.0, 1.0) * 0.55 + 0.15
+		sprite.rotation = lean if not sprite.flip_h else -lean
+		sprite.position = Vector2(0, -20.0 + sin(t * 4.0) * 5.0)
+		sprite.scale = Vector2.ONE
 	elif anim == "run":
 		# 8 painted frames: frame index follows distance run, plus a soft procedural bob/lean
 		_run_phase = fmod(_run_phase + absf(get_real_velocity().x) * delta / RUN_STRIDE, 1.0)
@@ -418,7 +444,7 @@ func _dash_tick(delta: float) -> void:
 	_was_on_floor = is_on_floor()
 	_update_anim()
 	_update_flash()
-	if global_position.y > 900.0:
+	if global_position.y > pit_y:
 		fell_in_pit()
 
 
@@ -529,6 +555,43 @@ func _update_mount(delta: float) -> void:
 	sprite.flip_h = false
 
 
+## v0.9 swimming: slow sinking, each jump tap is a stroke up, steering left/right is slower than
+## running; the head above the surface makes the body fall back (bobbing), a stroke there leaps out.
+func _swim_tick(delta: float, dir: float) -> void:
+	_stroke_cd = maxf(_stroke_cd - delta, 0.0)
+	var speed := SWIM_SPEED * (1.25 if powered > 0.0 else 1.0)
+	velocity.x = move_toward(velocity.x, dir * speed + wind, SWIM_ACCEL * delta)
+	if dir != 0.0:
+		sprite.flip_h = dir < 0.0
+	var at_top := global_position.y - 120.0 < swim_surface   # chest out of the water
+	if at_top:
+		velocity.y = minf(velocity.y + GRAVITY_UP * delta, MAX_FALL)
+	else:
+		velocity.y = minf(velocity.y + SWIM_SINK * delta, SWIM_MAX_SINK)
+	if _buffer > 0.0 and _stroke_cd <= 0.0:
+		_buffer = 0.0
+		_stroke_cd = SWIM_STROKE_CD
+		strokes += 1
+		velocity.y = SWIM_LEAP if global_position.y - 175.0 < swim_surface + 20.0 else minf(velocity.y, 0.0) + SWIM_STROKE
+		velocity.y = maxf(velocity.y, SWIM_LEAP)
+		_squash(Vector2(0.9, 1.12))
+		Game.play_sfx("jump", 0.05, -9.0, 0.7)
+		if level:
+			level.spawn_bubbles(global_position + Vector2(0, -150))
+	var pre_vel := velocity
+	move_and_slide()
+	_unstick(pre_vel, dir)
+	_phys_prev = _phys_cur
+	_phys_cur = global_position
+	if _phys_prev.distance_to(_phys_cur) > 300.0:
+		_phys_prev = _phys_cur
+	_was_on_floor = is_on_floor()
+	_update_anim()
+	_update_flash()
+	if global_position.y > pit_y:
+		fell_in_pit()
+
+
 func _update_anim() -> void:
 	if mount != null and mount.visible:
 		sprite.play("ride")   # seated on the donkey whatever happens (jump, hurt flash, victory)
@@ -538,6 +601,11 @@ func _update_anim() -> void:
 		return
 	if _hurt_lock > 0.0:
 		sprite.play("hurt")
+		return
+	if swimming and not is_on_floor():
+		if sprite.animation != "run":
+			sprite.play("run")
+			sprite.pause()   # paddling: run frames at a slow fixed pace, body tilted (see _update_visual)
 		return
 	if is_on_floor():
 		# v0.3.1: decide on the distance actually moved, not the requested velocity. Pressed into a

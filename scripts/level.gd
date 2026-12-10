@@ -193,6 +193,27 @@ var in_room := -1
 var _pipes: Array = []        # [{x, top, room, exit(bool), back_x}]
 var _rooms_x: Array = []      # left x of each bonus room
 var _wind_fx: Array = []      # CPUParticles2D per wind zone
+## v0.9 world 7 (Hormozgan): the SEA. SEA = [[x0, x1]] is a gap in GROUND filled with water from
+## SEA_SURFACE (just under the quay, GY) down to a sand sea bed at SEA_BED; inside it Naghi swims (player.swimming) and his AIR runs down while his head is under.
+## AIR_BUBBLES = [[x, y]] refill the air (back after 5 s); JELLIES = [[x, y, amp, period]] bob up and
+## down and sting; URCHINS = [x] sit on the sea bed and prick; CURRENTS = [[x0, x1, y0, y1, vx]] push.
+var SEA: Array = []
+const SEA_SURFACE := 640.0
+const SEA_BED := 1180.0
+var SEA_BG := "res://assets/bg/bg_far_kish.jpg"   # the underwater view drawn behind the water
+const AIR_MAX := 10.0
+var AIR_BUBBLES: Array = []
+var JELLIES: Array = []
+var URCHINS: Array = []
+var CURRENTS: Array = []
+var air := AIR_MAX
+var air_outs := 0             # read by the smoke test
+var _bubbles: Array = []
+var _jellies: Array = []
+var _currents_fx: Array = []
+var _air_bar: Control
+var _air_fill: ColorRect
+var _air_warned := false
 var FAR_BG := "res://assets/bg/bg_far.jpg"
 var MID_TINT := Color(0.92, 0.95, 1.0)
 var START_TOAST := "برو که رفتیم!"
@@ -332,6 +353,16 @@ func _ready() -> void:
 		_add_chandelier(ch[0], ch[1], ch[2], ch[3], ch[4])
 	for cp in CARPETS:
 		_add_carpet(cp[0], cp[1], cp[2], cp[3])
+	for z in SEA:
+		_add_sea(z[0], z[1])
+	for b in AIR_BUBBLES:
+		_add_air_bubble(Vector2(b[0], b[1]))
+	for j in JELLIES:
+		_add_jelly(j)
+	for u in URCHINS:
+		_add_urchin(float(u))
+	for c in CURRENTS:
+		_add_current(c)
 	if not SOUVENIR.is_empty():
 		_add_souvenir()
 	for tr in TRAFFIC:
@@ -362,6 +393,9 @@ func _ready() -> void:
 		_add_chaser(float(c[0]), str(c[1]))
 	player.camera.limit_right = int(LEVEL_END)
 	player.camera.limit_top = int(CAM_TOP)
+	if not SEA.is_empty():
+		player.camera.limit_bottom = int(SEA_BED + 80.0)
+		player.pit_y = SEA_BED + 300.0
 	player.hurt.connect(_on_player_hurt)
 	player.died.connect(_on_player_died)
 	for gd in GOONS:
@@ -1076,6 +1110,8 @@ func _physics_process(_delta: float) -> void:
 		_tick_geysers()
 	if not _chandeliers.is_empty():
 		_tick_chandeliers()
+	if not SEA.is_empty():
+		_tick_sea(_delta)
 	if ammo > 0 and player.controls_enabled and Input.is_action_just_pressed("shoot"):
 		fire_blaster()
 	if MUD.is_empty():
@@ -2682,3 +2718,233 @@ func _soft_ellipse(rx: float, ry: float, col: Color) -> Polygon2D:
 	poly.vertex_colors = cols
 	poly.polygons = [idx]
 	return poly
+
+
+# ------------------------------------------------------------------ v0.9: the sea (world 7)
+
+func in_sea(x: float) -> bool:
+	for z in SEA:
+		if x >= float(z[0]) and x <= float(z[1]):
+			return true
+	return false
+
+
+func _add_sea(x0: float, x1: float) -> void:
+	var h := SEA_BED + 60.0 - SEA_SURFACE
+	var back := Sprite2D.new()   # the underwater painting behind everything in the gap
+	back.name = "SeaBack"
+	back.texture = load(SEA_BG)
+	back.centered = false
+	var sc := h / back.texture.get_height()
+	back.scale = Vector2(sc, sc)
+	back.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	back.region_enabled = true
+	back.region_rect = Rect2(0, 0, (x1 - x0) / sc, back.texture.get_height())
+	back.position = Vector2(x0, SEA_SURFACE)
+	back.z_index = -1
+	_world.add_child(back)
+	# rock walls under the quays and a sand bed
+	for side in [[x0 - 70.0, x0], [x1, x1 + 70.0]]:
+		_add_solid(Vector2((side[0] + side[1]) / 2.0, (GY + 20.0 + SEA_BED + 60.0) / 2.0), Vector2(70.0, SEA_BED + 40.0 - GY))
+		var rock := Sprite2D.new()
+		rock.texture = load("res://assets/sprites/stone_block.png")
+		rock.centered = false
+		rock.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		rock.region_enabled = true
+		rock.region_rect = Rect2(0, 0, 70.0, SEA_BED + 60.0 - GY)
+		rock.position = Vector2(side[0], GY + 10.0)
+		rock.modulate = Color(0.75, 0.68, 0.6)
+		rock.z_index = 1
+		_world.add_child(rock)
+	_add_solid(Vector2((x0 + x1) / 2.0, SEA_BED + 30.0), Vector2(x1 - x0 + 140.0, 60.0))
+	var sand := Polygon2D.new()
+	sand.polygon = PackedVector2Array([Vector2(x0, SEA_BED), Vector2(x1, SEA_BED), Vector2(x1, SEA_BED + 120.0), Vector2(x0, SEA_BED + 120.0)])
+	sand.color = Color(0.86, 0.76, 0.52)
+	sand.z_index = 1
+	_world.add_child(sand)
+	var water := Polygon2D.new()   # a light tint over the world: everything in it looks wet
+	water.name = "Sea"
+	water.polygon = PackedVector2Array([Vector2(x0, SEA_SURFACE), Vector2(x1, SEA_SURFACE), Vector2(x1, SEA_BED + 120.0), Vector2(x0, SEA_BED + 120.0)])
+	water.vertex_colors = PackedColorArray([Color(0.3, 0.8, 0.9, 0.12), Color(0.3, 0.8, 0.9, 0.12), Color(0.02, 0.2, 0.4, 0.38), Color(0.02, 0.2, 0.4, 0.38)])
+	water.z_index = 6
+	_world.add_child(water)
+	var n := maxi(2, int((x1 - x0) / 40.0))
+	var line := Line2D.new()   # the bright, gently moving surface
+	line.name = "SeaSurface"
+	line.width = 6.0
+	line.default_color = Color(0.85, 0.97, 1.0, 0.85)
+	for k in n + 1:
+		line.add_point(Vector2(x0 + (x1 - x0) * k / n, SEA_SURFACE))
+	line.z_index = 7
+	_world.add_child(line)
+	_sea_lines.append(line)
+	var fx := CPUParticles2D.new()   # small bubbles rising from the sea bed
+	fx.position = Vector2((x0 + x1) / 2.0, SEA_BED - 10.0)
+	fx.z_index = 6
+	fx.amount = int(clampf((x1 - x0) / 60.0, 8, 80))
+	fx.lifetime = 4.5
+	fx.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	fx.emission_rect_extents = Vector2((x1 - x0) / 2.0, 10.0)
+	fx.direction = Vector2(0, -1)
+	fx.spread = 8.0
+	fx.gravity = Vector2.ZERO
+	fx.initial_velocity_min = 70.0
+	fx.initial_velocity_max = 130.0
+	fx.scale_amount_min = 2.0
+	fx.scale_amount_max = 5.0
+	fx.color = Color(0.9, 0.98, 1.0, 0.6)
+	_world.add_child(fx)
+
+var _sea_lines: Array = []
+
+
+func spawn_bubbles(pos: Vector2) -> void:
+	if _fx == null:
+		return
+	Effects.burst(_fx, pos, Color(0.85, 0.97, 1.0, 0.8), 6, 120.0, 0.5, 0.7, -260.0)
+
+
+func _add_air_bubble(pos: Vector2) -> void:
+	var b := Sprite2D.new()
+	b.name = "AirBubble"
+	b.texture = Effects.glow_texture(Color(0.8, 0.97, 1.0))
+	b.scale = Vector2(1.6, 1.6)
+	b.position = pos
+	b.z_index = 5
+	var ring := Line2D.new()
+	ring.width = 4.0
+	ring.default_color = Color(1, 1, 1, 0.9)
+	for k in 25:
+		ring.add_point(Vector2(cos(k * TAU / 24.0), sin(k * TAU / 24.0)) * 22.0)
+	b.add_child(ring)
+	_world.add_child(b)
+	_bubbles.append({"node": b, "pos": pos, "cd": 0.0})
+
+
+func _add_jelly(j: Array) -> void:
+	var s := Sprite2D.new()
+	s.name = "Jelly"
+	s.texture = load("res://assets/sprites/jellyfish.png")
+	s.position = Vector2(j[0], j[1])
+	s.z_index = 4
+	s.add_to_group("jellies")
+	_world.add_child(s)
+	_jellies.append({"node": s, "y": float(j[1]), "amp": float(j[2]), "period": float(j[3]), "ph": randf() * TAU})
+
+
+func _add_urchin(x: float) -> void:
+	var s := Sprite2D.new()
+	s.name = "Urchin"
+	s.texture = load("res://assets/sprites/urchin.png")
+	var base := SEA_BED if in_sea(x) else GY
+	s.position = Vector2(x, base - s.texture.get_height() * 0.5 + 8.0)
+	s.set_meta("base", base)
+	s.z_index = 3
+	s.add_to_group("urchins")
+	_world.add_child(s)
+
+
+func _add_current(c: Array) -> void:
+	var fx := CPUParticles2D.new()   # streaks drifting with the flow
+	fx.position = Vector2((float(c[0]) + float(c[1])) / 2.0, (float(c[2]) + float(c[3])) / 2.0)
+	fx.z_index = 6
+	fx.amount = 40
+	fx.lifetime = 1.6
+	fx.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	fx.emission_rect_extents = Vector2((float(c[1]) - float(c[0])) / 2.0, (float(c[3]) - float(c[2])) / 2.0)
+	fx.direction = Vector2(signf(float(c[4])), 0)
+	fx.spread = 4.0
+	fx.gravity = Vector2.ZERO
+	fx.initial_velocity_min = absf(float(c[4])) * 1.2
+	fx.initial_velocity_max = absf(float(c[4])) * 1.8
+	fx.scale_amount_min = 2.0
+	fx.scale_amount_max = 3.0
+	fx.color = Color(1, 1, 1, 0.45)
+	_world.add_child(fx)
+	_currents_fx.append(fx)
+
+
+func _build_air_bar() -> void:
+	_air_bar = Control.new()
+	_air_bar.name = "AirBar"
+	Game.place(_air_bar, [0.5, 0, 0.5, 0], [-160, 92, 160, 128])
+	_air_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0.1, 0.2, 0.55)
+	Game.full(bg)
+	_air_bar.add_child(bg)
+	_air_fill = ColorRect.new()
+	_air_fill.color = Color(0.55, 0.9, 1.0)
+	Game.place(_air_fill, [0, 0, 1, 1], [3, 3, -3, -3])
+	_air_bar.add_child(_air_fill)
+	var l := Game.make_label("نفس", 22, Color.WHITE, 5)
+	Game.full(l)
+	_air_bar.add_child(l)
+	hud.add_child(_air_bar)
+
+
+func _tick_sea(delta: float) -> void:
+	if _air_bar == null:
+		_build_air_bar()
+	var pp := player.global_position
+	var wet := in_sea(pp.x) and pp.y > SEA_SURFACE + 40.0
+	if wet != player.swimming:
+		player.swimming = wet
+		player.swim_surface = SEA_SURFACE
+		if wet:
+			spawn_puff(Vector2(pp.x, SEA_SURFACE), 1.0)
+			Game.play_sfx("stomp", 0.05, -8.0, 0.6)
+	var t := Time.get_ticks_msec() / 1000.0
+	for ln in _sea_lines:   # the surface ripples
+		for k in ln.get_point_count():
+			var p: Vector2 = ln.get_point_position(k)
+			ln.set_point_position(k, Vector2(p.x, SEA_SURFACE + sin(t * 2.2 + p.x * 0.02) * 4.0))
+	# air: drains with the head under water, refills fast at the surface or out of the sea
+	var under := wet and pp.y - 160.0 > SEA_SURFACE
+	if finished:
+		under = false
+	if under:
+		air = maxf(air - delta, 0.0)
+	else:
+		air = minf(air + delta * 4.0, AIR_MAX)
+	if air <= 3.0 and under and not _air_warned:
+		_air_warned = true
+		hud.show_toast("نفسم داره تموم میشه! حباب یا برو بالا!", Color(0.7, 0.95, 1.0))
+	if air > 6.0:
+		_air_warned = false
+	if air <= 0.0:
+		air_outs += 1
+		player.take_hit(pp.x)
+		air = AIR_MAX * 0.5
+	_air_bar.visible = wet or air < AIR_MAX
+	_air_fill.anchor_right = air / AIR_MAX
+	_air_fill.offset_right = -3.0
+	_air_fill.color = Color(0.55, 0.9, 1.0) if air > 3.0 else Color(1.0, 0.45 + 0.3 * sin(t * 12.0), 0.35)
+	# air bubbles
+	for b in _bubbles:
+		b.cd = maxf(float(b.cd) - delta, 0.0)
+		var nd: Sprite2D = b.node
+		nd.visible = b.cd <= 0.0
+		nd.position = b.pos + Vector2(0, sin(t * 2.0 + b.pos.x) * 8.0)
+		if nd.visible and nd.position.distance_to(pp + Vector2(0, -100)) < 80.0:
+			b.cd = 5.0
+			air = AIR_MAX
+			Game.play_sfx("coin", 0.05, -4.0, 0.7)
+			Effects.burst(_fx, nd.position, Color(0.85, 0.97, 1.0), 14, 220.0, 0.5, 0.8, -200.0)
+	# jellyfish
+	for j in _jellies:
+		var s: Sprite2D = j.node
+		s.position.y = float(j.y) + sin(t * TAU / float(j.period) + float(j.ph)) * float(j.amp)
+		s.scale = Vector2(1.0 + sin(t * 5.0 + float(j.ph)) * 0.05, 1.0 - sin(t * 5.0 + float(j.ph)) * 0.05)
+		if s.position.distance_to(pp + Vector2(0, -90)) < 72.0 and player.invuln <= 0.0:
+			player.take_hit(s.position.x)
+	for u in get_tree().get_nodes_in_group("urchins"):
+		if absf(u.position.x - pp.x) < 52.0 and pp.y > float(u.get_meta("base")) - 70.0 and pp.y < float(u.get_meta("base")) + 20.0 and player.invuln <= 0.0:
+			player.take_hit(u.position.x)
+	# currents (only in the water)
+	if not CURRENTS.is_empty():
+		var w := 0.0
+		for c in CURRENTS:
+			if pp.x >= float(c[0]) and pp.x <= float(c[1]) and pp.y - 90.0 >= float(c[2]) and pp.y - 90.0 <= float(c[3]):
+				w = float(c[4])
+		player.wind = w
