@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="نقی معمولی"
-config/description="Naghi Mamooli - a 2D platformer through northern Iran to Tehran and on to Turkey and Syria (14 levels)"
+config/description="Naghi Mamooli - a 2D platformer through northern Iran to Tehran, on to Turkey and Syria, Azerbaijan and Khuzestan (22 levels in 6 worlds)"
 config/version="0.7.0"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")

@@ -39,7 +39,7 @@ Level design notes, sources and the bot measurements per level: `docs/LEVEL_DESI
 - Design: `docs/IDEA.md`. Hand-off prompt (Persian): `docs/CONTINUE_PROMPT_FA.md`.
 
 Local run: open the folder in Godot 4.3 and press F5.
-Smoke test: `godot --headless --path . -- --smoke` (all levels, ~5 min);
+Smoke test: `godot --headless --path . -- --smoke` (all 22 levels, ~12-13 min on arm64);
 one level's checks + bot only: `godot --headless --path . -- --smoke --only=6`.
 Screenshots: `godot --path . -- --shots=/abs/dir`.
 Audio: `python3 tools/synth.py` (numpy, scipy, ffmpeg) regenerates all sounds;
