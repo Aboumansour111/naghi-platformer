@@ -462,3 +462,4 @@ you go down into for coins and a reward."
 - v0.7.1: camera climbs on levels with high ledges (auto CAM_TOP = highest standable top − 460 when a top is above y 250; cam_lead 150 there so ground jumps keep the camera still). Owner saw Naghi leave the screen on top of the level-20/22 walls.
 - v0.7.1 level 21 chasers, spelled out: they run at CHASER_SPEED = 390 − CHASER_SLOWER (50) = 340 px/s. A catch = −1 heart (+1.6 s invulnerable) and that chaser drops back CHASER_GAP = 520 px; never more than 720 px behind. Owner asked: keep 340 or soften to 320 (CHASER_SLOWER 70)?
 - v0.7.1 docs cleanup: project description (22 levels, 6 worlds), bot table 15-22 in LEVEL_DESIGN.md, README full-smoke time (~12-13 min on arm64).
+- v0.7.1 CI: smoke timeout 1200 -> 1800 s (22 levels were close to the limit).
