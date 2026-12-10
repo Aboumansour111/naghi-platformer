@@ -161,6 +161,15 @@ func _layout() -> void:
 	btn_dash.position = Vector2(s.x - 200, s.y - 400)   # above jump, clear of pause and shoot
 
 
+## v0.8 shop: room for more than three hearts (the extra heart bought in the shop)
+func ensure_heart_slots(n: int) -> void:
+	while hearts_box.get_child_count() < n:
+		var h := TextureRect.new()
+		h.texture = load("res://assets/ui/heart.png")
+		h.pivot_offset = Vector2(26, 22)
+		hearts_box.add_child(h)
+
+
 func set_hearts(n: int) -> void:
 	for i in hearts_box.get_child_count():
 		var h: TextureRect = hearts_box.get_child(i)

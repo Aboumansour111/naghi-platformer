@@ -28,7 +28,10 @@ var owned: Dictionary = {}       # item id -> count (consumables) or 1 (outfits)
 var outfit := ""                 # worn outfit id ("" = the classic singlet)
 var last_wallet_gain := 0
 ## id -> {"name", "price", "kind": "consumable" | "outfit", "desc"} (filled one item per commit)
-const SHOP_ITEMS := {}
+const SHOP_ITEMS := {
+	"heart": {"name": "یک دل اضافه", "price": 60, "kind": "consumable",
+		"desc": "مرحلهٔ بعدی را با چهار دل شروع می‌کنی."},
+}
 # --- daily challenge (one goal per calendar day, same for the whole day) + streak of days in a row
 var daily_active := false       # true while the player is playing today's challenge
 var daily_last := ""            # "YYYY-MM-DD" of the last completed daily challenge

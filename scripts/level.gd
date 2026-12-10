@@ -446,11 +446,16 @@ func _ready() -> void:
 	hud = HudScript.new()
 	hud.level = self
 	add_child(hud)
+	var toast := START_TOAST
+	if Game.use_item("heart"):   # v0.8 shop: one extra heart for this level (used up now)
+		player.hearts += 1
+		hud.ensure_heart_slots(player.hearts)
+		toast = "دل اضافه! " + toast
 	hud.set_hearts(player.hearts)
 	hud.set_coins(0)
 	hud.set_dash_visible(DASH)
 	Game.play_music()
-	hud.show_toast(START_TOAST)
+	hud.show_toast(toast)
 
 
 func _process(delta: float) -> void:

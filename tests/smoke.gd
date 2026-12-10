@@ -52,6 +52,7 @@ func _run() -> void:
 			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
+				await _shop_level_checks()
 				print("SMOKE ONLY shop ", "OK" if _fail == "" else "FAIL: " + _fail)
 				get_tree().quit(0 if _fail == "" else 1)
 				return
@@ -282,6 +283,7 @@ func _run() -> void:
 
 	await _goose_edge_check()
 	await _level2_checks()
+	await _shop_level_checks()
 	await _level3_checks()
 	if Game.LEVEL_COUNT >= 4:
 		await _level4_checks()
@@ -1992,4 +1994,17 @@ func _shop_checks() -> void:
 	Game.wallet = keep_wallet
 	Game.owned = keep_owned
 	Game.outfit = keep_outfit
+	Game._save()
+
+
+## v0.8 shop items used in a level: each consumable is used up when a level starts and does its job.
+func _shop_level_checks() -> void:
+	var keep_owned: Dictionary = Game.owned.duplicate(true)
+	Game.owned = {"heart": 1}
+	var level = await _load_level(2)
+	if level != null:
+		_check(level.player.hearts == 4 and level.hud.hearts_box.get_child_count() >= 4, "shop: extra heart not given (%d)" % level.player.hearts)
+		_check(int(Game.owned.get("heart", 0)) == 0, "shop: extra heart not used up")
+		await _shot("01f_shop_extra_heart")
+	Game.owned = keep_owned
 	Game._save()
