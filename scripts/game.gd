@@ -8,11 +8,18 @@ var sfx: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var music_player: AudioStreamPlayer
 var last_result: Dictionary = {}
-const LEVEL_COUNT := 28
+const LEVEL_COUNT := 28   # how many levels exist (= PLAY_ORDER.size(); ids run 1..LEVEL_COUNT)
+## v0.11 play order: display position (1-based) -> level id. Level files and save records keep their id
+## (levelN.gd/.tscn, best["levelN"], souvenirs); new levels get id 29+ and are slotted into their world here.
+const PLAY_ORDER: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]
 const LEVEL_NAMES := {1: "روستا", 2: "شالیزار", 3: "بازار", 4: "جنگل", 5: "ساحل خزر", 6: "چالوس شب", 7: "تهران",
 	8: "جادهٔ هراز", 9: "کویر", 10: "اتوبان", 11: "استانبول", 12: "کاپادوکیا", 13: "حلب", 14: "تدمر", 15: "سبلان", 16: "سرعین", 17: "بازار تبریز", 18: "ارسباران", 19: "اهواز", 20: "شوشتر و دزفول", 21: "مسجدسلیمان تا آبادان", 22: "اروند", 23: "هرمز", 24: "مرجان‌های کیش", 25: "ماه", 26: "مریخ", 27: "کویر لوت", 28: "ماهان و قنات"}
 const SAVE_PATH := "user://progress.cfg"
-var current_level := 1
+var current_level := 1   # level id (not its display position)
+## v0.11: ids that are open in the level select. `unlocked` stays as the furthest open display position.
+var open_ids: Dictionary = {1: true}
+## the order the helpers below use; = PLAY_ORDER (the smoke test swaps in a longer one to test migration)
+var play_order: Array[int] = PLAY_ORDER.duplicate()
 var unlocked := 1
 ## TESTING: every level open in the menu (progress/save logic unchanged). Set to false before store release.
 const UNLOCK_ALL_FOR_TESTING := true
@@ -68,9 +75,22 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_players.append(p)
+	reload_progress()
+	music_player = AudioStreamPlayer.new()
+	music_player.volume_db = -9.0
+	add_child(music_player)
+	_start_tests()
+
+
+## (Re)reads the whole save file: records, souvenirs, open levels, shop, daily, settings.
+## Migrates an old numeric save on the way (and writes the migrated file at once).
+func reload_progress() -> void:
+	best = {}
+	souvenirs = {}
+	open_ids = {1: true}
+	_refresh_unlocked()
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) == OK:
-		unlocked = clampi(int(cfg.get_value("progress", "unlocked", 1)), 1, LEVEL_COUNT)
 		for n in range(1, LEVEL_COUNT + 1):
 			var b = cfg.get_value("best", "level%d" % n, {})
 			if b is Dictionary and not b.is_empty():
@@ -79,6 +99,7 @@ func _ready() -> void:
 		if sv is Array:
 			for v in sv:
 				souvenirs[int(v)] = true
+		var migrated := _load_open(cfg)
 		_load_wallet(cfg)
 		daily_last = str(cfg.get_value("daily", "last", ""))
 		daily_streak = int(cfg.get_value("daily", "streak", 0))
@@ -86,9 +107,11 @@ func _ready() -> void:
 		sfx_on = bool(cfg.get_value("settings", "sfx", true))
 		if bool(cfg.get_value("settings", "fps_overlay", false)):
 			set_fps_overlay(true)
-	music_player = AudioStreamPlayer.new()
-	music_player.volume_db = -9.0
-	add_child(music_player)
+		if migrated:
+			_save()   # an old numeric save was migrated: write the id set right away
+
+
+func _start_tests() -> void:
 	# Test hooks: `godot -- --smoke` runs the automated smoke test,
 	# `godot -- --shots=<dir>` additionally saves screenshots.
 	var args := OS.get_cmdline_user_args()
@@ -97,6 +120,91 @@ func _ready() -> void:
 			var t: Node = load("res://tests/smoke.gd").new()
 			add_child(t)
 			break
+
+
+## Reads the open level ids. Saves from before v0.11 only have progress/unlocked (a number: in those
+## versions every level up to it was open and the order was id order). Never loses progress: every level
+## with a record or souvenir is open, and so is the level that follows any cleared one (so a level that
+## was slotted in after a cleared level opens too). Returns true when an old save was migrated.
+func _load_open(cfg: ConfigFile) -> bool:
+	open_ids = {1: true}
+	var migrated := false
+	var ids = cfg.get_value("progress", "open", []) if cfg.has_section_key("progress", "open") else null
+	if ids is Array:
+		for v in ids:
+			if play_order.has(int(v)):
+				open_ids[int(v)] = true
+	else:
+		migrated = cfg.has_section_key("progress", "unlocked")
+		var old := clampi(int(cfg.get_value("progress", "unlocked", 1)), 1, 28)
+		for n in range(1, old + 1):
+			open_ids[n] = true
+		for n in range(1, old):   # reaching `old` meant clearing every level before it
+			_open_next(n)
+	for n in best:
+		open_ids[int(n)] = true
+		_open_next(int(n))
+	for n in souvenirs:
+		if play_order.has(int(n)):
+			open_ids[int(n)] = true
+	_refresh_unlocked()
+	return migrated
+
+
+func _open_next(id: int) -> void:
+	var nx := next_id(id)
+	if nx > 0:
+		open_ids[nx] = true
+
+
+func _refresh_unlocked() -> void:
+	unlocked = 1
+	for p in range(play_order.size(), 0, -1):
+		if open_ids.has(play_order[p - 1]):
+			unlocked = p
+			return
+
+
+## Display position (1-based) of a level id, 0 if it is in no world.
+func pos_of(id: int) -> int:
+	return play_order.find(id) + 1
+
+
+## Level id at a display position (1-based), 0 when out of range.
+func id_at(pos: int) -> int:
+	return play_order[pos - 1] if pos >= 1 and pos <= play_order.size() else 0
+
+
+## The level played after this one ("next level" button), 0 after the last.
+func next_id(id: int) -> int:
+	return id_at(pos_of(id) + 1) if pos_of(id) > 0 else 0
+
+
+func is_open(id: int) -> bool:
+	return UNLOCK_ALL_FOR_TESTING or open_ids.has(id)
+
+
+## The first open level (in play order) that has no record yet, or 0 when every open level is cleared.
+func frontier_id() -> int:
+	for id in play_order:
+		if open_ids.has(id) and not best.has(id):
+			return id
+	return 0
+
+
+## Where "play / continue" starts: the frontier level, else level 1.
+func continue_id() -> int:
+	var f := frontier_id()
+	return f if f > 0 else 1
+
+
+## Open ids in play order (the daily challenge picks among these).
+func open_in_order() -> Array[int]:
+	var out: Array[int] = []
+	for id in play_order:
+		if open_ids.has(id):
+			out.append(id)
+	return out
 
 
 func _setup_input() -> void:
@@ -256,7 +364,7 @@ func goto_level(n := 0) -> void:
 	if n > 0:
 		if daily_active and n != int(daily_challenge().level):
 			daily_active = false
-		current_level = clampi(n, 1, LEVEL_COUNT)
+		current_level = n if play_order.has(n) else 1
 	get_tree().paused = false
 	var path := "res://scenes/level.tscn" if current_level == 1 else "res://scenes/level%d.tscn" % current_level
 	get_tree().change_scene_to_file(path)
@@ -268,10 +376,12 @@ func title() -> String:
 	return str(ProjectSettings.get_setting("application/config/name", ""))
 
 
+## Opens a level id (0 / unknown ids are ignored).
 func unlock_level(n: int) -> void:
-	if n <= unlocked or n > LEVEL_COUNT:
+	if not play_order.has(n) or open_ids.has(n):
 		return
-	unlocked = n
+	open_ids[n] = true
+	_refresh_unlocked()
 	_save()
 
 
@@ -364,7 +474,10 @@ func collect_souvenir(n: int) -> void:
 
 func _save() -> void:
 	var cfg := ConfigFile.new()
-	cfg.set_value("progress", "unlocked", unlocked)
+	cfg.set_value("progress", "unlocked", unlocked)   # kept for older builds (furthest open position)
+	var ids := open_ids.keys()
+	ids.sort()
+	cfg.set_value("progress", "open", ids)
 	cfg.set_value("settings", "music", music_on)
 	cfg.set_value("settings", "sfx", sfx_on)
 	cfg.set_value("settings", "fps_overlay", fps_overlay_on())
@@ -395,10 +508,11 @@ func _day_number(key: String) -> int:
 func daily_challenge() -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(today_key() + "naghi")
-	var level := rng.randi_range(1, unlocked)
+	var pool := open_in_order()
+	var level: int = pool[rng.randi_range(0, pool.size() - 1)]
 	var kind: String = ["coins", "time", "nohit"][rng.randi_range(0, 2)]
 	var c := {"level": level, "kind": kind, "value": 0.0}
-	var where := "مرحلهٔ %s" % fa(level)
+	var where := "مرحلهٔ %s" % fa(pos_of(level))
 	match kind:
 		"coins":
 			c.value = [60.0, 70.0, 80.0][rng.randi_range(0, 2)]

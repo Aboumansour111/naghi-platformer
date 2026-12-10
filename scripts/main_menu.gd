@@ -61,8 +61,8 @@ func _ready() -> void:
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 8)
 	box.add_child(spacer)
-	var cont := Game.unlocked if Game.unlocked > 1 and not Game.best.has(Game.unlocked) else 1
-	var play := Game.make_button("بزن بریم!" if cont == 1 else "ادامه: مرحلهٔ %s" % Game.fa(cont), Vector2(380, 94) if Game.LEVEL_COUNT > 4 else Vector2(400, 110))
+	var cont := Game.continue_id()
+	var play := Game.make_button("بزن بریم!" if cont == 1 else "ادامه: مرحلهٔ %s" % Game.fa(Game.pos_of(cont)), Vector2(380, 94) if Game.LEVEL_COUNT > 4 else Vector2(400, 110))
 	play.name = "PlayButton"
 	play.pressed.connect(func(): Game.goto_level(cont))
 	box.add_child(play)
@@ -145,7 +145,7 @@ func open_level_select() -> void:
 	if find_child("LevelSelect", true, false):
 		return
 	var ls: Control = preload("res://scripts/level_select.gd").new()
-	var cont := Game.unlocked if Game.unlocked > 1 and not Game.best.has(Game.unlocked) else 1
+	var cont := Game.continue_id()
 	ls.world = ls.world_of(cont)
 	add_child(ls)
 

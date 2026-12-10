@@ -50,9 +50,11 @@ var _last_ms := 0
 var _anim: Tween
 
 
-static func world_of(level: int) -> int:
+## World page of a level id. WORLDS from/to are display positions (Game.PLAY_ORDER), not ids.
+func world_of(level: int) -> int:
+	var p := Game.pos_of(level)
 	for i in WORLDS.size():
-		if level >= WORLDS[i].from and level <= WORLDS[i].to:
+		if p >= WORLDS[i].from and p <= WORLDS[i].to:
 			return i
 	return 0
 
@@ -297,7 +299,7 @@ func _make_page(wi: int, live: bool) -> Control:
 	while true:
 		var label_w := 3.0 * 34.0 + 2.0 * 4.0   # star row
 		for i in cnt:
-			label_w = maxf(label_w, _text_w(Game.LEVEL_NAMES.get(n0 + i, ""), name_fs, 8))
+			label_w = maxf(label_w, _text_w(Game.LEVEL_NAMES.get(Game.id_at(n0 + i), ""), name_fs, 8))
 		half = maxf(med, label_w + 12.0) / 2.0
 		sx = 0.0 if cnt == 1 else (x_hi0 - x_lo0 - 2.0 * half) / float(cnt - 1)
 		if cnt == 2:
@@ -352,10 +354,11 @@ func _make_page(wi: int, live: bool) -> Control:
 
 	if live:
 		_pulse = null
-	var next := Game.unlocked if not Game.best.has(Game.unlocked) else -1
+	var next := Game.frontier_id()
 	for i in cnt:
-		var n := n0 + i
-		var open := Game.UNLOCK_ALL_FOR_TESTING or Game.unlocked >= n
+		var pos := n0 + i          # number shown on the medal (play order)
+		var n := Game.id_at(pos)   # level id: scene, records, button name
+		var open := Game.is_open(n)
 		var c := pts[i]
 		var node := TextureButton.new()
 		node.name = "Level%dButton" % n
@@ -368,7 +371,7 @@ func _make_page(wi: int, live: bool) -> Control:
 		node.mouse_filter = Control.MOUSE_FILTER_STOP if live else Control.MOUSE_FILTER_IGNORE
 		page.add_child(node)
 		rects.medals.append(Rect2(node.position, node.size))
-		var num := Game.make_label(Game.fa(n) if open else "قفل", int(med * 0.41) if open else 28, Color(1, 0.97, 0.85), 8)
+		var num := Game.make_label(Game.fa(pos) if open else "قفل", int(med * 0.41) if open else 28, Color(1, 0.97, 0.85), 8)
 		Game.full(num)
 		num.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		node.add_child(num)

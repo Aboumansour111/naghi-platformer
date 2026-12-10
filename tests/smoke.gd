@@ -56,6 +56,11 @@ func _run() -> void:
 				print("SMOKE ONLY shop ", "OK" if _fail == "" else "FAIL: " + _fail)
 				get_tree().quit(0 if _fail == "" else 1)
 				return
+			if n == 98:
+				_order_checks()
+				print("SMOKE ONLY order ", "OK" if _fail == "" else "FAIL: " + _fail)
+				get_tree().quit(0 if _fail == "" else 1)
+				return
 			if n == 0:
 				await _moves_checks()
 				print("SMOKE ONLY moves ", "OK" if _fail == "" else "FAIL: " + _fail)
@@ -67,6 +72,22 @@ func _run() -> void:
 			print("SMOKE ONLY ", n, " ", "OK" if _fail == "" else "FAIL: " + _fail, " ", bot_stats)
 			get_tree().quit(0 if _fail == "" else 1)
 			return
+	_order_checks()
+	# local split of the full run (sandbox time limits): --part=checks = everything but the bots,
+	# --part=bots:A-B = only the bot playthroughs of display positions A..B. CI runs the plain full smoke.
+	var part := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--part="):
+			part = arg.substr(7)
+	if part.begins_with("bots:"):
+		var r := part.substr(5).split("-")
+		for p in range(int(r[0]), int(r[1]) + 1):
+			if Game.id_at(p) > 0:
+				await _bot_playthrough(Game.id_at(p))
+		print("BOT SUMMARY ", bot_stats)
+		print("SMOKE PART ", part, " ", "OK" if _fail == "" else "FAIL: " + _fail)
+		get_tree().quit(0 if _fail == "" else 1)
+		return
 	var menu := get_tree().current_scene
 	_check(menu != null and menu.name == "MainMenu", "main menu not loaded")
 	_check(menu.find_child("PlayButton", true, false) != null, "play button missing")
@@ -103,7 +124,7 @@ func _run() -> void:
 			_check(last_to == Game.LEVEL_COUNT, "level select: levels %d..%d are on no world page" % [last_to + 1, Game.LEVEL_COUNT])
 			for wi in ls.WORLDS.size() - 1:
 				_check(int(ls.WORLDS[wi + 1].from) == int(ls.WORLDS[wi].to) + 1, "level select: world pages %d/%d leave a gap" % [wi + 1, wi + 2])
-			_check(menu.find_child("Level%dButton" % last_to, true, false) != null, "level select: last world page missing level %d" % last_to)
+			_check(menu.find_child("Level%dButton" % Game.id_at(last_to), true, false) != null, "level select: last world page missing level %d" % Game.id_at(last_to))
 			_check(menu.find_child("NextWorld", true, false) == null, "level select: next chevron shown on the last world")
 			await _shot("01d_level_select_last_world")
 			menu.find_child("LevelSelectClose", true, false).pressed.emit()
@@ -137,7 +158,7 @@ func _run() -> void:
 	Game.daily_date_override = "2026-12-09"
 	var dc := Game.daily_challenge()
 	_check(dc == Game.daily_challenge(), "daily challenge not stable within a day")
-	_check(int(dc.level) >= 1 and int(dc.level) <= Game.unlocked, "daily level out of range")
+	_check(Game.open_ids.has(int(dc.level)), "daily level is not an open level")
 	var lvl0 := Game.current_level
 	for day in ["2026-12-09", "2026-12-10"]:
 		Game.daily_date_override = day
@@ -331,9 +352,9 @@ func _run() -> void:
 	await _moves_checks()
 	await _brick_rule_check()
 
-	if shots_dir == "":
-		for n in range(1, Game.LEVEL_COUNT + 1):
-			await _bot_playthrough(n)
+	if shots_dir == "" and part != "checks":
+		for p in range(1, Game.LEVEL_COUNT + 1):
+			await _bot_playthrough(Game.id_at(p))
 		print("BOT SUMMARY ", bot_stats)
 
 	if _fail == "":
@@ -343,6 +364,80 @@ func _run() -> void:
 	else:
 		print("SMOKE FAIL: ", _fail)
 		get_tree().quit(1)
+
+
+## v0.11 play order + save migration. PLAY_ORDER covers every level once; helpers agree with it; an old
+## numeric save (progress/unlocked only) becomes an id set without losing records, souvenirs or wallet;
+## a level slotted in after a cleared level opens; the migrated file is written at once. Restores the save.
+func _order_checks() -> void:
+	var order: Array = Game.PLAY_ORDER
+	_check(order.size() == Game.LEVEL_COUNT, "PLAY_ORDER has %d levels, LEVEL_COUNT %d" % [order.size(), Game.LEVEL_COUNT])
+	var seen := {}
+	for id in order:
+		_check(not seen.has(id), "PLAY_ORDER lists level %d twice" % id)
+		seen[id] = true
+		_check(ResourceLoader.exists("res://scenes/level.tscn" if id == 1 else "res://scenes/level%d.tscn" % id), "PLAY_ORDER level %d has no scene" % id)
+		_check(Game.LEVEL_NAMES.has(id) and Game.DAILY_PAR.has(id), "level %d has no name / daily par" % id)
+	for p in range(1, order.size() + 1):
+		_check(Game.pos_of(Game.id_at(p)) == p, "pos_of(id_at(%d)) != %d" % [p, p])
+	_check(Game.next_id(order[order.size() - 1]) == 0, "next level after the last one")
+	_check(Game.id_at(0) == 0 and Game.id_at(order.size() + 1) == 0, "id_at out of range not 0")
+	var had := FileAccess.file_exists(Game.SAVE_PATH)
+	var backup := FileAccess.get_file_as_bytes(Game.SAVE_PATH) if had else PackedByteArray()
+	var order0: Array[int] = Game.play_order.duplicate()
+	# an old v0.10 save: levels 1..12 open, 1..11 cleared, a souvenir from 11, no wallet key
+	var old := ConfigFile.new()
+	old.set_value("progress", "unlocked", 12)
+	for n in range(1, 12):
+		old.set_value("best", "level%d" % n, {"stars": 2, "time": 60.0 + n, "coins": 50 + n})
+	old.set_value("souvenirs", "got", [11])
+	old.save(Game.SAVE_PATH)
+	# pretend a new level (id 29) was slotted into world 2 after level 10, and one (id 30) after 12
+	var fake: Array[int] = []
+	for id in order0:
+		fake.append(id)
+		if id == 10:
+			fake.append(29)
+		if id == 12:
+			fake.append(30)
+	Game.play_order = fake
+	Game.reload_progress()
+	for n in range(1, 13):
+		_check(Game.open_ids.has(n), "migration: level %d not open" % n)
+	_check(Game.open_ids.has(29), "migration: level slotted in after cleared level 10 not open")
+	_check(not Game.open_ids.has(30), "migration: level after uncleared 12 opened")
+	_check(not Game.open_ids.has(13), "migration: level 13 opened")
+	_check(Game.best.size() == 11 and int(Game.best[11].coins) == 61 and int(Game.best[3].stars) == 2, "migration: records lost")
+	_check(Game.souvenirs.has(11), "migration: souvenir lost")
+	var want := 0
+	for n in range(1, 12):
+		want += 50 + n
+	_check(Game.wallet == want, "migration: wallet %d, want %d" % [Game.wallet, want])
+	_check(Game.frontier_id() == 29 and Game.continue_id() == 29, "continue should go to the new level 29 (got %d)" % Game.continue_id())
+	_check(Game.unlocked == Game.pos_of(12), "furthest open position %d, want %d" % [Game.unlocked, Game.pos_of(12)])
+	var mig := ConfigFile.new()
+	mig.load(Game.SAVE_PATH)
+	var saved = mig.get_value("progress", "open", [])
+	_check(saved is Array and saved.has(29) and saved.has(12) and saved.size() == 13, "migrated id set not written: %s" % [saved])
+	# next-level opening and a reload of the new format keep everything
+	Game.unlock_level(Game.next_id(12))
+	_check(Game.open_ids.has(30), "unlock_level(next of 12) did not open 30")
+	Game.reload_progress()
+	_check(Game.open_ids.has(30) and Game.open_ids.has(29) and Game.best.size() == 11 and Game.souvenirs.has(11), "new-format reload lost progress")
+	# a fresh install: only level 1 open
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
+	Game.reload_progress()
+	_check(Game.open_ids.size() == 1 and Game.open_ids.has(1) and Game.continue_id() == 1, "fresh save: not just level 1 open")
+	# restore the real save
+	Game.play_order = order0
+	if had:
+		var f := FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)
+		f.store_buffer(backup)
+		f.close()
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
+	Game.reload_progress()
+	print("ORDER + save migration OK: ", Game.PLAY_ORDER.size(), " levels")
 
 
 ## v0.1.3: a goose with NO patrol bounds walking into a real pit edge must turn once, not
@@ -532,9 +627,9 @@ func _finish_level(level: Node, player: CharacterBody2D, n: int) -> void:
 	_check(level.finished, "level %d victory not triggered" % n)
 	await _wait(2.4)
 	var has_next: bool = level.hud.find_child("NextButton", true, false) != null
-	if n < Game.LEVEL_COUNT:
+	if Game.next_id(n) > 0:
 		_check(has_next, "next button missing after level %d" % n)
-		_check(Game.unlocked >= n + 1, "level %d not unlocked after level %d" % [n + 1, n])
+		_check(Game.open_ids.has(Game.next_id(n)), "level %d not unlocked after level %d" % [Game.next_id(n), n])
 	else:
 		_check(not has_next, "next button shown on last level %d" % n)
 

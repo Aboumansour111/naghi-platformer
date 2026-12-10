@@ -318,7 +318,7 @@ func show_victory(coins: int, total: int, time_s: float, stars: int, record := f
 	set_controls_visible(false)
 	var o := _overlay_base()
 	o.modulate.a = 0.0
-	var has_next := Game.current_level < Game.LEVEL_COUNT
+	var has_next := Game.next_id(Game.current_level) > 0
 	var daily: int = Game.last_result.get("daily", -1)
 	var panel := Game.make_panel(Vector2(660, (670 if has_next else 560) + (44 if daily >= 0 else 0)))
 	_center(panel, o)
@@ -359,7 +359,7 @@ func show_victory(coins: int, total: int, time_s: float, stars: int, record := f
 		var nxt := Game.make_button("مرحلهٔ بعد", Vector2(340, 90))
 		nxt.name = "NextButton"
 		nxt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		nxt.pressed.connect(func(): Game.goto_level(Game.current_level + 1))
+		nxt.pressed.connect(func(): Game.goto_level(Game.next_id(Game.current_level)))
 		box.add_child(nxt)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
