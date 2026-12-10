@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 0: _moves_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
 				await _shop_level_checks()
@@ -325,6 +325,9 @@ func _run() -> void:
 	if Game.LEVEL_COUNT >= 26:
 		await _level25_checks()
 		await _level26_checks()
+	if Game.LEVEL_COUNT >= 28:
+		await _level27_checks()
+		await _level28_checks()
 	await _moves_checks()
 	await _brick_rule_check()
 
@@ -990,6 +993,96 @@ func _level26_checks() -> void:
 	player.invuln = 0.0
 	await _finish_level(level, player, 26)
 	await _shot("90_level26_victory")
+
+
+## v0.10 world 9 (Kerman): quicksand, scorpions, sand storm / dark qanat sight circle
+func _level27_checks() -> void:
+	var level = await _load_level(27)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("91_level27_start")
+	# standing in quicksand: slow, sinking, swallowed after QUICKSAND_TIME (one heart)
+	var q: Array = level.QUICKSAND[0]
+	_place(player, Vector2((float(q[0]) + float(q[1])) / 2.0, level.GY - 5))
+	player.invuln = 0.0
+	var h0: int = player.hearts
+	await _wait(0.5)
+	_check(level.sink > 0.2 and player.speed_mul < 0.6, "level 27: quicksand does not sink / slow (%.2f)" % level.sink)
+	await _shot("92_level27_quicksand")
+	await _wait(1.3)
+	_check(level.swallowed >= 1 and player.hearts == h0 - 1, "level 27: quicksand did not swallow")
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	_place(player, Vector2(500, level.GY - 5))   # off the sand while the hurt blink runs out
+	await _wait(1.8)
+	# a jump out of the sand resets the sinking
+	_place(player, Vector2((float(q[0]) + float(q[1])) / 2.0, level.GY - 5))
+	await _wait(0.6)
+	await _tap_action("jump", 0.2)
+	await _wait(0.3)
+	_check(level.sink < 0.2, "level 27: a jump did not get Naghi out of the sand")
+	# a scorpion stings even from above (no stomp)
+	var al: Dictionary = level._aliens[0]
+	var s: Sprite2D = al.node
+	_place(player, Vector2(500, level.GY - 5))
+	await _wait(1.8)
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	player.invuln = 0.0
+	h0 = player.hearts
+	_place(player, Vector2(s.position.x, s.position.y - 15.0))
+	player.velocity = Vector2(0, 400)
+	await _wait(0.15)
+	_check(player.hearts == h0 - 1 and level.aliens_stomped == 0, "level 27: scorpion did not sting from above")
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	# the sand storm: sight circle fades in inside the storm
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	_place(player, Vector2(8800, level.GY - 5))
+	for _f in 72:
+		player.invuln = 5.0
+		await get_tree().physics_frame
+	_check(level._fog != null and level._fog.modulate.a > 0.8, "level 27: sand storm fog not shown")
+	await _shot("93_level27_storm")
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	_check(sv != null, "souvenir missing in level 27")
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 20))
+		await _wait(0.4)
+		_check(level.souvenir_got and Game.souvenirs.has(27), "souvenir 27 not collected")
+	player.invuln = 0.0
+	await _finish_level(level, player, 27)
+	await _shot("94_level27_victory")
+
+
+func _level28_checks() -> void:
+	var level = await _load_level(28)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("95_level28_start")
+	_place(player, Vector2(3000, level.GY - 5))
+	await _wait(0.6)
+	_check(level._fog.modulate.a < 0.05, "level 28: dark shown in the garden")
+	_place(player, Vector2(6500, level.GY - 5))
+	await _wait(1.2)
+	_check(level._fog.modulate.a > 0.8, "level 28: qanat not dark")
+	await _shot("96_level28_qanat")
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	_check(sv != null, "souvenir missing in level 28")
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 20))
+		await _wait(0.4)
+		_check(level.souvenir_got and Game.souvenirs.has(28), "souvenir 28 not collected")
+	_place(player, Vector2(10000, level.GY - 5))
+	await _wait(1.5)
+	_check(level._fog.modulate.a < 0.05, "level 28: dark did not lift after the qanat")
+	await _shot("97_level28_garden")
+	player.invuln = 0.0
+	await _finish_level(level, player, 28)
+	await _shot("98_level28_victory")
 
 
 func _tap_action(action: String, hold := 0.1) -> void:
@@ -1960,6 +2053,9 @@ func _bot_playthrough(n: int) -> void:
 				ch_dir = signf(player.velocity.x)
 			Input.action_release("move_left" if ch_dir > 0.0 else "move_right")
 			Input.action_press("move_right" if ch_dir > 0.0 else "move_left")
+		# v0.10: quicksand: keep hopping across
+		if player.is_on_floor() and level.QUICKSAND.size() > 0 and level.in_quicksand(x + 30.0):
+			want = true
 		# v0.9: swimming: keep a depth (deep enough under rock roofs, high enough over coral knolls),
 		# stroke = tap jump; near the far quay keep stroking to leap out
 		if player.swimming:
