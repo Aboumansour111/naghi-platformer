@@ -472,3 +472,34 @@ you go down into for coins and a reward."
 - Shop item: extra tea (40 coins, consumable): the next level starts with the tea power-up (8 s).
 - Shop item: blue singlet outfit (150 coins): 14 recoloured frames hero_blue_*, chest lettering removed; worn via Game.outfit unless the level sets HERO_SKIN. Suit-for-all-levels waits for the owner's approval.
 - RELEASE 0.8.0 / versionCode 15: project.godot, export_presets.cfg, CI artifact names (naghi-0.8.0-*), README. Full local smoke 22/22 OK (2026-12-10). Docs note: commits 4f7976e..b2be831 had overwritten IDEA.md and CONTINUE_PROMPT_FA.md with a single note; both restored from 7e37d7f plus every note since. Always APPEND to these files.
+
+## v0.9.0 (versionCode 16, 2026-12-10): world 7 «هرمزگان» (sea) and world 8 «فضا» (moon, Mars)
+Owner (2026-12-10): worlds must get more attractive and DIFFERENT, with different gameplay: tour every
+province and region of Iran, then planets (solar system and beyond), under the sea and more. Each world
+must bring a challenge that plays differently, not just new scenery.
+- Engine: SEA (swimming: jump tap = stroke, slow sinking, leap out at the surface; air bar 10 s,
+  air bubbles, jellyfish, urchins, currents; sea gaps have a sand bed at SEA_BED 1180, rock walls,
+  an underwater painting behind the water, camera follows down). Space: GRAVITY_MUL (moon 0.4, Mars 0.6;
+  jump height x1.45, much longer float), METEORS (red ring warning 1.1 s, then strike), ALIENS
+  (hopping blobs, stomp), HELMET, GROUND_TEX / SOIL_COLOR per level.
+- 23 «هرمز»: rainbow hills, lagoon teaches swimming, sea 2 with jellies/urchins, souvenir red soil, lenj goal.
+- 24 «مرجان‌های کیش»: one long dive, rock roofs (air only from bubbles), helping and back currents,
+  coral knolls, souvenir pearl.
+- 25 «ماه»: low gravity craters 420-450 px, meteors, aliens, souvenir moon rock.
+- 26 «مریخ»: gravity 0.6, red dust storms (wind zones, no crater inside a storm), meteors, aliens,
+  mesa climb, souvenir Mars rock.
+- Not tested on a phone. CI blocked by GitHub billing; APK built locally (see README).
+
+### Roadmap: next worlds, each with its OWN mechanic (idea stage, owner picks the order)
+- Kerman / Lut desert: quicksand (sink unless you keep hopping), sand-storm fog (short sight),
+  kaluts as platforms, a qanat underground level (dark, lamp radius).
+- Isfahan: swaying "shaking minaret" towers (platforms that sway), Zayandeh-rud bridges with timed water
+  gates, pigeon towers (pigeons lift you a short way).
+- Fars / Shiraz: a glide move (hold jump with a cloth), Persepolis-style ruins with rolling column
+  drums (cartoon, no inscriptions or symbols).
+- Gilan / Masuleh: the roofs are the streets (vertical town), rain makes roofs slippery.
+- Sistan & Baluchestan: the 120-day wind (constant push), Chabahar mangroves, mud volcanoes (bouncy mud).
+- Kurdistan / Kermanshah: Bisotun cliff climbing (ropes/ladders), Hawraman stepped village.
+- Khorasan: saffron-field chase, turquoise mine cart ride (Neyshabur), Tous gardens.
+- Space more: Saturn (rings = moving platforms), asteroids (jump between rocks), Jupiter storm.
+- Sea more: Persian Gulf at night (bioluminescent dark water, light radius), a pearl-diver race.

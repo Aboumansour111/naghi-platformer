@@ -1,6 +1,6 @@
 # نقی معمولی — Naghi Mamooli (Godot 4 platformer)
 
-v0.8.0 (versionCode 15) — a painted-style 2D platformer for Android with **22 levels** in six worlds, each
+v0.9.0 (versionCode 16) — a painted-style 2D platformer for Android with **26 levels** in eight worlds, each
 unlocked by finishing the one before:
 1. «روستا» green village — geese, sheep springs, tea power-up
 2. «شالیزار» rice paddies — golden coin bricks, secret blocks, sticky mud
@@ -31,8 +31,8 @@ Level design notes, sources and the bot measurements per level: `docs/LEVEL_DESI
 - Package `ir.mamooli.naghi`, offline, no ads, only the VIBRATE permission.
 - CI: `.github/workflows/build.yml` imports the project, runs a headless smoke test,
   renders screenshots under xvfb, and exports a signed **debug** APK (artifact
-  `naghi-0.8.0-debug-apk`). With release secrets set it also exports a **release** APK
-  (artifact `naghi-0.8.0-release-apk`), see below.
+  `naghi-0.9.0-debug-apk`). With release secrets set it also exports a **release** APK
+  (artifact `naghi-0.9.0-release-apk`), see below.
 - Settings: music on/off and sound effects on/off (main menu and pause menu), saved in
   `user://progress.cfg` together with progress and best results.
 - Debug: long-press the pause button (≥ 0.8 s) to toggle an FPS / frame-time overlay.
@@ -42,7 +42,7 @@ Coin shop (v0.8, main menu «فروشگاه»): spends only the coins collected 
 above its old record): extra heart, extra tea, blue singlet. No real money, no in-app purchase, no payment SDK.
 
 Local run: open the folder in Godot 4.3 and press F5.
-Smoke test: `godot --headless --path . -- --smoke` (all 22 levels, ~12-13 min on arm64);
+Smoke test: `godot --headless --path . -- --smoke` (all 26 levels, ~15 min on arm64);
 one level's checks + bot only: `godot --headless --path . -- --smoke --only=6`.
 Screenshots: `godot --path . -- --shots=/abs/dir`.
 Audio: `python3 tools/synth.py` (numpy, scipy, ffmpeg) regenerates all sounds;
@@ -60,4 +60,12 @@ Create your own keystore once and keep it safe (losing it means you can never up
 Then in GitHub → Settings → Secrets and variables → Actions add:
 `RELEASE_KEYSTORE_BASE64` (output of `base64 -w0 naghi-release.keystore`),
 `RELEASE_KEYSTORE_USER` (`naghi`), `RELEASE_KEYSTORE_PASSWORD`.
-The next push builds `naghi-0.8.0-release.apk` signed with it. Never commit the keystore.
+The next push builds `naghi-0.9.0-release.apk` signed with it. Never commit the keystore.
+
+## Local build (when GitHub Actions cannot run)
+Since 2026-12-10 the Actions jobs fail before starting ("recent account payments have failed or your
+spending limit needs to be increased"): the owner must fix GitHub billing (or make the repo public,
+public repos get free minutes). Meanwhile the APK is exported in the sandbox: Godot 4.3 arm64 +
+Temurin JDK 17 + build-tools 34 + the 4.3 Android templates, signed with a **persistent** local debug
+keystore (`/workspace/work/abuild/build_apk.sh <project> <out.apk>`). Screenshots: Xvfb (patched to find
+xkbcomp) + `--rendering-driver opengl3 -- --shots=<dir> [--only=N]`.
