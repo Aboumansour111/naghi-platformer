@@ -36,7 +36,11 @@ var invuln := 0.0
 var spawn_point := Vector2.ZERO
 ## v0.7 level 21: riding the donkey - it runs right on its own; only jump and dash are yours
 var auto_run := false
-var mount: Sprite2D
+var mount: AnimatedSprite2D
+const MOUNT_POS := Vector2(0, -52)      # donkey centre: hooves on the floor
+const RIDE_POS := Vector2(6.5, -28.3)   # rider sprite (in the 0.92 visual space): seat on the saddle
+const DONKEY_STRIDE := 210.0            # px per 4-frame gallop cycle
+var _gallop_phase := 0.0
 var last_hurt := ""  # "hit" or "pit", read by the level for the right catchphrase
 var speed_mul := 1.0  # set by the level (mud)
 var wind := 0.0       # v0.3: horizontal push (px/s) set by the level (mountain gusts)
@@ -178,6 +182,7 @@ func _build_frames() -> SpriteFrames:
 		"fall": [["fall"], 1.0, false],
 		"hurt": [["hurt"], 1.0, false],
 		"victory": [["victory"], 1.0, false],
+		"ride": [["ride"], 1.0, false],   # v0.7.1: seated astride the donkey, knee bent
 	}
 	for a in anims:
 		f.add_animation(a)
@@ -343,7 +348,9 @@ func _update_visual(delta: float) -> void:
 	else:
 		visual.scale = Vector2.ONE
 	var anim := sprite.animation
-	if anim == "run":
+	if anim == "ride" and mount != null and mount.visible:
+		_update_mount(delta)
+	elif anim == "run":
 		# 8 painted frames: frame index follows distance run, plus a soft procedural bob/lean
 		_run_phase = fmod(_run_phase + absf(get_real_velocity().x) * delta / RUN_STRIDE, 1.0)
 		sprite.frame = int(_run_phase * 8.0) % 8
@@ -421,7 +428,7 @@ func _spawn_ghost() -> void:
 	g.offset = sprite.offset
 	g.flip_h = sprite.flip_h
 	g.scale = visual_scale_node.scale
-	g.global_position = global_position + Vector2(0, 4.0 * visual_scale_node.scale.y)
+	g.global_position = sprite.global_position   # follows the sprite (also when seated on the donkey)
 	g.modulate = Color(1.0, 0.78, 0.4, 0.55)
 	g.z_index = 1
 	g.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -481,20 +488,47 @@ func _squash(s: Vector2) -> void:
 func set_mount(on: bool) -> void:
 	auto_run = on
 	if on and mount == null:
-		mount = Sprite2D.new()
+		mount = AnimatedSprite2D.new()
 		mount.name = "Donkey"
-		mount.texture = load("res://assets/sprites/donkey.png")
-		mount.position = Vector2(10, -52)
-		mount.z_index = 1   # over Naghi's legs: he sits astride
+		var fr := SpriteFrames.new()
+		fr.add_animation("gallop")
+		fr.set_animation_loop("gallop", true)
+		for i in 4:
+			fr.add_frame("gallop", load("res://assets/sprites/donkey_run%d.png" % (i + 1)))
+		mount.sprite_frames = fr
+		mount.animation = "gallop"
+		mount.position = MOUNT_POS
+		mount.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(mount)
+		move_child(mount, visual.get_index())   # same z as Naghi, drawn just under him: his bent leg hangs over its side
 	if mount != null:
 		mount.visible = on
 
 
+func _update_mount(delta: float) -> void:
+	# 4 gallop frames driven by distance run (like Naghi's run cycle); in the air the legs stay stretched
+	var vx := absf(get_real_velocity().x)
+	var bob := 0.0
+	if is_on_floor() and vx > 30.0 and not _victory:
+		_gallop_phase = fmod(_gallop_phase + vx * delta / DONKEY_STRIDE, 1.0)
+		mount.frame = int(_gallop_phase * 4.0) % 4
+		bob = -absf(sin(_gallop_phase * TAU)) * 5.0
+	elif is_on_floor():
+		mount.frame = 1
+	else:
+		mount.frame = 0
+	mount.position = MOUNT_POS + Vector2(0, bob)
+	mount.flip_h = false
+	sprite.position = RIDE_POS + Vector2(0, bob / visual_scale_node.scale.y)
+	sprite.rotation = 0.0
+	sprite.scale = Vector2.ONE
+	sprite.flip_h = false
+
+
 func _update_anim() -> void:
-	if mount != null and mount.visible:   # gallop bob
-		mount.position.y = -52.0 + (sin(Time.get_ticks_msec() * 0.025) * 4.0 if is_on_floor() and absf(velocity.x) > 30.0 else 0.0)
-		mount.flip_h = false
+	if mount != null and mount.visible:
+		sprite.play("ride")   # seated on the donkey whatever happens (jump, hurt flash, victory)
+		return
 	if _victory:
 		sprite.play("victory")
 		return
@@ -505,9 +539,7 @@ func _update_anim() -> void:
 		# v0.3.1: decide on the distance actually moved, not the requested velocity. Pressed into a
 		# crate/wall the requested velocity flips 0 <-> ~46 px/s every tick, which toggled run/idle
 		# 30x a second (sprite bob/lean snapping = the "hop/lag" at obstacles).
-		if auto_run:
-			sprite.play("idle")   # sitting on the donkey: no run cycle
-		elif absf(get_real_velocity().x) > 30.0:
+		if absf(get_real_velocity().x) > 30.0:
 			if sprite.animation != "run":
 				sprite.play("run")
 				sprite.pause()  # frames are driven by distance in _update_visual

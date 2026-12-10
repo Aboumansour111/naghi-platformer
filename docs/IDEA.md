@@ -457,3 +457,5 @@ you go down into for coins and a reward."
   canals, Arvand river boat, dates souvenir on the tall trunk, boss «گاومیش اروند» = boss_ram.gd with
   skin "buffalo" (BOSS_SKIN), palm-trunk gate, camper goal (goal_camper.png). World-6 page «خوزستان» in level select (smoke: last page reaches LEVEL_COUNT, no gaps).
   RELEASE 0.7.0 / versionCode 14. Next: the in-game coin shop (in-game coins only, never real money).
+
+- v0.7.1: level 21 donkey ride fixed after the owner's test (legs were straight, donkey legs frozen): seated ride pose (hero_ride / hero_suit_ride, bent knee over the donkey's flank) + 4-frame gallop (donkey_run1..4) driven by distance, gallop bob shared by rider and donkey.
