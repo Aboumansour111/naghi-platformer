@@ -503,3 +503,12 @@ must bring a challenge that plays differently, not just new scenery.
 - Khorasan: saffron-field chase, turquoise mine cart ride (Neyshabur), Tous gardens.
 - Space more: Saturn (rings = moving platforms), asteroids (jump between rocks), Jupiter storm.
 - Sea more: Persian Gulf at night (bioluminescent dark water, light radius), a pearl-diver race.
+
+## v0.10.0 (versionCode 17, 2026-12-11): world 9 «کرمان»
+- Engine: QUICKSAND (slow + sinking; swallowed after 1.5 s without a jump = one heart; the sprite sinks),
+  FOG (a sight circle: sand storm colour or black for the dark qanat; fades in/out over 300 px),
+  ALIEN_TEX / ALIEN_HOP / ALIEN_STOMP (scorpions: walk, sting even from above - jump over, never on).
+- 27 «کویر لوت»: quicksand teach, scorpions, kaluts, a sand storm (head wind + sight circle) with
+  quicksand and a scorpion in it, pistachio souvenir. Sand ground (ground_sand.png).
+- 28 «ماهان و قنات»: Shazdeh-style garden with water channels, a long dark qanat (tunnel + black sight
+  circle, scorpions, water gaps), kolompeh souvenir, garden fountains (geysers) to a high coin path.
