@@ -455,4 +455,5 @@ you go down into for coins and a reward."
   FLARES [[x, period, phase]] (0.8 s sparks warning, 0.9 s short flame that hurts below GY-210, so a jump
   clears it), oil-pipe platforms, 3 dash gaps, no souvenir, Scania. Level 22 «اروند» DONE (world 6 finale): palm groves bg, WALL_TEX palm_trunk.png for trunk chimneys, dash
   canals, Arvand river boat, dates souvenir on the tall trunk, boss «گاومیش اروند» = boss_ram.gd with
-  skin "buffalo" (BOSS_SKIN), palm-trunk gate, camper goal (goal_camper.png). Next: world-6 page in level select.
+  skin "buffalo" (BOSS_SKIN), palm-trunk gate, camper goal (goal_camper.png). World-6 page «خوزستان» in level select (smoke: last page reaches LEVEL_COUNT, no gaps).
+  RELEASE 0.7.0 / versionCode 14. Next: the in-game coin shop (in-game coins only, never real money).

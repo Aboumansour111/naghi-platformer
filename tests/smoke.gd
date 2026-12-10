@@ -94,6 +94,9 @@ func _run() -> void:
 					await _shot("01c_level_select_syria")
 			_check(ls.world == last_w, "level select: chevron presses did not reach the last world (world=%d)" % ls.world)
 			var last_to: int = ls.WORLDS[last_w].to   # a new world's levels land before its page does
+			_check(last_to == Game.LEVEL_COUNT, "level select: levels %d..%d are on no world page" % [last_to + 1, Game.LEVEL_COUNT])
+			for wi in ls.WORLDS.size() - 1:
+				_check(int(ls.WORLDS[wi + 1].from) == int(ls.WORLDS[wi].to) + 1, "level select: world pages %d/%d leave a gap" % [wi + 1, wi + 2])
 			_check(menu.find_child("Level%dButton" % last_to, true, false) != null, "level select: last world page missing level %d" % last_to)
 			_check(menu.find_child("NextWorld", true, false) == null, "level select: next chevron shown on the last world")
 			await _shot("01d_level_select_last_world")

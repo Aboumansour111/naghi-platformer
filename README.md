@@ -1,6 +1,6 @@
 # نقی معمولی — Naghi Mamooli (Godot 4 platformer)
 
-v0.6.2 (versionCode 13) — a painted-style 2D platformer for Android with **18 levels** in five worlds, each
+v0.7.0 (versionCode 14) — a painted-style 2D platformer for Android with **22 levels** in six worlds, each
 unlocked by finishing the one before:
 1. «روستا» green village — geese, sheep springs, tea power-up
 2. «شالیزار» rice paddies — golden coin bricks, secret blocks, sticky mud
@@ -20,6 +20,10 @@ unlocked by finishing the one before:
 16. «سرعین» Sarein — timed hot-spring geysers that launch you over rock walls, souvenir
 17. «بازار تبریز» Tabriz bazaar — rolled-carpet ferries, swinging chandeliers, El-Goli backdrop, souvenir
 18. «ارسباران» Arasbaran (Babak castle) — Zanjan plain (Soltaniyeh dome), a stone-stair climb, the old ram boss, souvenir
+19. «اهواز» Ahvaz (world 6, Khuzestan; Naghi in a suit) — the short dash over wide river gaps, souvenir
+20. «شوشتر و دزفول» Shushtar & Dezful — wall jumps up old brick chimneys, the water-mill cascade, souvenir
+21. «مسجدسلیمان تا آبادان» — a donkey-ride auto-run chase: geese and rams behind, telegraphed gas flares, oil pipes
+22. «اروند» Arvand finale — palm-trunk wall jumps, dash canals, a river boat, the water-buffalo boss, Khuzestan dates
 
 Level design notes, sources and the bot measurements per level: `docs/LEVEL_DESIGN.md`.
 
@@ -27,8 +31,8 @@ Level design notes, sources and the bot measurements per level: `docs/LEVEL_DESI
 - Package `ir.mamooli.naghi`, offline, no ads, only the VIBRATE permission.
 - CI: `.github/workflows/build.yml` imports the project, runs a headless smoke test,
   renders screenshots under xvfb, and exports a signed **debug** APK (artifact
-  `naghi-0.6.2-debug-apk`). With release secrets set it also exports a **release** APK
-  (artifact `naghi-0.6.2-release-apk`), see below.
+  `naghi-0.7.0-debug-apk`). With release secrets set it also exports a **release** APK
+  (artifact `naghi-0.7.0-release-apk`), see below.
 - Settings: music on/off and sound effects on/off (main menu and pause menu), saved in
   `user://progress.cfg` together with progress and best results.
 - Debug: long-press the pause button (≥ 0.8 s) to toggle an FPS / frame-time overlay.
@@ -53,4 +57,4 @@ Create your own keystore once and keep it safe (losing it means you can never up
 Then in GitHub → Settings → Secrets and variables → Actions add:
 `RELEASE_KEYSTORE_BASE64` (output of `base64 -w0 naghi-release.keystore`),
 `RELEASE_KEYSTORE_USER` (`naghi`), `RELEASE_KEYSTORE_PASSWORD`.
-The next push builds `naghi-0.6.2-release.apk` signed with it. Never commit the keystore.
+The next push builds `naghi-0.7.0-release.apk` signed with it. Never commit the keystore.
