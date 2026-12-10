@@ -42,7 +42,7 @@ further away from the TV series.
 - Godot 4.3 (GDScript), GL Compatibility renderer, 1280×720 canvas_items/expand, landscape.
 - Level is data-driven (tables at the top of `scripts/level.gd`).
 - Offline, no ads, no internet permission (yet: see the release plan below). Package `ir.mamooli.naghi`,
-  v0.7.0 (code 14). Adaptive launcher icon (transparent foreground + orange sunburst background, 432 px)
+  v0.8.0 (code 15). Adaptive launcher icon (transparent foreground + orange sunburst background, 432 px)
   and an orange boot splash since 74f9bb7.
 - UI font: Vazirmatn (OFL) — Persian shaping/RTL via Godot's TextServerAdvanced.
 
@@ -471,4 +471,4 @@ you go down into for coins and a reward."
 - Shop item: extra heart (60 coins, consumable): used up automatically at the next level start, 4 hearts that level.
 - Shop item: extra tea (40 coins, consumable): the next level starts with the tea power-up (8 s).
 - Shop item: blue singlet outfit (150 coins): 14 recoloured frames hero_blue_*, chest lettering removed; worn via Game.outfit unless the level sets HERO_SKIN. Suit-for-all-levels waits for the owner's approval.
-- Docs restored: commits 4f7976e..b2be831 had overwritten IDEA.md and CONTINUE_PROMPT_FA.md with a single note; both rebuilt from 7e37d7f plus every note since. Always APPEND to these files.
+- RELEASE 0.8.0 / versionCode 15: project.godot, export_presets.cfg, CI artifact names (naghi-0.8.0-*), README. Full local smoke 22/22 OK (2026-12-10). Docs note: commits 4f7976e..b2be831 had overwritten IDEA.md and CONTINUE_PROMPT_FA.md with a single note; both restored from 7e37d7f plus every note since. Always APPEND to these files.
