@@ -33,6 +33,9 @@ const SHOP_ITEMS := {
 		"desc": "مرحلهٔ بعدی را با چهار دل شروع می‌کنی."},
 	"tea": {"name": "چای اضافه", "price": 40, "kind": "consumable",
 		"desc": "مرحلهٔ بعدی با یک استکان چای شروع می‌شود (۸ ثانیه شکست‌ناپذیر)."},
+	# outfits: the id is the sprite prefix (hero_<id>_*.png); plain colours, no badge or writing
+	"blue": {"name": "دوبندهٔ آبی", "price": 150, "kind": "outfit",
+		"desc": "از منوی فروشگاه بپوشش یا درش بیار (دنیای خوزستان کت‌وشلوار خودش را دارد)."},
 }
 # --- daily challenge (one goal per calendar day, same for the whole day) + streak of days in a row
 var daily_active := false       # true while the player is playing today's challenge

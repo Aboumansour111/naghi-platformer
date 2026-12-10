@@ -1,1 +1,1 @@
-- Shop item: extra tea (40 coins, consumable): the next level starts with the tea power-up (8 s).
+- Shop item: blue singlet outfit (150 coins): 14 recoloured frames hero_blue_*, chest lettering removed; worn via Game.outfit unless the level sets HERO_SKIN. Suit-for-all-levels waits for the owner's approval.

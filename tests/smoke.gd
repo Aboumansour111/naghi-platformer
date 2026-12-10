@@ -2011,5 +2011,19 @@ func _shop_level_checks() -> void:
 	if level != null:
 		_check(level.player.powered > 0.0 and level.player.hearts == 3, "shop: extra tea not given")
 		_check(int(Game.owned.get("tea", 0)) == 0, "shop: extra tea not used up")
+	# a worn outfit dresses Naghi (every pose exists for it); world-6 levels keep their suit
+	var keep_outfit: String = Game.outfit
+	for id in Game.SHOP_ITEMS:
+		if Game.SHOP_ITEMS[id].kind != "outfit":
+			continue
+		for pose in ["idle", "run1", "run2", "run3", "run4", "run5", "run6", "run7", "run8", "jump", "fall", "hurt", "victory", "ride"]:
+			_check(ResourceLoader.exists("res://assets/sprites/hero_%s_%s.png" % [id, pose]), "shop: outfit %s has no %s pose" % [id, pose])
+		Game.owned = {id: 1}
+		Game.outfit = id
+		level = await _load_level(2)
+		if level != null:
+			_check(level.player.skin_prefix() == id + "_", "shop: outfit %s not worn in a level" % id)
+			await _shot("01g_shop_outfit_" + id)
+	Game.outfit = keep_outfit
 	Game.owned = keep_owned
 	Game._save()

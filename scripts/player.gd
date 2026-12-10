@@ -197,6 +197,8 @@ func _build_frames() -> SpriteFrames:
 func skin_prefix() -> String:
 	if level and str(level.HERO_SKIN) != "":
 		return str(level.HERO_SKIN) + "_"
+	if Game.outfit != "":   # v0.8: the outfit worn from the coin shop
+		return Game.outfit + "_"
 	return ""
 
 
