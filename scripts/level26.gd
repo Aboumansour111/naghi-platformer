@@ -1,0 +1,78 @@
+extends "res://scripts/level.gd"
+## Level 26 "مریخ" (world 8: space). Gravity 0.6 (jumps ~1.5x as far). New idea: DUST STORMS (the
+## wind zones of world 2, here red dust) on top of meteors and aliens; no crater inside a storm.
+##  1. teach: a storm on flat ground with a coin line you only reach walking into the wind.
+##  2. test: aliens between craters, meteor rings at the landing spots.
+##  3. twist: a tail-wind storm that throws you too far - wait for the lull before the crater.
+##  4. finale: a mesa climb (stone ledges) to the souvenir, then the camper.
+
+
+func _setup() -> void:
+	LEVEL_END = 12500.0
+	FAR_BG = "res://assets/bg/bg_far_mars.jpg"
+	FAR_Y = -60.0
+	MID_TINT = Color(1, 1, 1, 0)
+	SOIL_COLOR = Color(0.45, 0.22, 0.13)
+	GROUND_TEX = "res://assets/sprites/ground_mars.png"
+	START_TOAST = "مرحلهٔ ۲۶ — مریخ. توفان گرد و خاک در راهه!"
+	GRAVITY_MUL = 0.6
+	HELMET = true
+	HINTS = [[700, "توفان! خلاف باد آروم‌تر میری"], [6900, "باد از پشت! قبل از چاله صبر کن باد بخوابه"]]
+	GROUND = [[0, 3900], [4280, 5600], [5980, 8600], [8980, 10100], [10480, 12500]]
+	WINDS = [[1000, 3300, -190.0, 4.5, 0.0], [7000, 8300, 200.0, 4.0, 1.0], [10600, 11400, -170.0, 4.0, 2.0]]
+	METEORS = [[4400, 3.0, 0.4], [5200, 2.8, 1.6], [6200, 3.0, 0.8], [9100, 2.8, 2.0], [9800, 3.0, 0.2], [11800, 2.8, 1.0]]
+	ALIENS = [[4800, 4400, 5400], [6300, 6050, 6700], [9500, 9100, 9950], [11900, 11500, 12100]]
+	GEESE = []
+	GULLS = []
+	PILLARS = []
+	WALL_TEX = "res://assets/sprites/stone_block.png"
+	STONE_WALLS = [[10700, 10900, 504], [10900, 11100, 408], [11100, 11300, 312]]
+	PLATFORMS = [[2200, 400], [5000, 330], [11450, 200]]
+	CROWS = []
+	CRATE_TEX = "res://assets/sprites/stone_block.png"
+	CRATES = [[1500, 1], [9300, 1], [9396, 2]]
+	BRICKS = []
+	COIN_BRICKS = [[2600, 360, 3], [9600, 330, 3]]
+	SECRETS = [[5400, 330, 6], [12000, 360, 6]]
+	TEA = [Vector2(5000, 270)]
+	PIPES = []
+	SOUVENIR = [11450, 110, "res://assets/sprites/souvenir_marsrock.png", "سنگ مریخ"]
+	CHECKPOINTS = [4380.0, 6080.0, 9080.0, 10580.0]
+	GOAL_X = 12150.0
+	HOUSES = []
+	BUSHES = []
+	ROCKS = []
+	CRUMBLES = []
+	CARTS = []
+	AWNINGS = []
+	MUD = []
+
+
+func _build_coins() -> void:
+	var pts: Array[Vector2] = []
+	for i in 5:
+		pts.append(Vector2(300 + i * 70, GY - 60))
+	for i in 10:                                  # into the storm
+		pts.append(Vector2(1100 + i * 210, GY - 60))
+	for i in 3:
+		pts.append(Vector2(2140 + i * 60, 340))
+	for k in GROUND.size() - 1:
+		var a: float = GROUND[k][1]
+		var b: float = GROUND[k + 1][0]
+		if b - a > 50.0:
+			_arc(pts, (a + b) / 2.0, GY - 260, 5, 80.0)
+	for i in 3:
+		pts.append(Vector2(4940 + i * 60, 270))
+	for i in 6:
+		pts.append(Vector2(7050 + i * 200, GY - 60))
+	for i in 4:
+		pts.append(Vector2(9000 + i * 70, GY - 60))
+	for i in 3:                                   # mesa steps
+		pts.append(Vector2(10800 + i * 200, 440 - i * 96))
+	for i in 3:
+		pts.append(Vector2(11390 + i * 60, 140))
+	for i in 5:
+		pts.append(Vector2(11800 + i * 70, GY - 60))
+	for p in pts:
+		_add_coin(p)
+	total_coins = pts.size()
