@@ -50,6 +50,11 @@ func _run() -> void:
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
 			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 0: _moves_checks}
+			if n == 99:
+				await _shop_checks()
+				print("SMOKE ONLY shop ", "OK" if _fail == "" else "FAIL: " + _fail)
+				get_tree().quit(0 if _fail == "" else 1)
+				return
 			if n == 0:
 				await _moves_checks()
 				print("SMOKE ONLY moves ", "OK" if _fail == "" else "FAIL: " + _fail)
@@ -102,6 +107,7 @@ func _run() -> void:
 			await _shot("01d_level_select_last_world")
 			menu.find_child("LevelSelectClose", true, false).pressed.emit()
 			await _wait(0.3)
+	await _shop_checks()
 	# sound settings: toggles exist in the menu and are saved in user://progress.cfg
 	_check(menu.find_child("SoundToggles", true, false) != null, "sound toggles missing in menu")
 	_check(FileAccess.file_exists("res://assets/audio/LICENSE-music.txt"), "music license file missing")
@@ -1922,3 +1928,68 @@ func _level_select_swipe_checks(ls: Control) -> void:
 		_check(ls.world == 1, "tap on the chevron did not go to the next world (world=%d)" % ls.world)
 	ls.launch = Game.goto_level
 	print("LEVEL SELECT swipe/tap OK: chosen=", chosen[0], " world=", ls.world)
+
+
+## v0.8 coin shop (in-game coins only): the wallet gains only coins above a level's record, buying
+## takes coins, too few coins refuses, owned items / wallet / outfit survive a save + reload.
+## Game state is restored afterwards so the level runs are not affected.
+func _shop_checks() -> void:
+	var menu := get_tree().current_scene
+	var keep_best: Dictionary = Game.best.duplicate(true)
+	var keep_wallet: int = Game.wallet
+	var keep_owned: Dictionary = Game.owned.duplicate(true)
+	var keep_outfit: String = Game.outfit
+	# wallet: first clear adds every coin, a worse replay adds none, a better one only the difference
+	Game.best.erase(22)
+	Game.wallet = 0
+	Game.record_result(22, 40, 99.0, 1)
+	_check(Game.wallet == 40, "shop: first clear should add 40 coins (wallet %d)" % Game.wallet)
+	Game.record_result(22, 30, 99.0, 1)
+	_check(Game.wallet == 40, "shop: a worse replay added coins (wallet %d)" % Game.wallet)
+	Game.record_result(22, 55, 99.0, 1)
+	_check(Game.wallet == 55, "shop: a better replay should add only 15 (wallet %d)" % Game.wallet)
+	_check(Game.buy("no_such_item") == "unknown", "shop: unknown item sold")
+	for id in Game.SHOP_ITEMS:
+		var it: Dictionary = Game.SHOP_ITEMS[id]
+		Game.owned.erase(id)
+		Game.wallet = int(it.price) - 1
+		_check(Game.buy(id) == "coins" and Game.wallet == int(it.price) - 1 and int(Game.owned.get(id, 0)) == 0, "shop: %s sold without enough coins" % id)
+		Game.wallet = int(it.price) + 7
+		_check(Game.buy(id) == "" and Game.wallet == 7 and int(Game.owned.get(id, 0)) == 1, "shop: buying %s did not take its price" % id)
+		if it.kind == "outfit":
+			Game.wallet = 9999
+			_check(Game.buy(id) == "owned" and Game.wallet == 9999, "shop: outfit %s bought twice" % id)
+			_check(Game.wear(id) and Game.outfit == id, "shop: cannot wear %s" % id)
+	# save + load
+	var w: int = Game.wallet
+	var o: Dictionary = Game.owned.duplicate(true)
+	var f: String = Game.outfit
+	Game.wallet = -1
+	Game.owned = {}
+	Game.outfit = "x"
+	Game.reload_shop()
+	_check(Game.wallet == w and Game.owned == o and Game.outfit == f, "shop: wallet / items / outfit not saved and loaded (%d %s %s)" % [Game.wallet, str(Game.owned), Game.outfit])
+	print("SHOP wallet=%d owned=%s outfit=%s items=%d" % [Game.wallet, str(Game.owned), Game.outfit, Game.SHOP_ITEMS.size()])
+	# the screen: opens from the menu, shows the wallet, refuses a too-expensive buy with a message
+	var sb: Node = menu.find_child("ShopButton", true, false) if menu else null
+	_check(sb != null, "shop: menu button missing")
+	if sb:
+		sb.pressed.emit()
+		await _wait(0.3)
+		var sp: Node = menu.find_child("ShopPanel", true, false)
+		_check(sp != null, "shop: screen did not open")
+		if sp:
+			Game.wallet = 0
+			sp.refresh()
+			for id in Game.SHOP_ITEMS:
+				if Game.SHOP_ITEMS[id].kind == "consumable":
+					_check(sp.try_buy(id) == "coins", "shop screen: bought %s with 0 coins" % id)
+			await get_tree().process_frame
+			await _shot("01e_shop")
+			menu.find_child("ShopClose", true, false).pressed.emit()
+			await _wait(0.2)
+	Game.best = keep_best
+	Game.wallet = keep_wallet
+	Game.owned = keep_owned
+	Game.outfit = keep_outfit
+	Game._save()

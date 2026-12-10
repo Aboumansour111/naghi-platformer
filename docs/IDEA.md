@@ -1,1 +1,3 @@
-- v0.7.1 level 5: boats 3/4 slower (2.8 s, 2.4 s); local bot falls 5 -> 3 (level 11: 1). Docking 70-80 px up the sand or slowing boat 1 made the bot worse here.
+
+## v0.8 coin shop (in-game coins only, never real money)
+- Wallet (Game.wallet) gains only coins above a level's old coin record; old saves start with the sum of their records. Shop screen from the main menu (scripts/shop.gd). Items in Game.SHOP_ITEMS, one commit each. Smoke `_shop_checks` (also `--only=99`).

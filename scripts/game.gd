@@ -21,6 +21,14 @@ var souvenirs: Dictionary = {}  # level -> true
 ## how many levels hide a souvenir (Turkey 11-12, then one per Azerbaijan level as they are built)
 const SOUVENIR_TOTAL := 9
 var best: Dictionary = {}  # level number -> {"stars", "time", "coins"}
+# --- v0.8 coin shop: ONLY in-game coins, never real money (no payment SDK). The wallet grows by the
+# part of a level's coins that beats its old record (first clear = all coins), so replays can't farm.
+var wallet := 0
+var owned: Dictionary = {}       # item id -> count (consumables) or 1 (outfits)
+var outfit := ""                 # worn outfit id ("" = the classic singlet)
+var last_wallet_gain := 0
+## id -> {"name", "price", "kind": "consumable" | "outfit", "desc"} (filled one item per commit)
+const SHOP_ITEMS := {}
 # --- daily challenge (one goal per calendar day, same for the whole day) + streak of days in a row
 var daily_active := false       # true while the player is playing today's challenge
 var daily_last := ""            # "YYYY-MM-DD" of the last completed daily challenge
@@ -63,6 +71,7 @@ func _ready() -> void:
 		if sv is Array:
 			for v in sv:
 				souvenirs[int(v)] = true
+		_load_wallet(cfg)
 		daily_last = str(cfg.get_value("daily", "last", ""))
 		daily_streak = int(cfg.get_value("daily", "streak", 0))
 		music_on = bool(cfg.get_value("settings", "music", true))
@@ -259,8 +268,11 @@ func unlock_level(n: int) -> void:
 
 
 ## Stores the best stars / time / coins of a level. Returns true when anything improved.
+## v0.8: coins above the old coin record go into the shop wallet.
 func record_result(n: int, coins: int, time_s: float, stars: int) -> bool:
 	var b: Dictionary = best.get(n, {})
+	last_wallet_gain = maxi(0, coins - (0 if b.is_empty() else int(b.coins)))
+	wallet += last_wallet_gain
 	var improved := b.is_empty()
 	var nb := b.duplicate()
 	if b.is_empty() or stars > int(b.stars):
@@ -270,9 +282,64 @@ func record_result(n: int, coins: int, time_s: float, stars: int) -> bool:
 	if b.is_empty() or coins > int(b.coins):
 		nb.coins = coins; improved = true
 	best[n] = nb
-	if improved:
+	if improved or last_wallet_gain > 0:
 		_save()
 	return improved
+
+
+func _load_wallet(cfg: ConfigFile) -> void:
+	if cfg.has_section_key("shop", "wallet"):
+		wallet = int(cfg.get_value("shop", "wallet", 0))
+	else:   # saves from before v0.8: start with every coin record already earned
+		wallet = 0
+		for n in best:
+			wallet += int(best[n].get("coins", 0))
+	var o = cfg.get_value("shop", "owned", {})
+	owned = o if o is Dictionary else {}
+	outfit = str(cfg.get_value("shop", "outfit", ""))
+	if outfit != "" and int(owned.get(outfit, 0)) <= 0:
+		outfit = ""
+
+
+## Re-reads wallet / owned / outfit from disk (the smoke test checks save + load with it).
+func reload_shop() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) == OK:
+		_load_wallet(cfg)
+
+
+## Buys one of an item with in-game coins. Returns "" on success, else why not ("coins", "owned", "unknown").
+func buy(id: String) -> String:
+	if not SHOP_ITEMS.has(id):
+		return "unknown"
+	var it: Dictionary = SHOP_ITEMS[id]
+	if it.kind == "outfit" and int(owned.get(id, 0)) > 0:
+		return "owned"
+	if wallet < int(it.price):
+		return "coins"
+	wallet -= int(it.price)
+	owned[id] = int(owned.get(id, 0)) + 1
+	play_sfx("coin")
+	_save()
+	return ""
+
+
+## Wears an owned outfit ("" = the classic singlet). Returns false if not owned.
+func wear(id: String) -> bool:
+	if id != "" and int(owned.get(id, 0)) <= 0:
+		return false
+	outfit = id
+	_save()
+	return true
+
+
+## Uses up one consumable (called by the level at its start). Returns true if one was there.
+func use_item(id: String) -> bool:
+	if int(owned.get(id, 0)) <= 0:
+		return false
+	owned[id] = int(owned[id]) - 1
+	_save()
+	return true
 
 
 func best_text(n: int) -> String:
@@ -296,6 +363,9 @@ func _save() -> void:
 	for n in best:
 		cfg.set_value("best", "level%d" % n, best[n])
 	cfg.set_value("souvenirs", "got", souvenirs.keys())
+	cfg.set_value("shop", "wallet", wallet)
+	cfg.set_value("shop", "owned", owned)
+	cfg.set_value("shop", "outfit", outfit)
 	cfg.set_value("daily", "last", daily_last)
 	cfg.set_value("daily", "streak", daily_streak)
 	cfg.save(SAVE_PATH)

@@ -96,6 +96,12 @@ func _ready() -> void:
 	about.pressed.connect(_show_about)
 	add_child(about)
 
+	var shop := Game.make_button("فروشگاه", Vector2(220, 64))   # v0.8: in-game coins only
+	shop.name = "ShopButton"
+	Game.place(shop, [1, 0, 1, 0], [-236, 86, -16, 150])
+	shop.pressed.connect(open_shop)
+	add_child(shop)
+
 	var streak := Game.current_streak()
 	var dtext := "چالش روزانه" + ("  ·  %s روز" % Game.fa(streak) if streak > 0 else "")
 	var daily := Game.make_button(dtext, Vector2(300, 64))
@@ -142,6 +148,12 @@ func open_level_select() -> void:
 	var cont := Game.unlocked if Game.unlocked > 1 and not Game.best.has(Game.unlocked) else 1
 	ls.world = ls.world_of(cont)
 	add_child(ls)
+
+
+func open_shop() -> void:
+	if find_child("ShopPanel", true, false):
+		return
+	add_child(preload("res://scripts/shop.gd").new())
 
 
 func _show_about() -> void:
