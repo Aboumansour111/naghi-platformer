@@ -23,9 +23,12 @@ func _setup() -> void:
 		[5250, 6350, 3.0, 1.0],
 		[7500, 8800, 2.8, 0.4],
 		[11500, 12100, 2.6, 0.2]]               # finale
+	# v0.7.1: boats 3 and 4 sail slower (2.4 -> 2.8 s, 2.0 -> 2.4 s): a boat that is just leaving
+	# stays in reach longer, so boarding late drops you in the sea less (local bot 5 -> 3 falls).
+	# Docking further up the sand (70-80 px, as in level 22) made it WORSE here (7-10 falls).
 	BOATS = [[2250, 2680, 596, 2.2],            # sea gap 1 (400 px)
-		[6550, 7080, 596, 2.4],                 # sea gap 3 (500 px) - under the risky pier
-		[8950, 9430, 596, 2.0]]                 # sea gap 4 (450 px) - crow above
+		[6550, 7080, 596, 2.8],                 # sea gap 3 (500 px) - under the risky pier
+		[8950, 9430, 596, 2.4]]                 # sea gap 4 (450 px) - crow above
 	CRUMBLES = [[6690, 400], [6920, 400]]       # risky high pier over gap 3
 	PLATFORMS = [[6470, 470]]                   # step up to the risky pier
 	CROWS = [[5850, 400], [9200, 380], [10500, 400]]
