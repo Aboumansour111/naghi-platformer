@@ -1,1 +1,1 @@
-- Shop item: blue singlet outfit (150 coins): 14 recoloured frames hero_blue_*, chest lettering removed; worn via Game.outfit unless the level sets HERO_SKIN. Suit-for-all-levels waits for the owner's approval.
+- v0.7.1: the sky above the backdrop on auto-CAM_TOP levels takes the image's own top colour + a 140 px fade band (no hard seam).

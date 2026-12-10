@@ -532,8 +532,18 @@ func _build_parallax() -> void:
 		var c0 := SKY_TOP.darkened(0.25)
 		sky.vertex_colors = PackedColorArray([c0, c0, SKY_TOP, SKY_TOP])
 		far.add_child(sky)
-		_add_climb_sky(far, w, top)
+		if _auto_cam:   # v0.7.1: sky continues the image's own top colour, with a soft blend band
+			var c := _top_colour(far_tex)
+			sky.vertex_colors = PackedColorArray([c.darkened(0.18), c.darkened(0.18), c, c])
+		else:
+			_add_climb_sky(far, w, top)
 	far.add_child(fs)
+	if CAM_TOP < 0.0 and _auto_cam:
+		var c2 := _top_colour(far_tex)
+		var band := Polygon2D.new()
+		band.polygon = PackedVector2Array([Vector2(0, FAR_Y), Vector2(w2(far_tex, k), FAR_Y), Vector2(w2(far_tex, k), FAR_Y + 140.0), Vector2(0, FAR_Y + 140.0)])
+		band.vertex_colors = PackedColorArray([c2, c2, Color(c2, 0.0), Color(c2, 0.0)])
+		far.add_child(band)
 	add_child(far)
 
 	if not FAR_BG2.is_empty():
@@ -2599,6 +2609,33 @@ func _add_vignette() -> void:
 
 ## v0.6.1 polish: the climb sky above the far image is a soft evening gradient (deep blue on top,
 ## warm near the horizon) with slow drifting cartoon clouds instead of one flat colour; looks only.
+static func w2(t: Texture2D, k: float) -> float:
+	return t.get_width() * k
+
+
+var _top_col_cache := {}
+## average colour of the top rows of a backdrop (the sky colour the climb area continues)
+func _top_colour(t: Texture2D) -> Color:
+	if _top_col_cache.has(t):
+		return _top_col_cache[t]
+	var c := SKY_TOP
+	var img := t.get_image()
+	if img != null and not img.is_empty():
+		if img.is_compressed():
+			img.decompress()
+		var acc := Color(0, 0, 0, 0)
+		var n := 0
+		var step := maxi(1, img.get_width() / 64)
+		for y in range(0, mini(6, img.get_height())):
+			for x in range(0, img.get_width(), step):
+				acc += img.get_pixel(x, y)
+				n += 1
+		if n > 0:
+			c = Color(acc.r / n, acc.g / n, acc.b / n, 1.0)
+	_top_col_cache[t] = c
+	return c
+
+
 func _add_climb_sky(far: Node2D, w: float, top: float) -> void:
 	var hi := Color(0.30, 0.38, 0.62)
 	var mid := SKY_TOP.lerp(Color(0.62, 0.52, 0.72), 0.5)
