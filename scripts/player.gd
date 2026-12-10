@@ -315,9 +315,11 @@ func _update_shadow() -> void:
 	shadow.modulate.a = k
 
 
+var cam_lead := 40.0   # v0.7.1: 150 on levels with an automatic CAM_TOP (camera lifts only near the top)
+
 func _target_cam(p: Vector2) -> Vector2:
-	# keep the camera vertically still for normal jumps; follow only big bounces
-	return Vector2(p.x + _cam_look, minf(400.0, p.y + 40.0))
+	# keep the camera vertically still for normal jumps; follow only big bounces / high ledges
+	return Vector2(p.x + _cam_look, minf(400.0, p.y + cam_lead))
 
 
 func _update_camera(delta: float) -> void:

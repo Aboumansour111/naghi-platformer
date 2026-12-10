@@ -594,6 +594,15 @@ func _level20_checks() -> void:
 	var player: CharacterBody2D = level.player
 	await _shot("65_level20_start")
 	_check(player.skin_prefix() == "suit_" and player.can_dash and player.can_wall_jump, "level 20: suit / moves setup wrong")
+	# v0.7.1: standing on the highest wall top, Naghi (head ~185 px above his feet) stays on screen
+	_check(level.CAM_TOP < -300.0, "level 20: camera cannot climb above the walls (CAM_TOP %d)" % int(level.CAM_TOP))
+	var sw: Array = level.STONE_WALLS[1]
+	_place(player, Vector2((float(sw[0]) + float(sw[1])) / 2.0, float(sw[2]) - 5.0))
+	await _wait(0.6)
+	var view_top: float = player.camera.global_position.y - 360.0 / player.camera.zoom.y   # 720-px-high game view (the headless viewport is not)
+	print("LEVEL20 high wall: feet y=%d view top=%d" % [int(player.global_position.y), int(view_top)])
+	_check(player.global_position.y - 200.0 > view_top, "level 20: Naghi leaves the top of the screen on a high wall")
+	await _shot("65b_level20_high_wall")
 	var c: Array = level.CHIMNEYS[0]
 	player.invuln = 60.0
 	for use_wj in [false, true]:

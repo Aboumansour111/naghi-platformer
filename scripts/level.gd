@@ -217,8 +217,35 @@ func _setup() -> void:
 	pass
 
 
+## v0.7.1: levels whose ledges rise high (wall-jump chimneys of 20/22, high platforms) let the camera
+## climb above y = 0, so Naghi never leaves the top of the screen (owner's test report). Only when
+## the level did not set CAM_TOP itself; then the camera lifts only near the top (cam_lead 150), so
+## ordinary jumps from the ground keep the camera still as before.
+var _auto_cam := false
+const AUTO_CAM_LEDGE := 250.0   # a standable top higher than this (smaller y) needs room above
+const AUTO_CAM_ROOM := 460.0    # jump apex (~260) + Naghi's height (~185) + a little sky
+func _auto_cam_top() -> void:
+	if CAM_TOP != 0.0:
+		return
+	var top := INF
+	for p in PLATFORMS:
+		top = minf(top, float(p[1]))
+	for b in BRICKS:
+		top = minf(top, float(b[1]))
+	for c in CRATES:
+		top = minf(top, GY - 96.0 * float(c[1]))
+	for w in STONE_WALLS:
+		top = minf(top, float(w[2]))
+	for w in HANG_WALLS:
+		top = minf(top, float(w[2]))
+	if top < AUTO_CAM_LEDGE:
+		CAM_TOP = floorf(top - AUTO_CAM_ROOM)
+		_auto_cam = true
+
+
 func _ready() -> void:
 	_setup()
+	_auto_cam_top()
 	_build_parallax()
 	_world = Node2D.new()
 	_world.name = "World"
@@ -322,6 +349,8 @@ func _ready() -> void:
 	player.spawn_point = player.position
 	player.can_dash = DASH
 	player.can_wall_jump = WALL_JUMP
+	if _auto_cam:
+		player.cam_lead = 150.0
 	_world.add_child(player)
 	if AUTO_RUN:
 		player.set_mount(true)

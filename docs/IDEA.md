@@ -42,7 +42,7 @@ further away from the TV series.
 - Godot 4.3 (GDScript), GL Compatibility renderer, 1280×720 canvas_items/expand, landscape.
 - Level is data-driven (tables at the top of `scripts/level.gd`).
 - Offline, no ads, no internet permission (yet: see the release plan below). Package `ir.mamooli.naghi`,
-  v0.2.0 (code 5). Adaptive launcher icon (transparent foreground + orange sunburst background, 432 px)
+  v0.7.0 (code 14). Adaptive launcher icon (transparent foreground + orange sunburst background, 432 px)
   and an orange boot splash since 74f9bb7.
 - UI font: Vazirmatn (OFL) — Persian shaping/RTL via Godot's TextServerAdvanced.
 
@@ -280,8 +280,8 @@ you go down into for coins and a reward."
   texture compression for Android, linear texture filter, sky-blue clear colour.
 
 ## Release plan (approved by the owner; content done, store steps not yet)
-- First release: 18 levels in five worlds (North+Tehran, Road, Turkey, Syria, Azerbaijan since v0.6.0) — content is done; owner decides at release whether Syria ships in 1.0 or an update. Price/IAP decided last (owner, 2026-12-09).
-  18 levels exist (v0.6.0): 1–7 north + Tehran, 8–10 the road, 11–12 Turkey, 13–14 Syria, 15–18 Azerbaijan. Still to do: name, IAP gate, store listing.
+- First release: 22 levels in six worlds (North+Tehran, Road, Turkey, Syria, Azerbaijan since v0.6.0, Khuzestan since v0.7.0) — content is done; owner decides at release whether Syria ships in 1.0 or an update. Price/IAP decided last (owner, 2026-12-09).
+  22 levels exist (v0.7.0): 1–7 north + Tehran, 8–10 the road, 11–12 Turkey, 13–14 Syria, 15–18 Azerbaijan, 19–22 Khuzestan. Still to do: name, IAP gate, store listing.
 - Monetisation: levels 1–4 free; one in-app purchase (Cafe Bazaar / Myket) unlocks the whole game; an optional
   rewarded ad (Tapsell) for an extra heart. Never a forced ad.
 - New name + a professional Persian wordmark logo for the menu and splash (name from the owner).
@@ -409,7 +409,7 @@ you go down into for coins and a reward."
   Graphics polish + the owner's text change only; no gameplay change. UNLOCK_ALL_FOR_TESTING still true; no IAP.
   Not phone-tested (headless smoke + CI software-GL screenshots only).
 
-## Next: World 6 «خوزستان» (levels 19–22) — location chosen by the owner 2026-12-10, NOT built yet
+## Next: World 6 «خوزستان» (levels 19–22) — location chosen by the owner 2026-12-10, BUILT in v0.7.0
 - Plains of Khuzestan, a different city per level (cartoon, no writing/flags/religious buildings or signs):
   Ahvaz (Karun river and its bridges), Shushtar (historic water mills and falls), Dezful (the old bridge),
   Masjed Soleyman (the first oil wells, gas flares), Abadan refinery, Khorramshahr / Arvand river palm groves.
@@ -459,3 +459,4 @@ you go down into for coins and a reward."
   RELEASE 0.7.0 / versionCode 14. Next: the in-game coin shop (in-game coins only, never real money).
 
 - v0.7.1: level 21 donkey ride fixed after the owner's test (legs were straight, donkey legs frozen): seated ride pose (hero_ride / hero_suit_ride, bent knee over the donkey's flank) + 4-frame gallop (donkey_run1..4) driven by distance, gallop bob shared by rider and donkey.
+- v0.7.1: camera climbs on levels with high ledges (auto CAM_TOP = highest standable top − 460 when a top is above y 250; cam_lead 150 there so ground jumps keep the camera still). Owner saw Naghi leave the screen on top of the level-20/22 walls.
