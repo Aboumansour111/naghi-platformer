@@ -460,3 +460,4 @@ you go down into for coins and a reward."
 
 - v0.7.1: level 21 donkey ride fixed after the owner's test (legs were straight, donkey legs frozen): seated ride pose (hero_ride / hero_suit_ride, bent knee over the donkey's flank) + 4-frame gallop (donkey_run1..4) driven by distance, gallop bob shared by rider and donkey.
 - v0.7.1: camera climbs on levels with high ledges (auto CAM_TOP = highest standable top − 460 when a top is above y 250; cam_lead 150 there so ground jumps keep the camera still). Owner saw Naghi leave the screen on top of the level-20/22 walls.
+- v0.7.1 level 21 chasers, spelled out: they run at CHASER_SPEED = 390 − CHASER_SLOWER (50) = 340 px/s. A catch = −1 heart (+1.6 s invulnerable) and that chaser drops back CHASER_GAP = 520 px; never more than 720 px behind. Owner asked: keep 340 or soften to 320 (CHASER_SLOWER 70)?

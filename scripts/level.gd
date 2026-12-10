@@ -168,7 +168,11 @@ var _flares: Array = []
 ## CHASERS = [[start_x, kind("goose"|"ram")]]: they run after Naghi at CHASER_SPEED (the donkey
 ## runs 390); a bump hurts. After a respawn they restart CHASER_GAP px behind him.
 var CHASERS: Array = []
-const CHASER_SPEED := 340.0
+## v0.7.1: how much slower the pack runs than the donkey (390). A catch costs ONE heart (+1.6 s of
+## invulnerability) and that chaser drops back CHASER_GAP px behind Naghi; it never falls more than
+## CHASER_GAP + 200 px behind. 50 is the current (untested-on-phone) value; 70 would give 320 px/s.
+const CHASER_SLOWER := 50.0
+const CHASER_SPEED := 390.0 - CHASER_SLOWER   # = 340; 390 is player.RUN_SPEED
 const CHASER_GAP := 520.0
 var _chasers: Array = []
 ## v0.7 world 6 moves: per-level switches (older levels keep them off, so nothing changes there)

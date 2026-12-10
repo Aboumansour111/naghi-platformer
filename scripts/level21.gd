@@ -1,7 +1,9 @@
 extends "res://scripts/level.gd"
 ## Level 21 "مسجدسلیمان تا آبادان" (world 6). New idea: the DONKEY RIDE - an auto-run chase.
 ## Naghi rides a donkey that always gallops right; only JUMP and DASH are his. Angry geese and
-## cartoon rams run after him (340 px/s vs the donkey's 390): every crate bump or flame costs ground.
+## cartoon rams run after him (340 px/s vs the donkey's 390, level.CHASER_SLOWER = 50): every crate
+## bump or flame costs ground. If one CATCHES him: he loses one heart (then 1.6 s invulnerable) and
+## that chaser drops back CHASER_GAP = 520 px behind him; nothing else resets.
 ##  1. teach: a calm start on flat ground, then the first gas flare: it sputters sparks for 0.8 s,
 ##     then burns; jump over it (the flame is short).
 ##  2. test: river gaps and the first dash gap with the pack behind; oil-pipe platforms.
