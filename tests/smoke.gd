@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 0: _moves_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
 				await _shop_level_checks()
@@ -319,6 +319,9 @@ func _run() -> void:
 		await _level21_checks()
 	if Game.LEVEL_COUNT >= 22:
 		await _level22_checks()
+	if Game.LEVEL_COUNT >= 24:
+		await _level23_checks()
+		await _level24_checks()
 	await _moves_checks()
 	await _brick_rule_check()
 
@@ -773,6 +776,130 @@ func _level22_checks() -> void:
 	player.invuln = 0.0
 	await _finish_level(level, player, 22)
 	await _shot("74_level22_victory")
+
+
+## v0.9 world 7: swimming (level 23) and air under rock roofs (level 24)
+func _level23_checks() -> void:
+	var level = await _load_level(23)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("75_level23_start")
+	_check(level.SEA.size() == 2 and level.player.pit_y > 1200.0, "level 23: sea setup wrong")
+	# drop into the lagoon: Naghi swims, sinks slowly, a stroke lifts him
+	_place(player, Vector2(3900, 700))
+	await _wait(0.5)
+	_check(player.swimming, "level 23: not swimming in the lagoon")
+	var y0: float = player.global_position.y
+	await _wait(0.6)
+	var sank: float = player.global_position.y - y0
+	print("LEVEL23 sink in 0.6 s = ", int(sank), " vy=", int(player.velocity.y))
+	_check(sank > 20.0 and player.velocity.y <= player.SWIM_MAX_SINK + 1.0, "level 23: sinking wrong")
+	var s0: int = player.strokes
+	var y1: float = player.global_position.y
+	await _tap_action("jump", 0.05)
+	await _wait(0.15)
+	_check(player.strokes == s0 + 1 and player.global_position.y < y1 - 20.0, "level 23: a stroke did not lift Naghi")
+	await _shot("76_level23_swim")
+	# air: deep under water it drains; at the surface it refills
+	_place(player, Vector2(4000, 1150))
+	level.air = level.AIR_MAX
+	await _wait(1.0)
+	var a_deep: float = level.air
+	_check(a_deep < level.AIR_MAX - 0.6, "level 23: air does not drain under water (%.2f)" % a_deep)
+	# out of air = one heart
+	var h0: int = player.hearts
+	player.invuln = 0.0
+	level.air = 0.05
+	await _wait(0.2)
+	_check(player.hearts == h0 - 1 and level.air_outs >= 1, "level 23: running out of air did not cost a heart")
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	# leap out onto the far quay of the lagoon
+	_place(player, Vector2(4450, 700))
+	player.invuln = 5.0
+	Input.action_press("move_right")
+	var out := false
+	for k in 40:
+		await _tap_action("jump", 0.05)
+		await _wait(0.05)
+		if player.is_on_floor() and player.global_position.x > 4600.0 and player.global_position.y < 620.0:
+			out = true
+			break
+	Input.action_release("move_right")
+	_check(out, "level 23: could not leap out of the lagoon onto the quay")
+	# jellyfish and urchins sting
+	var jl: Array = get_tree().get_nodes_in_group("jellies")
+	_check(jl.size() == 3, "level 23: jellyfish missing")
+	if jl.size() > 0:
+		player.invuln = 0.0
+		h0 = player.hearts
+		_place(player, jl[0].position + Vector2(0, 90))
+		await _wait(0.1)
+		_check(player.hearts == h0 - 1, "level 23: jellyfish did not sting")
+		player.hearts = 3
+		level.hud.set_hearts(3)
+	var ur: Array = get_tree().get_nodes_in_group("urchins")
+	if ur.size() > 0:
+		await _wait(1.8)
+		player.invuln = 0.0
+		h0 = player.hearts
+		_place(player, Vector2(ur[0].position.x, level.SEA_BED - 5))
+		await _wait(0.1)
+		_check(player.hearts == h0 - 1, "level 23: urchin did not prick")
+		player.hearts = 3
+		level.hud.set_hearts(3)
+	await _wait(1.8)
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	_check(sv != null, "souvenir missing in level 23")
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 60))
+		await _wait(0.3)
+		_check(level.souvenir_got and Game.souvenirs.has(23), "souvenir 23 not collected")
+	await _shot("77_level23_sea2")
+	player.invuln = 0.0
+	await _finish_level(level, player, 23)
+	await _shot("78_level23_victory")
+
+
+func _level24_checks() -> void:
+	var level = await _load_level(24)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("79_level24_start")
+	# under a rock roof the surface is out of reach: strokes only bump the roof
+	_place(player, Vector2(3000, 1100))
+	player.invuln = 5.0
+	level.air = level.AIR_MAX
+	for k in 8:
+		await _tap_action("jump", 0.05)
+		await _wait(0.08)
+	_check(player.global_position.y > 800.0, "level 24: swam up through a rock roof (y=%d)" % int(player.global_position.y))
+	_check(level.air < level.AIR_MAX, "level 24: air not draining under the roof")
+	await _shot("80_level24_roof")
+	# a bubble refills the air
+	level.air = 2.0
+	_place(player, Vector2(3150, 1060))
+	await _wait(0.2)
+	_check(level.air > level.AIR_MAX - 0.5, "level 24: air bubble did not refill (%.2f)" % level.air)
+	# the back current pushes Naghi back when he does nothing
+	_place(player, Vector2(9720, 1150))
+	await _wait(0.6)
+	var x0: float = player.global_position.x
+	await _wait(0.8)
+	print("LEVEL24 current drift = ", int(player.global_position.x - x0))
+	_check(player.global_position.x < x0 - 40.0, "level 24: back current did not push")
+	await _shot("81_level24_current")
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	_check(sv != null, "souvenir missing in level 24")
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 60))
+		await _wait(0.3)
+		_check(level.souvenir_got and Game.souvenirs.has(24), "souvenir 24 not collected")
+	player.invuln = 0.0
+	await _finish_level(level, player, 24)
+	await _shot("82_level24_victory")
 
 
 func _tap_action(action: String, hold := 0.1) -> void:
@@ -1743,7 +1870,26 @@ func _bot_playthrough(n: int) -> void:
 				ch_dir = signf(player.velocity.x)
 			Input.action_release("move_left" if ch_dir > 0.0 else "move_right")
 			Input.action_press("move_right" if ch_dir > 0.0 else "move_left")
-		if want and holding <= 0.0:
+		# v0.9: swimming: keep a depth (deep enough under rock roofs, high enough over coral knolls),
+		# stroke = tap jump; near the far quay keep stroking to leap out
+		if player.swimming:
+			want = false
+			holding = 0.0
+			var target := 1000.0
+			for hw in level.HANG_WALLS:
+				if x >= float(hw[0]) - 220.0 and x <= float(hw[1]) + 40.0:
+					target = 1110.0 if float(hw[3]) <= 820.0 else minf(target, float(hw[2]) - 70.0)
+			var sea_end := 0.0
+			for z in level.SEA:
+				if x >= float(z[0]) and x <= float(z[1]):
+					sea_end = float(z[1])
+			if x > sea_end - 260.0 or player.is_on_wall():
+				target = 0.0
+			if Input.is_action_pressed("jump"):
+				Input.action_release("jump")
+			elif player.global_position.y > target and player.velocity.y > -150.0:
+				Input.action_press("jump")
+		elif want and holding <= 0.0:
 			Input.action_press("jump")
 			holding = 0.5
 		if holding > 0.0:
