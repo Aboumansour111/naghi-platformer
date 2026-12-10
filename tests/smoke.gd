@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 0: _moves_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
 				await _shop_level_checks()
@@ -322,6 +322,9 @@ func _run() -> void:
 	if Game.LEVEL_COUNT >= 24:
 		await _level23_checks()
 		await _level24_checks()
+	if Game.LEVEL_COUNT >= 26:
+		await _level25_checks()
+		await _level26_checks()
 	await _moves_checks()
 	await _brick_rule_check()
 
@@ -900,6 +903,93 @@ func _level24_checks() -> void:
 	player.invuln = 0.0
 	await _finish_level(level, player, 24)
 	await _shot("82_level24_victory")
+
+
+## v0.9 world 8 (space): low gravity, meteors, aliens, helmet
+func _space_checks(level: Node, player: CharacterBody2D, n: int, min_air: float) -> void:
+	_check(level.find_child("Helmet", true, false) != null, "level %d: helmet missing" % n)
+	# a full jump stays in the air much longer than on Earth (~0.9 s)
+	_place(player, Vector2(400, level.GY - 5))
+	await _wait(0.3)
+	Input.action_press("jump")
+	var air_t := 0.0
+	for _f in 10:
+		await get_tree().physics_frame
+		if not player.is_on_floor():
+			break
+	while not player.is_on_floor() and air_t < 5.0:
+		await get_tree().physics_frame
+		air_t += get_physics_process_delta_time()
+	Input.action_release("jump")
+	print("LEVEL", n, " low-g airtime=", snappedf(air_t, 0.01))
+	_check(air_t > min_air, "level %d: low gravity jump too short (%.2f s)" % [n, air_t])
+	# a meteor: standing in its ring costs a heart when it strikes
+	var m: Dictionary = level._meteors[0]
+	player.invuln = 0.0
+	var h0: int = player.hearts
+	_place(player, Vector2(float(m.x), level.GY - 5))
+	m.t = float(m.period) - level.METEOR_FALL - 0.3   # warning shown, strike in ~0.8 s
+	await _wait(0.2)
+	_check(m.ring.visible, "level %d: meteor warning ring not shown" % n)
+	await _shot("%d_level%d_meteor" % [83 + (n - 25) * 4, n])
+	await _wait(0.9)
+	_check(level.meteor_hits >= 1 and player.hearts == h0 - 1, "level %d: meteor strike did not hurt" % n)
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	await _wait(1.8)
+	# an alien: stomp it from above
+	var before: int = level.aliens_stomped
+	for _try in 4:   # the alien hops and walks: drop onto it again until a stomp lands
+		var al: Dictionary = {}
+		for a in level._aliens:
+			if not a.dead:
+				al = a
+				break
+		if al.is_empty() or level.aliens_stomped > before:
+			break
+		var s: Sprite2D = al.node
+		al.y = 0.0   # pin the hop for the test: alien on the ground, Naghi just above it, falling
+		al.vy = 0.0
+		s.position.y = level.GY - 55.0
+		_place(player, Vector2(s.position.x, s.position.y - 15.0))
+		player.velocity = Vector2(0, 400)
+		for _f in 40:
+			await get_tree().physics_frame
+			player.invuln = 0.0 if level.aliens_stomped == before else 2.0
+			if level.aliens_stomped > before:
+				break
+	player.invuln = 0.0
+	_check(level.aliens_stomped == before + 1, "level %d: alien not stomped" % n)
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	_check(sv != null, "souvenir missing in level %d" % n)
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 20))
+		await _wait(0.4)
+		_check(level.souvenir_got and Game.souvenirs.has(n), "souvenir %d not collected" % n)
+
+
+func _level25_checks() -> void:
+	var level = await _load_level(25)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("83_level25_start")
+	await _space_checks(level, player, 25, 1.4)
+	player.invuln = 0.0
+	await _finish_level(level, player, 25)
+	await _shot("86_level25_victory")
+
+
+func _level26_checks() -> void:
+	var level = await _load_level(26)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("87_level26_start")
+	await _space_checks(level, player, 26, 1.25)
+	player.invuln = 0.0
+	await _finish_level(level, player, 26)
+	await _shot("90_level26_victory")
 
 
 func _tap_action(action: String, hold := 0.1) -> void:
