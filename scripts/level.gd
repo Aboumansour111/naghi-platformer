@@ -231,6 +231,23 @@ var _meteors: Array = []
 var _aliens: Array = []
 var meteor_hits := 0          # read by the smoke test
 var aliens_stomped := 0       # read by the smoke test
+## v0.10 world 9 (Kerman): QUICKSAND = [[x0, x1]] on the ground: walking is slow and Naghi sinks;
+## after QUICKSAND_TIME s without a jump he is swallowed (one heart, popped back up). FOG = [[x0, x1]]
+## a sand storm (FOG_COLOR) or a dark qanat (black): only a circle around Naghi stays visible.
+## ALIEN_TEX / ALIEN_HOP / ALIEN_STOMP make ALIENS into other critters (scorpions: walk, sting on top).
+var QUICKSAND: Array = []
+const QUICKSAND_TIME := 1.5
+var sink := 0.0
+var swallowed := 0            # read by the smoke test
+var _sand_fx: Array = []
+var FOG: Array = []
+var FOG_COLOR := Color(0.85, 0.66, 0.4)
+var FOG_RADIUS := 300.0
+var _fog: TextureRect
+var _fog_a := 0.0
+var ALIEN_TEX := "res://assets/sprites/alien.png"
+var ALIEN_HOP := true
+var ALIEN_STOMP := true
 var FAR_BG := "res://assets/bg/bg_far.jpg"
 var MID_TINT := Color(0.92, 0.95, 1.0)
 var START_TOAST := "برو که رفتیم!"
@@ -430,6 +447,10 @@ func _ready() -> void:
 		_world.add_child(go)
 	for bl in BLASTERS:
 		_add_blaster(Vector2(bl[0], bl[1]))
+	for q in QUICKSAND:
+		_add_quicksand(q[0], q[1])
+	if not FOG.is_empty():
+		_add_fog()
 	for m in METEORS:
 		_add_meteor(m)
 	for al in ALIENS:
@@ -1141,6 +1162,8 @@ func _physics_process(_delta: float) -> void:
 		_tick_sea(_delta)
 	if not _meteors.is_empty() or not _aliens.is_empty():
 		_tick_space(_delta)
+	if not QUICKSAND.is_empty() or not FOG.is_empty():
+		_tick_desert(_delta)
 	if ammo > 0 and player.controls_enabled and Input.is_action_just_pressed("shoot"):
 		fire_blaster()
 	if MUD.is_empty():
@@ -3035,8 +3058,8 @@ func meteor_state(m: Dictionary) -> String:
 func _add_alien(a: Array) -> void:
 	var s := Sprite2D.new()
 	s.name = "Alien"
-	s.texture = load("res://assets/sprites/alien.png")
-	s.position = Vector2(a[0], GY - 55.0)
+	s.texture = load(ALIEN_TEX)
+	s.position = Vector2(a[0], GY - s.texture.get_height() * 0.5 + 4.0)
 	s.z_index = 2
 	s.add_to_group("aliens")
 	_world.add_child(s)
@@ -3072,20 +3095,21 @@ func _tick_space(delta: float) -> void:
 			continue
 		var s: Sprite2D = a.node
 		# hop along the patrol: little low-gravity hops
-		a.vy = float(a.vy) + 900.0 * GRAVITY_MUL * delta
-		a.y = minf(float(a.y) + float(a.vy) * delta, 0.0)
-		if float(a.y) >= 0.0:
-			a.vy = -380.0
+		if ALIEN_HOP:
+			a.vy = float(a.vy) + 900.0 * GRAVITY_MUL * delta
+			a.y = minf(float(a.y) + float(a.vy) * delta, 0.0)
+			if float(a.y) >= 0.0:
+				a.vy = -380.0
 		s.position.x += float(a.dir) * 90.0 * delta
 		if s.position.x < float(a.min):
 			a.dir = 1.0
 		elif s.position.x > float(a.max):
 			a.dir = -1.0
 		s.flip_h = float(a.dir) > 0.0
-		s.position.y = GY - 55.0 + float(a.y)
+		s.position.y = GY - s.texture.get_height() * 0.5 + 4.0 + float(a.y)
 		var d := (pp + Vector2(0, -60)) - s.position
 		if absf(d.x) < 60.0 and absf(d.y) < 80.0:
-			if player.velocity.y > 50.0 and pp.y < s.position.y - 10.0:
+			if ALIEN_STOMP and player.velocity.y > 50.0 and pp.y < s.position.y - 10.0:
 				a.dead = true
 				aliens_stomped += 1
 				player.bounce()
@@ -3095,3 +3119,107 @@ func _tick_space(delta: float) -> void:
 				s.queue_free()
 			elif player.invuln <= 0.0:
 				player.take_hit(s.position.x)
+
+
+# ------------------------------------------------------------------ v0.10: desert (world 9)
+
+func _add_quicksand(x0: float, x1: float) -> void:
+	var p := Polygon2D.new()   # a darker, rippling sand patch on the ground strip
+	p.name = "Quicksand"
+	var pts := PackedVector2Array()
+	var n := maxi(2, int((x1 - x0) / 30.0))
+	for k in n + 1:
+		pts.append(Vector2(x0 + (x1 - x0) * k / n, GY - 6.0 + sin(k * 1.7) * 3.0))
+	pts.append(Vector2(x1, GY + 30.0))
+	pts.append(Vector2(x0, GY + 30.0))
+	p.polygon = pts
+	p.color = Color(0.58, 0.4, 0.2)
+	p.z_index = 3
+	_world.add_child(p)
+	var fx := CPUParticles2D.new()   # grains swirling down into the sand
+	fx.position = Vector2((x0 + x1) / 2.0, GY - 4.0)
+	fx.z_index = 3
+	fx.amount = int(clampf((x1 - x0) / 25.0, 6, 40))
+	fx.lifetime = 1.2
+	fx.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	fx.emission_rect_extents = Vector2((x1 - x0) / 2.0, 3.0)
+	fx.direction = Vector2(0, 1)
+	fx.spread = 60.0
+	fx.gravity = Vector2(0, 30)
+	fx.initial_velocity_min = 10.0
+	fx.initial_velocity_max = 30.0
+	fx.scale_amount_min = 2.0
+	fx.scale_amount_max = 4.0
+	fx.color = Color(0.5, 0.35, 0.18, 0.8)
+	_world.add_child(fx)
+
+
+func in_quicksand(x: float) -> bool:
+	for q in QUICKSAND:
+		if x >= float(q[0]) and x <= float(q[1]):
+			return true
+	return false
+
+
+func _add_fog() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 4   # over the world, under the vignette (5) and the HUD
+	add_child(layer)
+	var g := Gradient.new()
+	g.set_offset(0, 0.0)
+	g.set_color(0, Color(FOG_COLOR, 0.0))
+	g.set_offset(1, 1.0)
+	g.set_color(1, Color(FOG_COLOR, 1.0))
+	g.add_point(0.18, Color(FOG_COLOR, 0.0))
+	g.add_point(0.34, Color(FOG_COLOR, 0.97))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	gt.width = 512
+	gt.height = 512
+	_fog = TextureRect.new()
+	_fog.name = "Fog"
+	_fog.texture = gt
+	_fog.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_fog.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var size := FOG_RADIUS / 0.18 * 2.0   # the clear circle (offset 0.18 of the half size) = FOG_RADIUS
+	_fog.size = Vector2(size, size)
+	_fog.modulate.a = 0.0
+	layer.add_child(_fog)
+
+
+func _tick_desert(delta: float) -> void:
+	var pp := player.global_position
+	if not QUICKSAND.is_empty():
+		var on := player.is_on_floor() and in_quicksand(pp.x) and not finished
+		if on:
+			sink += delta
+			player.speed_mul = 0.45
+			if sink >= QUICKSAND_TIME:
+				sink = 0.0
+				swallowed += 1
+				player.take_hit(pp.x)
+				spawn_puff(pp, 1.4)
+		else:
+			sink = maxf(sink - delta * 4.0, 0.0)
+			if MUD.is_empty():
+				player.speed_mul = 1.0
+		player.sprite.offset.y = -100.0 + sink / QUICKSAND_TIME * 60.0   # sinking into the sand (base offset -100)
+		if on and int(sink * 10.0) % 4 == 0:
+			spawn_puff(pp + Vector2(randf_range(-30, 30), -6), 0.35)
+		if on and sink > QUICKSAND_TIME * 0.6 and not _hints_done.has("qs"):
+			_hints_done["qs"] = true
+			hud.show_toast("داری فرو میری! بپر!", Color(1.0, 0.8, 0.4))
+	if _fog != null:
+		var want := 0.0
+		for f in FOG:
+			var d: float = minf(pp.x - float(f[0]), float(f[1]) - pp.x)
+			if d > -300.0:
+				want = maxf(want, clampf((d + 300.0) / 600.0, 0.0, 1.0))
+		_fog_a = move_toward(_fog_a, want, delta * 1.5)
+		_fog.modulate.a = _fog_a
+		_fog.visible = _fog_a > 0.01
+		var sp := player.get_global_transform_with_canvas().origin + Vector2(0, -90)
+		_fog.position = sp - _fog.size / 2.0
