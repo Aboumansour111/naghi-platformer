@@ -945,6 +945,7 @@ func _level24_checks() -> void:
 	var level = await _load_level(24)
 	if level == null:
 		return
+	_stretch_checks(level, 24, 15000.0)
 	var player: CharacterBody2D = level.player
 	await _shot("79_level24_start")
 	# under a rock roof the surface is out of reach: strokes only bump the roof
