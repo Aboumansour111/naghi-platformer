@@ -8,12 +8,12 @@ var sfx: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var music_player: AudioStreamPlayer
 var last_result: Dictionary = {}
-const LEVEL_COUNT := 37   # how many levels exist (= PLAY_ORDER.size(); ids run 1..LEVEL_COUNT)
+const LEVEL_COUNT := 39   # how many levels exist (= PLAY_ORDER.size(); ids run 1..LEVEL_COUNT)
 ## v0.11 play order: display position (1-based) -> level id. Level files and save records keep their id
 ## (levelN.gd/.tscn, best["levelN"], souvenirs); new levels get id 29+ and are slotted into their world here.
-const PLAY_ORDER: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 29, 11, 12, 30, 31, 13, 14, 32, 33, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 34, 35, 25, 26, 36, 37, 27, 28]
+const PLAY_ORDER: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 29, 11, 12, 30, 31, 13, 14, 32, 33, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 34, 35, 25, 26, 36, 37, 27, 28, 38, 39]
 const LEVEL_NAMES := {1: "روستا", 2: "شالیزار", 3: "بازار", 4: "جنگل", 5: "ساحل خزر", 6: "چالوس شب", 7: "تهران",
-	8: "جادهٔ هراز", 9: "کویر", 10: "اتوبان", 11: "استانبول", 12: "کاپادوکیا", 13: "حلب", 14: "تدمر", 15: "سبلان", 16: "سرعین", 17: "بازار تبریز", 18: "ارسباران", 19: "اهواز", 20: "شوشتر و دزفول", 21: "مسجدسلیمان تا آبادان", 22: "اروند", 23: "هرمز", 24: "مرجان‌های کیش", 25: "ماه", 26: "مریخ", 27: "کویر لوت", 28: "ماهان و قنات", 29: "منجیل", 30: "بورسا و اولوداغ", 31: "پاموکاله", 32: "قلعهٔ حصن", 33: "نواعیر حماه", 34: "جزر و مد قشم", 35: "غار زیر آب", 36: "کمربند سیارک‌ها", 37: "ایستگاه فضایی"}
+	8: "جادهٔ هراز", 9: "کویر", 10: "اتوبان", 11: "استانبول", 12: "کاپادوکیا", 13: "حلب", 14: "تدمر", 15: "سبلان", 16: "سرعین", 17: "بازار تبریز", 18: "ارسباران", 19: "اهواز", 20: "شوشتر و دزفول", 21: "مسجدسلیمان تا آبادان", 22: "اروند", 23: "هرمز", 24: "مرجان‌های کیش", 25: "ماه", 26: "مریخ", 27: "کویر لوت", 28: "ماهان و قنات", 29: "منجیل", 30: "بورسا و اولوداغ", 31: "پاموکاله", 32: "قلعهٔ حصن", 33: "نواعیر حماه", 34: "جزر و مد قشم", 35: "غار زیر آب", 36: "کمربند سیارک‌ها", 37: "ایستگاه فضایی", 38: "سراب", 39: "گرمای ظهر و آب"}
 const SAVE_PATH := "user://progress.cfg"
 var current_level := 1   # level id (not its display position)
 ## v0.11: ids that are open in the level select. `unlocked` stays as the furthest open display position.
@@ -26,7 +26,7 @@ const UNLOCK_ALL_FOR_TESTING := true
 ## v0.4 souvenirs: one hidden keepsake per level of the Turkey world, kept forever (collection)
 var souvenirs: Dictionary = {}  # level -> true
 ## how many levels hide a souvenir (Turkey 11-12, then one per Azerbaijan level as they are built)
-const SOUVENIR_TOTAL := 24
+const SOUVENIR_TOTAL := 26
 var best: Dictionary = {}  # level number -> {"stars", "time", "coins"}
 # --- v0.8 coin shop: ONLY in-game coins, never real money (no payment SDK). The wallet grows by the
 # part of a level's coins that beats its old record (first clear = all coins), so replays can't farm.
@@ -49,7 +49,7 @@ var daily_active := false       # true while the player is playing today's chall
 var daily_last := ""            # "YYYY-MM-DD" of the last completed daily challenge
 var daily_streak := 0
 var daily_date_override := ""   # tests only
-const DAILY_PAR := {1: 120.0, 2: 70.0, 3: 110.0, 4: 130.0, 5: 130.0, 6: 140.0, 7: 150.0, 8: 130.0, 9: 130.0, 10: 140.0, 11: 140.0, 12: 150.0, 13: 130.0, 14: 150.0, 15: 140.0, 16: 150.0, 17: 150.0, 18: 160.0, 19: 140.0, 20: 170.0, 21: 90.0, 22: 200.0, 23: 150.0, 24: 170.0, 25: 150.0, 26: 160.0, 27: 160.0, 28: 170.0, 29: 150.0, 30: 160.0, 31: 160.0, 32: 170.0, 33: 180.0, 34: 190.0, 35: 190.0, 36: 180.0, 37: 180.0}  # seconds for the "finish fast" goal
+const DAILY_PAR := {1: 120.0, 2: 70.0, 3: 110.0, 4: 130.0, 5: 130.0, 6: 140.0, 7: 150.0, 8: 130.0, 9: 130.0, 10: 140.0, 11: 140.0, 12: 150.0, 13: 130.0, 14: 150.0, 15: 140.0, 16: 150.0, 17: 150.0, 18: 160.0, 19: 140.0, 20: 170.0, 21: 90.0, 22: 200.0, 23: 150.0, 24: 170.0, 25: 150.0, 26: 160.0, 27: 160.0, 28: 170.0, 29: 150.0, 30: 160.0, 31: 160.0, 32: 170.0, 33: 180.0, 34: 190.0, 35: 190.0, 36: 180.0, 37: 180.0, 38: 180.0, 39: 190.0}  # seconds for the "finish fast" goal
 var screenshot_mode := false  # set by tests/screenshot tooling to freeze random juice
 # sound settings (saved in user://progress.cfg, section "settings")
 var music_on := true
