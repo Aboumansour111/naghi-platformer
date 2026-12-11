@@ -512,3 +512,8 @@ must bring a challenge that plays differently, not just new scenery.
   quicksand and a scorpion in it, pistachio souvenir. Sand ground (ground_sand.png).
 - 28 «ماهان و قنات»: Shazdeh-style garden with water channels, a long dark qanat (tunnel + black sight
   circle, scorpions, water gaps), kolompeh souvenir, garden fountains (geysers) to a high coin path.
+
+## v0.11 notes (2026-12-11)
+- Play order is now a list (`Game.PLAY_ORDER`, display position -> level id); new levels take ids 29+ and slot into their world. Saves store the set of open ids (old numeric saves migrate with nothing lost).
+- Level 29 "Manjil" (road world, 4th): stoplight crossings (green / amber / red cross traffic), footbridges over the short greens, Manjil wind, a runaway truck chase; souvenir Rudbar olives; background: Manjil wind farm and the Sefidrud dam.
+- Owner: all levels ~30% longer; bonus rooms keep one concept but their entrance fits the world (well, cave, qanat, hatch, tent) instead of always a pipe; new worlds may bring rides (plane, motorbike, camel) and new enemies (desert bandits).
