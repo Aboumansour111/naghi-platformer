@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {1: _level1_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 0: _moves_checks}
+			var m := {1: _level1_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
 				await _shop_level_checks()
@@ -313,7 +313,7 @@ func _run() -> void:
 
 	if lo <= 1:
 		await _goose_edge_check()
-	var level_checks := {1: _level1_checks, 2: _level2_checks, 3: _level3_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks}
+	var level_checks := {1: _level1_checks, 2: _level2_checks, 3: _level3_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks}
 	for n in range(maxi(lo, 1), mini(hi, Game.LEVEL_COUNT) + 1):
 		if level_checks.has(n):
 			await level_checks[n].call()
@@ -1884,6 +1884,128 @@ func _level40_checks() -> void:
 	await _shot("163_level40_victory")
 
 
+## v0.12 level 41 "موتور کنار زاینده‌رود": the MOTORBIKE. Right = throttle to BIKE_FAST, no input = it
+## rolls on at BIKE_CRUISE, left = brake to a stop, never backwards; a fast jump clears a wide gap a
+## run-up jump cannot; a ramp launches a fast bike far higher than a jump, a slow one rolls off; a ramp
+## at a pit edge clears the river, one before the crate stack clears it.
+func _bike_ride(player: CharacterBody2D, from: Vector2, until_x: float, max_t := 4.0, hold := "move_right") -> float:
+	_place(player, from)
+	player.velocity = Vector2(player.BIKE_FAST if hold == "move_right" else 0.0, 0)
+	var top := 9999.0
+	var t := 0.0
+	if hold != "":
+		Input.action_press(hold)
+	while t < max_t and player.global_position.x < until_x:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		player.invuln = 5.0
+		top = minf(top, player.global_position.y)
+	if hold != "":
+		Input.action_release(hold)
+	return top
+
+
+func _level41_checks() -> void:
+	_check(Game.pos_of(41) == 41 and Game.next_id(40) == 41, "level 41 not slotted after level 40")
+	var level = await _load_level(41)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("164_level41_start")
+	_new_level_basics(level, 41, "well")
+	_walls_jumpable(level, 41)
+	_check(player.bike and not player.auto_run and player.mount != null and player.mount.visible, "level 41: not riding the motorbike")
+	_check(get_tree().get_nodes_in_group("ramps").size() == level.RAMPS.size() and level.RAMPS.size() >= 4, "level 41: ramps missing")
+	# throttle / cruise / brake on the flat start
+	_place(player, Vector2(300, level.GY - 5))
+	Input.action_press("move_right")
+	await _wait(1.2)
+	var v_fast: float = player.velocity.x
+	Input.action_release("move_right")
+	_place(player, Vector2(300, level.GY - 5))
+	await _wait(1.0)
+	var v_cruise: float = player.velocity.x
+	Input.action_press("move_left")
+	await _wait(0.6)
+	var v_brake: float = player.velocity.x
+	await _wait(0.6)
+	Input.action_release("move_left")
+	print("LEVEL41 bike fast=", int(v_fast), " cruise=", int(v_cruise), " brake=", int(v_brake), " x=", int(player.global_position.x))
+	_check(absf(v_fast - player.BIKE_FAST) < 5.0 and absf(v_cruise - player.BIKE_CRUISE) < 5.0 and v_brake >= 0.0 and v_brake < 20.0, "level 41: throttle / cruise / brake wrong")
+	await _shot("165_level41_ride")
+	# a fast jump clears the wide gap (420) that a run-up jump on foot (~324 px) cannot
+	var g2: Array = [float(level.GROUND[1][1]), float(level.GROUND[2][0])]
+	_check(g2[1] - g2[0] > 360.0 and g2[1] - g2[0] < 470.0, "level 41: the throttle gap is not wide")
+	_place(player, Vector2(g2[0] - 500.0, level.GY - 5))
+	player.velocity = Vector2(player.BIKE_FAST, 0)
+	var h0: int = player.hearts
+	Input.action_press("move_right")
+	while player.global_position.x < g2[0] - 30.0:
+		await get_tree().physics_frame
+		player.invuln = 5.0
+	await _tap_action("jump", 0.5)
+	await _wait(0.5)
+	Input.action_release("move_right")
+	_check(player.global_position.x > g2[1] and player.global_position.y <= level.GY + 2.0, "level 41: a full-throttle jump did not clear the wide gap (x=%d)" % int(player.global_position.x))
+	# the teaching ramp: fast = launched far higher than a jump; slow = no launch
+	var r0: Array = level.RAMPS[0]
+	var top_x: float = float(r0[0]) + float(r0[1])
+	var l0: int = player.ramp_launches
+	var apex: float = await _bike_ride(player, Vector2(float(r0[0]) - 400.0, level.GY - 5), top_x + 500.0)
+	print("LEVEL41 ramp fast apex y=", int(apex), " launches ", player.ramp_launches - l0)
+	_check(player.ramp_launches == l0 + 1 and apex < level.GY - 80.0 - 300.0, "level 41: a fast bike was not launched by the ramp (apex %d)" % int(apex))
+	await _shot("166_level41_ramp")
+	l0 = player.ramp_launches
+	_place(player, Vector2(float(r0[0]) - 200.0, level.GY - 5))
+	player.velocity = Vector2(player.BIKE_CRUISE, 0)
+	var t := 0.0
+	var apex2 := 9999.0
+	while t < 3.0 and player.global_position.x < top_x + 300.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		apex2 = minf(apex2, player.global_position.y)
+	_check(player.ramp_launches == l0 and apex2 > level.GY - 80.0 - 30.0, "level 41: a slow bike was launched (apex %d)" % int(apex2))
+	# every ramp at a pit edge clears its gap at full throttle; the crate-stack ramp clears the stack
+	for rp in level.RAMPS:
+		var tx: float = float(rp[0]) + float(rp[1])
+		var at_edge := false
+		var far := tx + 700.0
+		for k in level.GROUND.size() - 1:
+			if absf(float(level.GROUND[k][1]) - tx) < 2.0:
+				at_edge = true
+				far = float(level.GROUND[k + 1][0]) + 60.0
+		var stack := false
+		for c in level.CRATES:
+			if float(c[0]) > tx and float(c[0]) < tx + 450.0 and int(c[1]) >= 3:
+				stack = true
+				far = float(c[0]) + 160.0
+		if not at_edge and not stack:
+			continue
+		h0 = player.hearts
+		var fell := [false]
+		var cb := func(_h): fell[0] = true
+		player.hurt.connect(cb)
+		var sx: float = float(rp[0]) - 450.0
+		for seg in level.GROUND:
+			if float(rp[0]) >= float(seg[0]) and float(rp[0]) <= float(seg[1]):
+				sx = maxf(sx, float(seg[0]) + 30.0)
+		await _bike_ride(player, Vector2(sx, level.GY - 5), far, 4.0)
+		player.hurt.disconnect(cb)
+		print("LEVEL41 ramp ", int(rp[0]), " edge=", at_edge, " stack=", stack, " -> x=", int(player.global_position.x), " fell=", fell[0])
+		_check(not fell[0] and player.global_position.x >= far - 1.0, "level 41: the ramp at %d does not carry a fast bike over" % int(rp[0]))
+	# souvenir
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 60))
+		await _wait(0.3)
+		_check(level.souvenir_got and Game.souvenirs.has(41), "souvenir 41 not collected")
+	player.invuln = 0.0
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	await _finish_level(level, player, 41)
+	await _shot("167_level41_victory")
+
+
 ## v0.11 level 35 "غار زیر آب": AIR POCKETS under a flooded cave roof. A pocket refills the air 8x and
 ## holds a swimmer at its own water line; the ebb drains a tidal cave; the dark cave glows (coins,
 ## jellies, a guide fish) and its current pushes back; no stretch without air is longer than 7 s.
@@ -2192,6 +2314,10 @@ func _walls_jumpable(level: Node, n: int) -> void:
 		if rise <= JUMP_CLEAR:
 			continue
 		var helped: bool = level.WALL_JUMP
+		for rp in level.RAMPS:   # v0.12: a bike ramp just before it launches over it
+			var top_x: float = float(rp[0]) + float(rp[1])
+			if top_x <= float(o[0]) + 1.0 and top_x > float(o[0]) - 450.0:
+				helped = true
 		for g in level.GEYSERS:
 			if float(g[0]) < float(o[0]) and float(g[0]) > float(o[0]) - 300.0:
 				helped = true

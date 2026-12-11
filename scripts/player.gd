@@ -41,6 +41,19 @@ const MOUNT_POS := Vector2(0, -52)      # donkey centre: hooves on the floor
 const RIDE_POS := Vector2(6.5, -28.3)   # rider sprite (in the 0.92 visual space): seat on the saddle
 const DONKEY_STRIDE := 210.0            # px per 4-frame gallop cycle
 var _gallop_phase := 0.0
+## v0.12 level 41: the MOTORBIKE (set_mount(true, "bike")). Right = throttle up to BIKE_FAST, no input =
+## it rolls on at BIKE_CRUISE, left / down = brake to a stop; it never rides backwards. Jump as usual;
+## the level's ramps (level.ramp_boost) launch a fast bike much higher (BIKE_RAMP_VY).
+var bike := false
+const BIKE_FAST := 620.0
+const BIKE_CRUISE := 280.0
+const BIKE_ACCEL := 900.0     # throttle: 0 -> 620 in ~0.7 s
+const BIKE_BRAKE := 1500.0
+const BIKE_RAMP_MIN := 480.0  # slower than this a ramp just rolls you off its end
+const BIKE_RAMP_VY := -1400.0 # ~384 px up (a jump is ~259)
+const BIKE_POS := Vector2(0, -49)
+const BIKE_RIDE_POS := Vector2(-6.0, -26.0)
+var ramp_launches := 0        # read by the smoke test
 var last_hurt := ""  # "hit" or "pit", read by the level for the right catchphrase
 var speed_mul := 1.0  # set by the level (mud)
 var wind := 0.0       # v0.3: horizontal push (px/s) set by the level (mountain gusts)
@@ -271,7 +284,17 @@ func _physics_process(delta: float) -> void:
 	# horizontal
 	var speed := RUN_SPEED * (1.3 if powered > 0.0 else 1.0) * speed_mul
 	var g_mul := grip if on_floor else 1.0
-	if dir != 0.0:
+	if bike:
+		var want_v := BIKE_CRUISE
+		if dir > 0.0:
+			want_v = BIKE_FAST * speed_mul
+		elif dir < 0.0 or (controls_enabled and Input.is_action_pressed("move_down")):
+			want_v = 0.0
+		if _hurt_lock > 0.0 or not controls_enabled:
+			want_v = 0.0 if not controls_enabled else BIKE_CRUISE * 0.5
+		velocity.x = move_toward(velocity.x, want_v + wind, (BIKE_ACCEL if want_v > velocity.x else BIKE_BRAKE) * delta)
+		sprite.flip_h = false
+	elif dir != 0.0:
 		var acc := ACCEL_GROUND if on_floor else ACCEL_AIR
 		velocity.x = move_toward(velocity.x, dir * speed + wind, acc * g_mul * delta)
 		sprite.flip_h = dir < 0.0
@@ -297,6 +320,12 @@ func _physics_process(delta: float) -> void:
 	if controls_enabled and velocity.y < 0.0 and Input.is_action_just_released("jump"):
 		velocity.y *= JUMP_CUT  # variable jump height
 
+	if bike and on_floor and velocity.x >= BIKE_RAMP_MIN and level and level.has_method("ramp_boost") and level.ramp_boost(global_position.x):
+		velocity.y = minf(velocity.y, BIKE_RAMP_VY)
+		_coyote = 0.0
+		_buffer = 0.0
+		ramp_launches += 1
+		_squash(Vector2(0.85, 1.2))
 	var pre_vel := velocity
 	move_and_slide()
 	_unstick(pre_vel, dir)
@@ -531,19 +560,23 @@ func _squash(s: Vector2) -> void:
 	visual.scale = s
 
 
-func set_mount(on: bool) -> void:
-	auto_run = on
+func set_mount(on: bool, kind := "donkey") -> void:
+	bike = on and kind == "bike"
+	auto_run = on and not bike
 	if on and mount == null:
 		mount = AnimatedSprite2D.new()
-		mount.name = "Donkey"
+		mount.name = "Motorbike" if bike else "Donkey"
 		var fr := SpriteFrames.new()
 		fr.add_animation("gallop")
 		fr.set_animation_loop("gallop", true)
-		for i in 4:
-			fr.add_frame("gallop", load("res://assets/sprites/donkey_run%d.png" % (i + 1)))
+		if bike:
+			fr.add_frame("gallop", load("res://assets/sprites/motorbike.png"))
+		else:
+			for i in 4:
+				fr.add_frame("gallop", load("res://assets/sprites/donkey_run%d.png" % (i + 1)))
 		mount.sprite_frames = fr
 		mount.animation = "gallop"
-		mount.position = MOUNT_POS
+		mount.position = BIKE_POS if bike else MOUNT_POS
 		mount.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(mount)
 		move_child(mount, visual.get_index())   # same z as Naghi, drawn just under him: his bent leg hangs over its side
@@ -552,6 +585,19 @@ func set_mount(on: bool) -> void:
 
 
 func _update_mount(delta: float) -> void:
+	if bike:   # one sprite: a small engine judder on the ground, a nose-up tilt in the air
+		var vb := absf(get_real_velocity().x)
+		var jud := 0.0
+		if is_on_floor() and vb > 30.0:
+			_gallop_phase = fmod(_gallop_phase + delta * 18.0, 1.0)
+			jud = -absf(sin(_gallop_phase * TAU)) * 1.5
+		mount.rotation = 0.0 if is_on_floor() else clampf(velocity.y / 1400.0, -0.25, 0.2)
+		mount.position = BIKE_POS + Vector2(0, jud)
+		mount.flip_h = false
+		sprite.position = BIKE_RIDE_POS + Vector2(0, jud / visual_scale_node.scale.y)
+		sprite.rotation = mount.rotation
+		sprite.scale = Vector2.ONE
+		return
 	# 4 gallop frames driven by distance run (like Naghi's run cycle); in the air the legs stay stretched
 	var vx := absf(get_real_velocity().x)
 	var bob := 0.0

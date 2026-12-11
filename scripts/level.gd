@@ -165,6 +165,14 @@ var WALL_TEX := "res://assets/sprites/stone_block.png"
 var CHIMNEYS: Array = []
 ## v0.7 level 21: AUTO_RUN = Naghi rides the donkey (always runs right; jump + dash only)
 var AUTO_RUN := false
+## v0.12 level 41: BIKE = Naghi rides a motorbike the whole level (player.gd: right = throttle, no
+## input = it rolls on, left / down = brake; never backwards). RAMPS = [[x, w, h]] wooden wedges on the
+## ground rising from (x, GY) to (x + w, GY - h); riding off the top at >= player.BIKE_RAMP_MIN launches
+## the bike ~384 px up (a jump is ~259). Put a ramp's top at a pit edge to clear a wide gap, or before
+## a tall stack; a slow bike just rolls off its end.
+var BIKE := false
+var RAMPS: Array = []
+const RAMP_LAUNCH_W := 70.0   # the last px of a ramp's slope that launch a fast bike
 ## FLARES = [[x, period, phase]]: a gas-flare stack in the ground; it sputters FLARE_WARN s
 ## (sparks + flicker), then a flame column burns FLARE_BURN s and hurts Naghi inside it
 var FLARES: Array = []
@@ -571,6 +579,10 @@ func _ready() -> void:
 	_world.add_child(player)
 	if AUTO_RUN:
 		player.set_mount(true)
+	if BIKE:
+		player.set_mount(true, "bike")
+	for rp in RAMPS:
+		_add_ramp(float(rp[0]), float(rp[1]), float(rp[2]))
 	for c in CHASERS:
 		_add_chaser(float(c[0]), str(c[1]))
 		if c.size() >= 4:
@@ -3979,6 +3991,55 @@ func bucket_under_player() -> Node2D:
 			if absf(player.global_position.x - b.global_position.x) < WHEEL_BUCKET_W / 2.0 + 20.0 and absf(player.global_position.y - b.global_position.y) < 16.0:   # v0.11.1: 10 -> 16 (a faster bucket leads its rider by a tick)
 				return b
 	return null
+
+
+## v0.12: true while x is on the launching top part of a ramp (player.gd asks, on the floor only).
+func ramp_boost(x: float) -> bool:
+	for rp in RAMPS:
+		var top_x := float(rp[0]) + float(rp[1])
+		if x >= top_x - RAMP_LAUNCH_W and x <= top_x + 8.0:
+			return true
+	return false
+
+
+func _add_ramp(x: float, w: float, h: float) -> void:
+	var body := StaticBody2D.new()
+	body.name = "Ramp"
+	body.add_to_group("ramps")
+	var cp := CollisionPolygon2D.new()
+	var poly := PackedVector2Array([Vector2(x, GY + 20.0), Vector2(x, GY), Vector2(x + w, GY - h), Vector2(x + w, GY + 20.0)])
+	cp.polygon = poly
+	body.add_child(cp)
+	_world.add_child(body)
+	var wood := Polygon2D.new()   # a cartoon plank wedge on two trestles
+	wood.polygon = PackedVector2Array([Vector2(x, GY + 2.0), Vector2(x + w, GY - h), Vector2(x + w, GY - h + 16.0), Vector2(x + 18.0, GY + 2.0)])
+	wood.color = Color(0.72, 0.5, 0.28)
+	wood.z_index = 3
+	_world.add_child(wood)
+	for k in 5:
+		var ln := Line2D.new()
+		var f := (k + 1) / 6.0
+		ln.add_point(Vector2(x + w * f, GY - h * f))
+		ln.add_point(Vector2(x + w * f, GY - h * f + 16.0))
+		ln.width = 3.0
+		ln.default_color = Color(0.45, 0.3, 0.16)
+		ln.z_index = 3
+		_world.add_child(ln)
+	for f in [0.5, 0.95]:
+		var leg := Line2D.new()
+		leg.add_point(Vector2(x + w * f, GY - h * f + 14.0))
+		leg.add_point(Vector2(x + w * f, GY + 2.0))
+		leg.width = 8.0
+		leg.default_color = Color(0.5, 0.34, 0.18)
+		leg.z_index = 2
+		_world.add_child(leg)
+	var edge := Line2D.new()   # a bright painted lip at the launch end
+	edge.add_point(Vector2(x + w - RAMP_LAUNCH_W, GY - h * (1.0 - RAMP_LAUNCH_W / w) - 2.0))
+	edge.add_point(Vector2(x + w, GY - h - 2.0))
+	edge.width = 6.0
+	edge.default_color = Color(1.0, 0.8, 0.2)
+	edge.z_index = 4
+	_world.add_child(edge)
 
 
 func _over_ground(x: float) -> bool:
