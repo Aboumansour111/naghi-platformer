@@ -611,3 +611,15 @@ must bring a challenge that plays differently, not just new scenery.
   Kerman = a qanat shaft mouth). Levels 18, 20–28 got a secret room for the first time.
 - Level 1 now has its own script (scripts/level1.gd, a copy of the old level.gd defaults) and its two
   secret blocks.
+
+## v0.12 (in progress, 12 Dec 2026) — world 10 «اصفهان» (owner-approved)
+- Theme: the Zayandeh-rud and its arched brick bridges (Si-o-se-pol / Khaju style, cartoon, no domes
+  or minarets), plane trees, pigeon towers, the copper bazaar. World idea: the river rises and falls.
+- Level 40 «سی‌وسه‌پل»: the tide engine as a river (dry sandy bed at low water, full river at high
+  water) and a long brick bridge deck over the bed: run under the arches at low water, or at high water
+  swim (air at the gallery gaps) and leap out onto the deck top. Souvenir: Isfahan gaz.
+- Level 41 «موتور کنار زاینده‌رود» (owner's request): Naghi rides an old red motorbike the whole level:
+  right = throttle, no input = it rolls on, left/down = brake; wooden ramps launch a fast bike high
+  and far over river gaps and a crate stack. Souvenir: pulaki.
+- Still to build: level 42 (pigeon towers + copper bazaar, one new mechanic) and level 43 (the world
+  boss with a boss_ram.gd skin, its own image and short cartoon lines, three stomps, the gate drops).
