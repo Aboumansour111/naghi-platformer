@@ -2739,6 +2739,7 @@ func _level13_checks() -> void:
 	var level = await _load_level(13)
 	if level == null:
 		return
+	_stretch_checks(level, 13, 16500.0)
 	var player: CharacterBody2D = level.player
 	await _shot("41_level13_start")
 	var goons := get_tree().get_nodes_in_group("goons")
