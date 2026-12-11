@@ -803,6 +803,7 @@ func _level22_checks() -> void:
 	var level = await _load_level(22)
 	if level == null:
 		return
+	_stretch_checks(level, 22, 18000.0)
 	var player: CharacterBody2D = level.player
 	await _shot("72_level22_start")
 	_check(player.skin_prefix() == "suit_" and player.can_dash and player.can_wall_jump, "level 22: suit / moves setup wrong")
