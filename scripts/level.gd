@@ -204,7 +204,17 @@ var QUAKE_WALLS: Array = []
 const QUAKE_WARN := 1.0
 const QUAKE_DOWN := 2.2
 const QUAKE_THICK := 90.0
-var _quakes: Array = []   # [{x0, x1, top, period, t, body, cs, spr, dust, state}]   # [{x0, x1, period, green, t, lamps, cars}]
+var _quakes: Array = []   # [{x0, x1, top, period, t, body, cs, spr, dust, state}]
+## v0.11 level 33: WHEELS = [[cx, cy, radius, n_buckets, secs_per_turn(, phase_s)]]: a wooden water wheel
+## (Hama noria) turning clockwise around (cx, cy). Its n buckets are one-way floors (WHEEL_BUCKET_W wide)
+## that stay level while they orbit: the left side climbs, the top carries right, the right side comes
+## down. A bucket that dips below the ground line over a pit (into the river) dunks a rider: that is a
+## fall (one heart, back to the checkpoint). Buckets are in group "wheel_buckets".
+var WHEELS: Array = []
+const WHEEL_BUCKET_W := 150.0
+const WHEEL_DUNK := 30.0     # bucket floor this far below GY over water = dunked
+var _wheels: Array = []   # [{cx, cy, r, n, period, t, spin, buckets}]
+var wheel_dunks := 0      # read by the smoke test   # [{x0, x1, period, green, t, lamps, cars}]
 ## v0.7 world 6 moves: per-level switches (older levels keep them off, so nothing changes there)
 var DASH := false
 ## v0.7: hero outfit for the level ("" = red singlet, "suit" = dark suit + yellow tie, world 6)
@@ -325,6 +335,8 @@ func _auto_cam_top() -> void:
 		top = minf(top, float(w[2]))
 	for w in HANG_WALLS:
 		top = minf(top, float(w[2]))
+	for wh in WHEELS:   # v0.11: the top of a water wheel's bucket ride
+		top = minf(top, float(wh[1]) - float(wh[2]))
 	if top < AUTO_CAM_LEDGE:
 		CAM_TOP = floorf(top - AUTO_CAM_ROOM)
 		_auto_cam = true
@@ -467,6 +479,8 @@ func _ready() -> void:
 		_add_slide(float(sd[0]), float(sd[1]), float(sd[2]), float(sd[3]))
 	for g in GONDOLAS:
 		_add_gondola(float(g[0]), float(g[1]), float(g[2]), float(g[3]), float(g[4]))
+	for wh in WHEELS:
+		_add_wheel(wh)
 	player.camera.limit_right = int(LEVEL_END)
 	player.camera.limit_top = int(CAM_TOP)
 	if not SEA.is_empty():
@@ -1190,6 +1204,8 @@ func _physics_process(_delta: float) -> void:
 		_tick_stoplights(_delta)
 	if not _quakes.is_empty():
 		_tick_quakes(_delta)
+	if not _wheels.is_empty():
+		_tick_wheels(_delta)
 	for hi in HINTS.size():
 		if not _hints_done.has(hi) and player.global_position.x >= float(HINTS[hi][0]):
 			_hints_done[hi] = true
@@ -3562,3 +3578,171 @@ func _tick_quakes(delta: float) -> void:
 		q.state = st
 	if rumble:
 		shake(3.0)
+
+
+# ------------------------------------------------------------------ v0.11: water wheels (level 33)
+
+## Floor centre of bucket k of wheel w (Dictionary from _wheels) at the wheel's current time.
+func wheel_bucket_pos(w: Dictionary, k: int) -> Vector2:
+	var a := TAU * float(w.t) / float(w.period) + TAU * k / float(w.n)
+	return Vector2(float(w.cx) + float(w.r) * cos(a), float(w.cy) + float(w.r) * sin(a))
+
+
+## Angle (0..TAU, 0 = rightmost, PI/2 = bottom, PI = leftmost, 3PI/2 = top) of bucket k.
+func wheel_bucket_angle(w: Dictionary, k: int) -> float:
+	return fposmod(TAU * float(w.t) / float(w.period) + TAU * k / float(w.n), TAU)
+
+
+## The bucket body Naghi stands on, or null.
+func bucket_under_player() -> Node2D:
+	if not player.is_on_floor():
+		return null
+	for w in _wheels:
+		for b in w.buckets:
+			if absf(player.global_position.x - b.global_position.x) < WHEEL_BUCKET_W / 2.0 + 20.0 and absf(player.global_position.y - b.global_position.y) < 10.0:
+				return b
+	return null
+
+
+func _over_ground(x: float) -> bool:
+	for seg in GROUND:
+		if x >= float(seg[0]) and x <= float(seg[1]):
+			return true
+	return false
+
+
+func _add_wheel(d: Array) -> void:
+	var cx := float(d[0])
+	var cy := float(d[1])
+	var r := float(d[2])
+	var n := int(d[3])
+	var period := float(d[4])
+	var wood := Color(0.45, 0.28, 0.14)
+	var wood_dark := Color(0.3, 0.18, 0.09)
+	var stone := Color(0.86, 0.72, 0.5)
+	var pier := Polygon2D.new()   # stone pier carrying the axle
+	pier.polygon = PackedVector2Array([Vector2(cx - 34, cy - 10), Vector2(cx + 34, cy - 10), Vector2(cx + 70, GY + 240), Vector2(cx - 70, GY + 240)])
+	pier.color = stone
+	pier.z_index = -1
+	_world.add_child(pier)
+	for k in 4:   # stone courses on the pier
+		var ln := Line2D.new()
+		var yy := cy + 40.0 + k * ((GY + 200.0 - cy) / 4.0)
+		var hw := lerpf(34.0, 70.0, (yy - cy) / (GY + 240.0 - cy))
+		ln.points = PackedVector2Array([Vector2(cx - hw, yy), Vector2(cx + hw, yy)])
+		ln.width = 3.0
+		ln.default_color = stone.darkened(0.25)
+		ln.z_index = -1
+		_world.add_child(ln)
+	var spin := Node2D.new()
+	spin.position = Vector2(cx, cy)
+	spin.z_index = 0
+	_world.add_child(spin)
+	for rr in [r - 18.0, r + 6.0]:   # double rim
+		var rim := Line2D.new()
+		var pts := PackedVector2Array()
+		for k in 49:
+			pts.append(Vector2(cos(k * TAU / 48.0), sin(k * TAU / 48.0)) * rr)
+		rim.points = pts
+		rim.width = 9.0
+		rim.default_color = wood
+		spin.add_child(rim)
+	var spokes := maxi(8, n * 2)
+	for k in spokes:   # spokes
+		var sp := Line2D.new()
+		var a := k * TAU / spokes
+		sp.points = PackedVector2Array([Vector2.ZERO, Vector2(cos(a), sin(a)) * (r - 14.0)])
+		sp.width = 7.0
+		sp.default_color = wood_dark
+		spin.add_child(sp)
+	for k in spokes * 2:   # little paddles on the rim
+		var pd := Polygon2D.new()
+		pd.polygon = PackedVector2Array([Vector2(-7, -14), Vector2(7, -14), Vector2(7, 14), Vector2(-7, 14)])
+		pd.color = wood.lightened(0.1)
+		var a := k * TAU / (spokes * 2)
+		pd.position = Vector2(cos(a), sin(a)) * (r + 14.0)
+		pd.rotation = a
+		spin.add_child(pd)
+	var hub := Polygon2D.new()
+	var hp := PackedVector2Array()
+	for k in 12:
+		hp.append(Vector2(cos(k * TAU / 12.0), sin(k * TAU / 12.0)) * 30.0)
+	hub.polygon = hp
+	hub.color = wood_dark
+	hub.position = Vector2(cx, cy)
+	hub.z_index = 0
+	_world.add_child(hub)
+	var buckets: Array = []
+	for k in n:
+		var b := AnimatableBody2D.new()
+		b.sync_to_physics = true
+		var cs := CollisionShape2D.new()
+		var rs := RectangleShape2D.new()
+		rs.size = Vector2(WHEEL_BUCKET_W, 20)
+		cs.shape = rs
+		cs.position = Vector2(0, 10)
+		cs.one_way_collision = true
+		b.add_child(cs)
+		var box := Polygon2D.new()   # the wooden trough under the floor
+		box.polygon = PackedVector2Array([Vector2(-WHEEL_BUCKET_W / 2.0 - 4, 0), Vector2(WHEEL_BUCKET_W / 2.0 + 4, 0), Vector2(WHEEL_BUCKET_W / 2.0 - 10, 40), Vector2(-WHEEL_BUCKET_W / 2.0 + 10, 40)])
+		box.color = wood.lightened(0.15)
+		b.add_child(box)
+		var lip := Line2D.new()
+		lip.points = PackedVector2Array([Vector2(-WHEEL_BUCKET_W / 2.0 - 6, 2), Vector2(WHEEL_BUCKET_W / 2.0 + 6, 2)])
+		lip.width = 7.0
+		lip.default_color = wood_dark
+		b.add_child(lip)
+		var water := Line2D.new()   # a little water sloshing in the trough
+		water.points = PackedVector2Array([Vector2(-WHEEL_BUCKET_W / 2.0 + 12, 30), Vector2(WHEEL_BUCKET_W / 2.0 - 12, 30)])
+		water.width = 8.0
+		water.default_color = Color(0.45, 0.78, 0.92, 0.85)
+		b.add_child(water)
+		for sx in [-1.0, 1.0]:   # iron hangers to the rim
+			var hg := Line2D.new()
+			hg.points = PackedVector2Array([Vector2(sx * (WHEEL_BUCKET_W / 2.0 - 4), 0), Vector2(sx * 22.0, -26)])
+			hg.width = 3.0
+			hg.default_color = Color(0.25, 0.22, 0.2)
+			b.add_child(hg)
+		b.z_index = 1
+		_world.add_child(b)
+		b.add_to_group("wheel_buckets")
+		buckets.append(b)
+	var drip := CPUParticles2D.new()   # water pouring off the climbing side
+	drip.position = Vector2(cx - r * 0.7, cy - r * 0.3)
+	drip.amount = 18
+	drip.lifetime = 0.8
+	drip.direction = Vector2(0, 1)
+	drip.spread = 8.0
+	drip.initial_velocity_min = 40.0
+	drip.initial_velocity_max = 90.0
+	drip.gravity = Vector2(0, 600)
+	drip.scale_amount_min = 3.0
+	drip.scale_amount_max = 5.0
+	drip.color = Color(0.7, 0.9, 1.0, 0.8)
+	drip.z_index = 1
+	_world.add_child(drip)
+	var w := {"cx": cx, "cy": cy, "r": r, "n": n, "period": period, "t": float(d[5]) if d.size() > 5 else 0.0, "spin": spin, "buckets": buckets}
+	_wheels.append(w)
+	_place_wheel(w)
+	for b in buckets:
+		b.reset_physics_interpolation()
+
+
+func _place_wheel(w: Dictionary) -> void:
+	w.spin.rotation = TAU * float(w.t) / float(w.period)
+	for k in w.buckets.size():
+		w.buckets[k].position = wheel_bucket_pos(w, k)
+
+
+func _tick_wheels(delta: float) -> void:
+	for w in _wheels:
+		w.t = fmod(float(w.t) + delta, float(w.period))
+		_place_wheel(w)
+	# a rider carried down into the river is dunked: a fall
+	var b := bucket_under_player()
+	if b != null and b.global_position.y > GY + WHEEL_DUNK and not _over_ground(b.global_position.x) and player.controls_enabled:
+		wheel_dunks += 1
+		Effects.burst(_fx, player.global_position, Color(0.6, 0.85, 1.0), 24, 300.0, 0.6, 1.0, 300.0)
+		Game.play_sfx("stomp", 0.0, -4.0, 0.6)
+		hud.show_toast("شلپ! رفتی تو رودخونه", Color(0.6, 0.85, 1.0))
+		player.fell_in_pit()
