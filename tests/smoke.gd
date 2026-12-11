@@ -2265,6 +2265,7 @@ func _level37_checks() -> void:
 		_place(player, sv.global_position + Vector2(0, 60))
 		await _wait(0.3)
 		_check(level.souvenir_got and Game.souvenirs.has(37), "souvenir 37 not collected")
+	await _skin_boss_checks(level, player, 37, "rover")
 	player.invuln = 0.0
 	player.hearts = 3
 	level.hud.set_hearts(3)

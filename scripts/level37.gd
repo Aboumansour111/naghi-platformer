@@ -8,11 +8,12 @@ extends "res://scripts/level.gd"
 ##  3. twist: TIMED beams over a void with an island: they flicker before they switch off - go when
 ##     one just came on.
 ##  4. finale: a long beam with the souvenir (astronaut ice cream) a jump above the hover height,
-##     the capsule hatch (secret cargo bay), then the camper.
+##     the capsule hatch (secret cargo bay), then (v0.11.1) the world's boss on the plain - the grumpy
+##     moon rover (boss_ram.gd skin "rover", three stomps on its dome, the gate drops) - and the camper.
 
 
 func _setup() -> void:
-	LEVEL_END = 16800.0
+	LEVEL_END = 19300.0   # v0.11.1: +2500 for the boss plain
 	FAR_BG = "res://assets/bg/bg_far_station.jpg"
 	FAR_Y = -60.0
 	MID_TINT = Color(1, 1, 1, 0)
@@ -26,7 +27,7 @@ func _setup() -> void:
 		[2700, "تو نور راه برو، از رو چاله رد شو"],
 		[8500, "این نورها خاموش روشن میشن! وقتی تازه روشن شد برو"],
 		[12000, "تو نور هم میشه پرید..."]]
-	GROUND = [[0, 2900], [3900, 5400], [6900, 8700], [9300, 9700], [10300, 12200], [13800, 16800]]
+	GROUND = [[0, 2900], [3900, 5400], [6900, 8700], [9300, 9700], [10300, 12200], [13800, 19300]]
 	# [x0, x1, hover height] or [x0, x1, hover height, period, on seconds, phase]
 	ANTIGRAV = [[1500, 1700, 300],
 		[2800, 4000, 380],
@@ -52,7 +53,13 @@ func _setup() -> void:
 	TEA = []
 	SOUVENIR = [13000, 170, "res://assets/sprites/souvenir_spaceicecream.png", "بستنی فضانورد"]
 	CHECKPOINTS = [2500.0, 5100.0, 8100.0, 10600.0, 14100.0]
-	GOAL_X = 16450.0
+	# v0.11.1 boss of the space world: the grumpy moon rover (boss_ram.gd, skin "rover": rolls about,
+	# revs 0.9 s with dust, rushes across the plain; three stomps on its dome)
+	BOSS = [16500.0, 17900.0]
+	BOSS_SCRIPT = "res://scripts/boss_ram.gd"
+	BOSS_SKIN = "rover"
+	BOSS_GATE_TEX = "res://assets/sprites/stone_block.png"
+	GOAL_X = 18950.0
 	HOUSES = []
 	BUSHES = []
 	ROCKS = []
