@@ -2988,6 +2988,7 @@ func _level18_checks() -> void:
 	var level = await _load_level(18)
 	if level == null:
 		return
+	_stretch_checks(level, 18, 17000.0)
 	var player: CharacterBody2D = level.player
 	await _shot("57_level18_start")
 	# v0.6.1 popup font (Lalezar): the longest mid-game lines fit inside the toast's safe box
