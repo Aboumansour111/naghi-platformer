@@ -89,8 +89,9 @@ var GOAL_SPRITE := "res://assets/sprites/camper.png"
 ## warp pipes [x, coins_in_room]: stand on top + press down -> a hidden cellar full of bonus
 ## coins and a cinnamon tea (+1 heart); the exit pipe there brings you back next to the pipe.
 var PIPES: Array = []
-## v0.11: how the secret-room entrance looks: "pipe" (village water main) or "well" (a stone cistern
-## well-head with a wooden windlass; the room is a cistern). Same geometry, only the look and toast.
+## v0.11: how the secret-room entrance looks: "pipe" (village water main), "well" (a stone cistern
+## well-head with a wooden windlass; the room is a cistern) or "lenj" (the stern of an old beached
+## wooden lenj with a deck hatch; the room is its hold). Same geometry, only the look and toast.
 var PIPE_STYLE := "pipe"
 ## mountain gusts [x_from, x_to, strength_px_s (negative = against you), period_s, phase_s]:
 ## the wind blows for the first 55% of each period; streaks show it (and warn 0.6 s before).
@@ -1929,6 +1930,8 @@ func _tick_v03() -> void:
 func _pipe_visual(x: float, top: float, h: float, flip := false) -> Node2D:
 	if PIPE_STYLE == "well":
 		return _well_visual(x, top, h, flip)
+	if PIPE_STYLE == "lenj":
+		return _lenj_visual(x, top, h, flip)
 	# painted iron water main (teal-blue, a little rust), lip on top - an Iranian village pipe
 	var n := Node2D.new()
 	n.position = Vector2(x, top)
@@ -2043,6 +2046,72 @@ func _well_visual(x: float, top: float, h: float, flip := false) -> Node2D:
 	return n
 
 
+## v0.11: the stern of a beached wooden lenj (teak planks, a pale gunwale, a dark deck hatch with a
+## lifted lid) and a stubby mast with a furled sail behind. flip = the hatch in the hold's ceiling.
+func _lenj_visual(x: float, top: float, h: float, flip := false) -> Node2D:
+	var n := Node2D.new()
+	n.position = Vector2(x, top)
+	n.z_index = 6
+	var teak := Color(0.58, 0.36, 0.17)
+	var dark := Color(0.33, 0.19, 0.08)
+	if not flip:
+		var rig := Node2D.new()   # mast and furled sail (behind Naghi)
+		rig.z_index = -5
+		n.add_child(rig)
+		var mast := Polygon2D.new()
+		mast.polygon = PackedVector2Array([Vector2(-34, 0), Vector2(-24, 0), Vector2(-26, -250), Vector2(-32, -250)])
+		mast.color = dark
+		rig.add_child(mast)
+		var yard := Line2D.new()
+		yard.points = PackedVector2Array([Vector2(-110, -150), Vector2(60, -235)])
+		yard.width = 7.0
+		yard.default_color = dark.lightened(0.1)
+		rig.add_child(yard)
+		var sail := Polygon2D.new()   # furled sail bundled along the yard
+		sail.polygon = PackedVector2Array([Vector2(-104, -146), Vector2(54, -226), Vector2(58, -214), Vector2(-100, -134)])
+		sail.color = Color(0.95, 0.9, 0.78)
+		rig.add_child(sail)
+	var hull := Polygon2D.new()   # the stern: square transom, a curve toward the keel
+	hull.polygon = PackedVector2Array([Vector2(-70, 18), Vector2(70, 18), Vector2(82, 30), Vector2(66, h), Vector2(-56, h), Vector2(-74, 40)])
+	hull.vertex_colors = PackedColorArray([teak.lightened(0.15), teak.lightened(0.1), teak, dark, dark, teak.darkened(0.1)])
+	n.add_child(hull)
+	var yy := 44.0
+	while yy < h - 6.0:   # plank seams
+		var ln := Line2D.new()
+		ln.points = PackedVector2Array([Vector2(-72, yy), Vector2(78, yy - 4.0)])
+		ln.width = 3.0
+		ln.default_color = dark.darkened(0.2)
+		n.add_child(ln)
+		yy += 26.0
+	var band := Polygon2D.new()   # painted band under the gunwale
+	band.polygon = PackedVector2Array([Vector2(-72, 30), Vector2(80, 30), Vector2(80, 40), Vector2(-73, 40)])
+	band.color = Color(0.2, 0.55, 0.6)
+	n.add_child(band)
+	var deck := Polygon2D.new()   # gunwale / deck edge
+	deck.polygon = PackedVector2Array([Vector2(-76, 0), Vector2(76, 0), Vector2(84, 20), Vector2(-78, 20)])
+	deck.vertex_colors = PackedColorArray([Color(0.92, 0.84, 0.66), Color(0.9, 0.8, 0.6), Color(0.7, 0.58, 0.4), Color(0.72, 0.6, 0.42)])
+	n.add_child(deck)
+	var hatch := Polygon2D.new()   # the open hatch
+	hatch.polygon = PackedVector2Array([Vector2(-44, 2), Vector2(44, 2), Vector2(40, 11), Vector2(-40, 11)])
+	hatch.color = Color(0.05, 0.03, 0.02)
+	n.add_child(hatch)
+	var coaming := Line2D.new()
+	coaming.points = PackedVector2Array([Vector2(-48, 1), Vector2(48, 1)])
+	coaming.width = 4.0
+	coaming.default_color = dark
+	n.add_child(coaming)
+	if not flip:
+		var lid := Polygon2D.new()   # the lid propped open behind the hatch
+		lid.polygon = PackedVector2Array([Vector2(46, 0), Vector2(52, -4), Vector2(30, -70), Vector2(22, -66)])
+		lid.color = teak.lightened(0.05)
+		lid.z_index = -1
+		n.add_child(lid)
+	if flip:
+		n.scale.y = -1.0
+	_world.add_child(n)
+	return n
+
+
 ## A hidden cellar right of the level (outside the camera limits until you enter it).
 func _build_room(room: int, n_coins: int, back_x: float) -> void:
 	var rx := LEVEL_END + 900.0 + room * 2600.0
@@ -2072,8 +2141,8 @@ func _build_room(room: int, n_coins: int, back_x: float) -> void:
 	_add_solid(Vector2(rx - 40, GY - 400), Vector2(80, 1200))
 	_add_solid(Vector2(rx + w + 40, GY - 400), Vector2(80, 1200))
 	_add_solid(Vector2(rx + w / 2.0, -20), Vector2(w + 200, 80))
-	if PIPE_STYLE == "well":
-		_pipe_visual(rx + 160, 170, 150.0, true)   # the well shaft opens in the cistern ceiling
+	if PIPE_STYLE == "well" or PIPE_STYLE == "lenj":
+		_pipe_visual(rx + 160, 170, 150.0, true)   # the well shaft / deck hatch opens in the ceiling
 	else:
 		_pipe_visual(rx + 160, 170, 150.0).rotation = PI   # entry pipe hangs from the ceiling
 	# coins: three arcs + a floor row, all bonus
@@ -2158,7 +2227,7 @@ func enter_pipe(k: int) -> void:
 			player.camera.limit_left = int(rx - 40)
 			player.camera.limit_right = int(rx + 1560)
 			player.camera.limit_top = 0
-			hud.show_toast("آب‌انبار گنج!" if PIPE_STYLE == "well" else "زیرزمین گنج!", Color(1.0, 0.85, 0.4))
+			hud.show_toast({"well": "آب‌انبار گنج!", "lenj": "انبار لنج پر از گنج!"}.get(PIPE_STYLE, "زیرزمین گنج!"), Color(1.0, 0.85, 0.4))
 		player.reset_physics_interpolation()
 		player.snap_camera()
 		player.set_physics_process(true)
