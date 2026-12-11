@@ -359,7 +359,7 @@ var mirage_fades := 0         # read by the smoke test (mirages that melted as N
 ## CANTEENS = [[x, y]] fill it at once (back after CANTEEN_BACK s); SPRINGS = [x] a spring pool on the
 ## ground: standing at it fills it fast. Empty = one heart, then it starts again at half.
 var THIRST := false
-const THIRST_MAX := 24.0
+const THIRST_MAX := 20.0
 const THIRST_DRAIN := 1.0
 const THIRST_SHADE_MUL := 0.2
 const SPRING_FILL := 10.0
