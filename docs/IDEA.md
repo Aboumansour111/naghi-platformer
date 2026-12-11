@@ -551,3 +551,38 @@ must bring a challenge that plays differently, not just new scenery.
   (mountain meadows, a hill-town).
 - Both join the new-worlds list after the remaining levels of priority 1, the 30% lengthening and release
   0.11.0; the owner sees a short map first.
+
+## v0.11: level 35 «غار زیر آب» (Hormozgan, 4th) — 2026-12-11
+- Engine: AIR_POCKETS = [[x0, x1, roof_y, line_y]] — trapped air under a dome of a flooded cave roof
+  (HANG_WALLS). While the sea outside stands above line_y, a swimmer in the pocket floats at its own
+  water line (swim_surface = line_y) with his head in the air, and his air refills 8x faster than it
+  drains (POCKET_REFILL). When the tide drops under line_y the whole cave is open air. Pale air tint,
+  a rippling inner water line and drops from the dome show it.
+- Engine: FOG_GLOW — coins and jellyfish inside a FOG zone glow through the dark (a glow layer over the
+  fog; a taken coin's glow goes out). GLOW_FISH = [[x, y], ...] — a little glowing guide fish waiting at
+  the next waypoint ahead of Naghi (here: at each air pocket of the dark cave).
+- Level: teaching cave without tide (a pocket right inside the mouth), a tidal cave with two pockets
+  (or run the dry sand at low water), a dark cave (sight 460 px) with glowing coins and jellies, the guide
+  fish and a -100 px/s current under the roof, a tidal finale cave with one big pocket holding the souvenir
+  (a rainbow Hormuz sea shell), the lenj hold, camper bus. 16 800 px, 95 coins, two secrets + lenj hold.
+  No stretch under a roof is longer than 7 s of swimming between breaths (longest 2.35 s; smoke-tested
+  by the numbers and by swimming it). Background: Hormuz rainbow cliffs with a sea-cave mouth.
+
+## v0.11: level 36 «کمربند سیارک‌ها» (space, 3rd) — 2026-12-11
+- Engine: ASTEROIDS = [[cx, cy, r, pull_r]] — round rocks floating over the void (solid circles; stand on
+  the top). A rock's pull draws a falling Naghi (feet above its centre, not rising) toward its top, with no
+  air drag while it pulls, so near misses are caught; the rock he last stood on never pulls him back, so
+  a jump always leaves. (A pull field, not full walk-around radial gravity.) A dotted circle shows its reach.
+- Engine: PIPE_STYLE "hatch" — the secret-room entrance as a half-buried old space capsule (cargo bay).
+- Level (gravity 0.4): one big rock in a short void, a chain of three, small high-low rocks with meteors
+  at the landings, rocks stepping up to the souvenir (an iron meteorite), the capsule hatch, camper.
+  Rock to rock = one plain full jump (~590 px centre to centre). Background: the asteroid belt under Jupiter.
+
+## v0.11: level 37 «ایستگاه فضایی» (space, 4th) — 2026-12-11
+- Engine: ANTIGRAV = [[x0, x1, top(, period, on_s, phase)]] — anti-gravity beams from an emitter pad:
+  inside, Naghi floats up to `top` and hovers; he walks and can jump from the hover; leaving the beam he
+  drops. A timed beam is on for on_s (its last 0.8 s flicker), then off (dim pad, lifts nothing).
+- Level (gravity 0.5): a beam on safe ground up to a coin ledge, steady beams carrying you over voids,
+  two timed beams with an island between (go when one has just come on), a long beam with the souvenir
+  (astronaut ice cream) one jump above the hover, the capsule hatch, camper. Background: orbit over the
+  Earth with the space station. The space world now has four levels (25, 26, 36, 37).
