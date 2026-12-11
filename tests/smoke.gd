@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 0: _moves_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
 				await _shop_level_checks()
@@ -351,6 +351,8 @@ func _run() -> void:
 		await _level28_checks()
 	if Game.LEVEL_COUNT >= 29:
 		await _level29_checks()
+	if Game.LEVEL_COUNT >= 30:
+		await _level30_checks()
 	await _moves_checks()
 	await _brick_rule_check()
 
@@ -1267,6 +1269,56 @@ func _level29_checks() -> void:
 	player.invuln = 0.0
 	await _finish_level(level, player, 29)
 	await _shot("103_level29_victory")
+
+
+## v0.11 level 30 "بورسا و اولوداغ" (Turkey, 3rd): cable-car cabins carry Naghi between their stations
+## (flat, climbing to a cliff, down from the pylon island), every station is flush with its floor,
+## gulls, souvenir; slotted after level 12.
+func _level30_checks() -> void:
+	_check(Game.pos_of(30) == 14 and Game.next_id(12) == 30 and Game.next_id(30) == 13, "level 30 not slotted after level 12")
+	var level = await _load_level(30)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("104_level30_start")
+	var gs: Array = get_tree().get_nodes_in_group("gondolas")
+	_check(gs.size() == level.GONDOLAS.size(), "level 30: cabins missing")
+	# every station floor is flush with ground or a wall top / platform under it
+	for g in level.GONDOLAS:
+		for st in [[g[0], g[1]], [g[2], g[3]]]:
+			var ok := absf(float(st[1]) - level.GY) < 1.0
+			for w in level.STONE_WALLS:
+				if absf(float(st[1]) - float(w[2])) < 1.0 and absf(float(st[0]) - float(w[0])) < 130.0 or absf(float(st[1]) - float(w[2])) < 1.0 and absf(float(st[0]) - float(w[1])) < 130.0:
+					ok = true
+			for pl in level.PLATFORMS:
+				if absf(float(st[1]) - float(pl[1])) < 1.0 and absf(float(st[0]) - float(pl[0])) < 230.0:
+					ok = true
+			_check(ok, "level 30: cabin station at x=%d has no floor beside it" % int(st[0]))
+	# ride the cliff cabin: stand in it at the bottom station and get carried up to the cliff
+	var g1: Node2D = gs[1]
+	var t := 0.0
+	while t < 12.0 and absf(g1.global_position.x - float(level.GONDOLAS[1][0])) > 4.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+	_place(player, g1.global_position + Vector2(0, -6))
+	player.invuln = 5.0
+	await _wait(0.2)
+	_check(player.is_on_floor(), "level 30: cannot stand in the cabin")
+	var top: float = float(level.GONDOLAS[1][3])
+	t = 0.0
+	while t < 6.0 and player.global_position.y > top + 8.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+	await _shot("105_level30_cabin")
+	_check(player.global_position.y <= top + 8.0 and player.global_position.x > 6500.0, "level 30: the cabin did not carry Naghi up (y=%d)" % int(player.global_position.y))
+	Input.action_press("move_right")
+	await _wait(0.8)
+	Input.action_release("move_right")
+	_check(player.is_on_floor() and player.global_position.x > 6800.0 and player.global_position.y < 340.0, "level 30: could not step out onto the cliff")
+	_check(level.SOUVENIR.size() == 4 and level.GULLS.size() >= 2, "level 30: souvenir / gulls missing")
+	player.invuln = 0.0
+	await _finish_level(level, player, 30)
+	await _shot("106_level30_victory")
 
 
 func _tap_action(action: String, hold := 0.1) -> void:
