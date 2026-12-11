@@ -2936,6 +2936,7 @@ func _level17_checks() -> void:
 	var level = await _load_level(17)
 	if level == null:
 		return
+	_stretch_checks(level, 17, 17000.0)
 	var player: CharacterBody2D = level.player
 	await _shot("53_level17_start")
 	player.invuln = 60.0
