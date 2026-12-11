@@ -195,7 +195,16 @@ const CABLE_H := 190.0
 ## (x1, top1). On it there is almost no grip and the water pushes Naghi downhill at SLIDE_PUSH px/s:
 ## you cannot stop, only jump. At the bottom you keep the speed for a long jump.
 var SLIDES: Array = []
-const SLIDE_PUSH := 560.0   # [{x0, x1, period, green, t, lamps, cars}]
+const SLIDE_PUSH := 560.0
+## v0.11 level 32: QUAKE_WALLS = [[x0, x1, top, period, phase]]: an old masonry bridge / rampart walk
+## (solid, x0..x1, top..top+QUAKE_THICK). Each period ends with an earthquake: QUAKE_WARN s of rumble
+## (the wall shakes, dust falls, the screen trembles), then the wall drops away for QUAKE_DOWN s and
+## is back for the rest of the period.
+var QUAKE_WALLS: Array = []
+const QUAKE_WARN := 1.0
+const QUAKE_DOWN := 2.2
+const QUAKE_THICK := 90.0
+var _quakes: Array = []   # [{x0, x1, top, period, t, body, cs, spr, dust, state}]   # [{x0, x1, period, green, t, lamps, cars}]
 ## v0.7 world 6 moves: per-level switches (older levels keep them off, so nothing changes there)
 var DASH := false
 ## v0.7: hero outfit for the level ("" = red singlet, "suit" = dark suit + yellow tie, world 6)
@@ -452,6 +461,8 @@ func _ready() -> void:
 			_chasers[-1]["state"] = "parked"
 	for sl in STOPLIGHTS:
 		_add_stoplight(sl)
+	for qw in QUAKE_WALLS:
+		_add_quake_wall(qw)
 	for sd in SLIDES:
 		_add_slide(float(sd[0]), float(sd[1]), float(sd[2]), float(sd[3]))
 	for g in GONDOLAS:
@@ -1177,6 +1188,8 @@ func _physics_process(_delta: float) -> void:
 		_tick_v07(_delta)
 	if not _stoplights.is_empty():
 		_tick_stoplights(_delta)
+	if not _quakes.is_empty():
+		_tick_quakes(_delta)
 	for hi in HINTS.size():
 		if not _hints_done.has(hi) and player.global_position.x >= float(HINTS[hi][0]):
 			_hints_done[hi] = true
@@ -3460,3 +3473,92 @@ func _add_slide(x0: float, t0: float, x1: float, t1: float) -> void:
 	water.default_color = Color(0.45, 0.82, 0.95, 0.85)
 	water.z_index = 1
 	_world.add_child(water)
+
+
+# ------------------------------------------------------------------ v0.11: earthquake walls (level 32)
+
+func quake_state(q: Dictionary) -> String:
+	var u := fmod(float(q.t), float(q.period))
+	var down0 := float(q.period) - QUAKE_DOWN
+	if u >= down0:
+		return "down"
+	if u >= down0 - QUAKE_WARN:
+		return "warn"
+	return "up"
+
+
+func _add_quake_wall(d: Array) -> void:
+	var x0 := float(d[0])
+	var x1 := float(d[1])
+	var top := float(d[2])
+	var body := StaticBody2D.new()
+	body.position = Vector2((x0 + x1) / 2.0, top + QUAKE_THICK / 2.0)
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(x1 - x0, QUAKE_THICK)
+	cs.shape = r
+	body.add_child(cs)
+	_world.add_child(body)
+	var spr := Sprite2D.new()
+	spr.texture = load(WALL_TEX)
+	spr.centered = false
+	spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	spr.region_enabled = true
+	spr.region_rect = Rect2(0, 0, x1 - x0, QUAKE_THICK)
+	spr.position = Vector2(x0, top)
+	spr.modulate = Color(0.95, 0.85, 0.75)
+	spr.z_index = 1
+	_world.add_child(spr)
+	for cx in [x0 + (x1 - x0) * 0.3, x0 + (x1 - x0) * 0.7]:   # cracks
+		var c := Line2D.new()
+		c.points = PackedVector2Array([Vector2(cx, top + 4), Vector2(cx + 12, top + 30), Vector2(cx - 6, top + 55), Vector2(cx + 8, top + 84)])
+		c.width = 3.0
+		c.default_color = Color(0.25, 0.18, 0.12)
+		spr.add_child(c)
+		c.position = -spr.position
+	var dust := CPUParticles2D.new()
+	dust.position = Vector2((x0 + x1) / 2.0, top)
+	dust.amount = 26
+	dust.lifetime = 0.9
+	dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	dust.emission_rect_extents = Vector2((x1 - x0) / 2.0, 6)
+	dust.direction = Vector2(0, 1)
+	dust.spread = 30.0
+	dust.initial_velocity_min = 20.0
+	dust.initial_velocity_max = 70.0
+	dust.gravity = Vector2(0, 260)
+	dust.scale_amount_min = 4.0
+	dust.scale_amount_max = 9.0
+	dust.color = Color(0.8, 0.7, 0.55, 0.8)
+	dust.emitting = false
+	dust.z_index = 2
+	_world.add_child(dust)
+	body.add_to_group("quake_walls")
+	_quakes.append({"x0": x0, "x1": x1, "top": top, "period": float(d[3]), "t": float(d[4]), "body": body, "cs": cs, "spr": spr, "dust": dust, "state": "up"})
+
+
+func _tick_quakes(delta: float) -> void:
+	var rumble := false
+	for q in _quakes:
+		q.t = float(q.t) + delta
+		var st := quake_state(q)
+		var near := absf(player.global_position.x - (float(q.x0) + float(q.x1)) / 2.0) < 900.0
+		q.dust.emitting = st == "warn" or (st == "down" and q.state == "warn")
+		if st == "warn":
+			q.spr.position = Vector2(float(q.x0) + sin(Time.get_ticks_msec() * 0.09) * 4.0, float(q.top))
+			rumble = rumble or near
+		elif st == "down":
+			if q.state != "down":
+				q.cs.set_deferred("disabled", true)
+				var tw: Tween = q.spr.create_tween()
+				tw.tween_property(q.spr, "position:y", float(q.top) + 260.0, 0.45).set_ease(Tween.EASE_IN)
+				tw.parallel().tween_property(q.spr, "modulate:a", 0.0, 0.45)
+		else:
+			if q.state != "up":
+				q.cs.set_deferred("disabled", false)
+				q.spr.position = Vector2(float(q.x0), float(q.top))
+				q.spr.modulate.a = 0.0
+				q.spr.create_tween().tween_property(q.spr, "modulate:a", 1.0, 0.3)
+		q.state = st
+	if rumble:
+		shake(3.0)
