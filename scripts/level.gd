@@ -3968,7 +3968,7 @@ func bucket_under_player() -> Node2D:
 		return null
 	for w in _wheels:
 		for b in w.buckets:
-			if absf(player.global_position.x - b.global_position.x) < WHEEL_BUCKET_W / 2.0 + 20.0 and absf(player.global_position.y - b.global_position.y) < 10.0:
+			if absf(player.global_position.x - b.global_position.x) < WHEEL_BUCKET_W / 2.0 + 20.0 and absf(player.global_position.y - b.global_position.y) < 16.0:   # v0.11.1: 10 -> 16 (a faster bucket leads its rider by a tick)
 				return b
 	return null
 
@@ -4060,6 +4060,7 @@ func _add_wheel(d: Array) -> void:
 		lip.points = PackedVector2Array([Vector2(-WHEEL_BUCKET_W / 2.0 - 6, 2), Vector2(WHEEL_BUCKET_W / 2.0 + 6, 2)])
 		lip.width = 7.0
 		lip.default_color = wood_dark
+		lip.name = "Lip"
 		b.add_child(lip)
 		var water := Line2D.new()   # a little water sloshing in the trough
 		water.points = PackedVector2Array([Vector2(-WHEEL_BUCKET_W / 2.0 + 12, 30), Vector2(WHEEL_BUCKET_W / 2.0 - 12, 30)])
@@ -4090,7 +4091,8 @@ func _add_wheel(d: Array) -> void:
 	drip.color = Color(0.7, 0.9, 1.0, 0.8)
 	drip.z_index = 1
 	_world.add_child(drip)
-	var w := {"cx": cx, "cy": cy, "r": r, "n": n, "period": period, "t": float(d[5]) if d.size() > 5 else 0.0, "spin": spin, "buckets": buckets}
+	var w := {"cx": cx, "cy": cy, "r": r, "n": n, "period": period, "t": float(d[5]) if d.size() > 5 else 0.0, "spin": spin, "buckets": buckets,
+		"river": not _over_ground(cx), "wood": wood_dark}
 	_wheels.append(w)
 	_place_wheel(w)
 	for b in buckets:
@@ -4101,6 +4103,32 @@ func _place_wheel(w: Dictionary) -> void:
 	w.spin.rotation = TAU * float(w.t) / float(w.period)
 	for k in w.buckets.size():
 		w.buckets[k].position = wheel_bucket_pos(w, k)
+		if w.get("river", false):   # v0.11.1: the bucket's lip shows when to board / ride / step off
+			var lip: Line2D = w.buckets[k].get_node("Lip")
+			match wheel_bucket_mark(w, k):
+				"ride":
+					lip.default_color = WHEEL_RIDE_COLOR
+				"off":
+					var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.018)
+					lip.default_color = WHEEL_OFF_COLOR.lerp(Color(1.0, 0.95, 0.6), pulse * 0.5)
+				_:
+					lip.default_color = w.wood
+
+
+## v0.11.1 river-wheel marker: "ride" (green lip) from the moment the bucket climbs out of the water on
+## the near bank over the top until its far side comes down to WHEEL_OFF_ANGLE; then "off" (a pulsing
+## orange lip: step off onto the far bank now) until it reaches the water; "wet" (plain wood) under water.
+const WHEEL_RIDE_COLOR := Color(0.35, 0.95, 0.35)
+const WHEEL_OFF_COLOR := Color(1.0, 0.55, 0.1)
+const WHEEL_OFF_ANGLE := TAU - 0.5
+func wheel_bucket_mark(w: Dictionary, k: int) -> String:
+	var a := wheel_bucket_angle(w, k)
+	var dip := asin(clampf((GY + WHEEL_DUNK - float(w.cy)) / float(w.r), -1.0, 1.0))   # angle where it dunks
+	if a >= PI - dip and a < WHEEL_OFF_ANGLE:
+		return "ride"
+	if a >= WHEEL_OFF_ANGLE or a < dip:
+		return "off"
+	return "wet"
 
 
 func _tick_wheels(delta: float) -> void:

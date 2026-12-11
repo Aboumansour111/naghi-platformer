@@ -1468,6 +1468,32 @@ func _level33_checks() -> void:
 			var gap := _wide_gap_near(level, cx)
 			_check(not gap.is_empty() and gap[0] >= cx - r - level.WHEEL_BUCKET_W / 2.0 - 5.0 and gap[1] <= cx + r + level.WHEEL_BUCKET_W / 2.0 + 5.0, "level 33: wheel at %d does not reach both banks" % int(cx))
 			_check(absf(cy - level.GY) < 60.0, "level 33: river wheel at %d: its side buckets are not at bank height" % int(cx))
+	# v0.11.1: a river crossing (wait on the bank for the next bucket + ride it from the near bank over
+	# the top to the step-off mark) takes at most ~7 s; the lip marks ride (green) / step off (orange)
+	for wv in level._wheels:
+		if not wv.river:
+			continue
+		var worst: float = float(wv.period) / float(wv.n) + (level.WHEEL_OFF_ANGLE - PI) / TAU * float(wv.period)
+		print("LEVEL33 wheel ", int(wv.cx), " turn ", wv.period, " s, worst wait+ride ", snappedf(worst, 0.01), " s")
+		_check(worst <= 7.0, "level 33: wheel at %d: waiting + riding takes %.1f s" % [int(wv.cx), worst])
+	var wm: Dictionary = level._wheels[1]
+	var marks := {}
+	for step in 40:
+		wm.t = float(wm.period) * step / 40.0
+		level._place_wheel(wm)
+		for kk in wm.n:
+			var mk: String = level.wheel_bucket_mark(wm, kk)
+			var col: Color = (wm.buckets[kk].get_node("Lip") as Line2D).default_color
+			var ang: float = level.wheel_bucket_angle(wm, kk)
+			var by: float = level.wheel_bucket_pos(wm, kk).y
+			marks[mk] = true
+			if mk == "ride":
+				_check(col == level.WHEEL_RIDE_COLOR and by <= level.GY + level.WHEEL_DUNK + 0.5, "level 33: a ride-marked bucket is not green or is under water (angle %.2f)" % ang)
+			elif mk == "off":
+				_check(col.r > 0.9 and col.g < 0.85 and by <= level.GY + level.WHEEL_DUNK + 0.5 and level.wheel_bucket_pos(wm, kk).x > float(wm.cx), "level 33: step-off mark wrong (angle %.2f, lip %s, y %d, x %d)" % [ang, str(col), int(by), int(level.wheel_bucket_pos(wm, kk).x)])
+			else:
+				_check(by >= level.GY + level.WHEEL_DUNK - 0.5, "level 33: a bucket out of the water has no mark (angle %.2f)" % ang)
+	_check(marks.size() == 3, "level 33: wheel marks seen: %s" % str(marks.keys()))
 	# ride: stand in a bucket of the first river wheel as it climbs out of the water
 	var w: Dictionary = level._wheels[1]
 	var k := 3   # bucket 3 starts at the left (angle PI)
@@ -3312,7 +3338,8 @@ func _bot_playthrough(n: int) -> void:
 					waiting = true
 					for k in wh.buckets.size():
 						var a: float = level.wheel_bucket_angle(wh, k)
-						if a > PI - 0.14 and a < PI - 0.02:
+						var ksp: float = 12.0 / float(wh.period)   # v0.11.1: the window was tuned for a 12 s turn
+						if a > PI - 0.14 * ksp and a < PI - 0.02 * ksp:
 							Input.action_press("move_right")
 							want = true
 			elif not player.is_on_floor():
