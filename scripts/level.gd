@@ -287,13 +287,16 @@ var _pockets: Array = []      # [{x0, x1, roof, line, air, ripple}]
 ## v0.11 space (levels 36-37). ASTEROIDS = [[cx, cy, r, pull_r]]: a little round rock floating over the
 ## void (solid; you stand on its top). Its PULL catches a falling Naghi within pull_r of its top and draws
 ## him onto it (a near miss below the rim is lifted back up) (only while he is not rising and his feet are above its centre, so a jump always leaves; the rock
-## he jumped from never pulls him back). ANTIGRAV = [[x0, x1, top]]: an anti-gravity
-## beam from an emitter pad: inside it Naghi floats up to `top` and hovers there; walk out to drop.
+## he jumped from never pulls him back). ANTIGRAV = [[x0, x1, top(, period, on_s, phase)]]: an anti-gravity
+## beam from an emitter pad: inside it Naghi floats up to `top` and hovers there (he can walk and jump in it);
+## walk out to drop. A timed beam is on for on_s of each period (its last BEAM_WARN s flicker), then off.
 var ASTEROIDS: Array = []
 const ASTEROID_PULL := 4000.0
 var ANTIGRAV: Array = []
 var asteroid_catches := 0     # read by the smoke test (ticks pulled)
 var beam_ticks := 0           # read by the smoke test
+var beam_clock := 0.0
+const BEAM_WARN := 0.8
 var _asteroids: Array = []    # [{cx, cy, r, pull, body}]
 var _beams: Array = []        # [{x0, x1, top, fx}]
 var _last_rock := -1          # the asteroid Naghi last stood on (it does not pull him back)
@@ -4565,19 +4568,48 @@ func _add_beam(d: Array) -> void:
 	fx.scale_amount_max = 4.0
 	fx.color = Color(0.8, 1.0, 1.0, 0.8)
 	_world.add_child(fx)
-	_beams.append({"x0": x0, "x1": x1, "top": top, "fx": fx})
+	_beams.append({"x0": x0, "x1": x1, "top": top, "fx": fx, "beam": beam, "rim": rim,
+		"period": float(d[3]) if d.size() > 3 else 0.0, "on": float(d[4]) if d.size() > 4 else 0.0, "phase": float(d[5]) if d.size() > 5 else 0.0})
 
 
-## The beam around x (and Naghi's height), or {}.
+## "on", "warn" (flickering, still lifting) or "off" (a timed beam's rest).
+func beam_state(bm: Dictionary) -> String:
+	if float(bm.period) <= 0.0:
+		return "on"
+	var f := fposmod(beam_clock + float(bm.phase), float(bm.period))
+	if f < float(bm.on) - BEAM_WARN:
+		return "on"
+	return "warn" if f < float(bm.on) else "off"
+
+
+## Seconds a beam keeps lifting (INF for a steady one, 0 while off).
+func beam_on_left(bm: Dictionary) -> float:
+	if float(bm.period) <= 0.0:
+		return INF
+	var f := fposmod(beam_clock + float(bm.phase), float(bm.period))
+	return maxf(float(bm.on) - f, 0.0)
+
+
+## The lifting beam around x (and Naghi's height), or {}.
 func beam_at(pos: Vector2) -> Dictionary:
 	for bm in _beams:
-		if pos.x >= float(bm.x0) and pos.x <= float(bm.x1) and pos.y > float(bm.top) - 60.0:
+		if pos.x >= float(bm.x0) and pos.x <= float(bm.x1) and pos.y > float(bm.top) - 60.0 and beam_state(bm) != "off":
 			return bm
 	return {}
 
 
 func _tick_gravity_toys() -> void:
 	var pp := player.global_position
+	beam_clock += get_physics_process_delta_time()
+	var tt := Time.get_ticks_msec() / 1000.0
+	for b in _beams:   # timed beams: bright, flickering, then a dim pad
+		var st := beam_state(b)
+		var bp: Polygon2D = b.beam
+		bp.modulate.a = 1.0 if st == "on" else (0.35 + 0.65 * absf(sin(tt * 18.0)) if st == "warn" else 0.06)
+		var bf: CPUParticles2D = b.fx
+		bf.emitting = st != "off"
+		var rl: Line2D = b.rim
+		rl.default_color = Color(0.6, 1.0, 1.0) if st != "off" else Color(0.3, 0.4, 0.5)
 	var pl := Vector2.ZERO
 	if player.is_on_floor():   # the rock he stands on (or -1 on the ground) never pulls him back
 		_last_rock = -1

@@ -53,7 +53,7 @@ var swimming := false
 var pull := Vector2.ZERO
 var lift_y := INF
 const LIFT_RISE := 330.0
-const LIFT_ACCEL := 2600.0
+const LIFT_ACCEL := 4200.0
 var grav_mul := 1.0           # v0.9 world 8 (space): the level's GRAVITY_MUL (moon 0.4, Mars 0.6)
 var jump_mul := 1.0           # sqrt(JUMP_HEIGHT_MUL * grav_mul): higher, much floatier jumps
 var pit_y := 900.0            # falling below this = a pit (sea levels move it under the sea bed)
@@ -283,8 +283,11 @@ func _physics_process(delta: float) -> void:
 	velocity.y = minf(velocity.y + g * delta, MAX_FALL * (0.6 if grav_mul < 1.0 else 1.0))
 	if pull != Vector2.ZERO:   # v0.11 level 36: an asteroid's pull bends the fall toward it
 		velocity += pull * delta
-	if lift_y < INF:   # v0.11 level 37: an anti-gravity beam
-		velocity.y = move_toward(velocity.y, clampf((lift_y - global_position.y) * 4.0, -LIFT_RISE, 240.0), LIFT_ACCEL * delta)
+	if lift_y < INF:   # v0.11 level 37: an anti-gravity beam (a jump from the hover is left alone while it rises fast)
+		if velocity.y > -LIFT_RISE - 20.0:
+			velocity.y = move_toward(velocity.y, clampf((lift_y - global_position.y) * 4.0, -LIFT_RISE, 240.0), LIFT_ACCEL * delta)
+		if absf(global_position.y - lift_y) < 16.0:
+			_coyote = COYOTE_TIME   # hovering counts as standing: you can jump from it
 	if _buffer > 0.0 and _coyote > 0.0:
 		_do_jump(JUMP_VELOCITY * (1.12 if powered > 0.0 else 1.0))
 	elif _buffer > 0.0 and wall_dir != 0.0:
