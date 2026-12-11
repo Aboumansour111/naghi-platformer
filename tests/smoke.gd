@@ -2773,6 +2773,7 @@ func _level14_checks() -> void:
 	var level = await _load_level(14)
 	if level == null:
 		return
+	_stretch_checks(level, 14, 17000.0)
 	var player: CharacterBody2D = level.player
 	player.invuln = 60.0
 	_place(player, Vector2(level.BLASTERS[0][0] - 60, level.GY - 5))
