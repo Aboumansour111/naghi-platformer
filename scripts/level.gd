@@ -185,7 +185,12 @@ var _chasers: Array = []
 var STOPLIGHTS: Array = []
 const STOP_AMBER := 1.0
 const STOP_SAFE_H := 150.0
-var _stoplights: Array = []   # [{x0, x1, period, green, t, lamps, cars}]
+var _stoplights: Array = []
+## v0.11 level 30: GONDOLAS = [[x0, top0, x1, top1, secs]]: a cable-car cabin whose floor (one-way, 200 px)
+## rides a straight cable from (x0, top0) to (x1, top1) and back (0.8 s at each station). The cable is
+## drawn CABLE_H above the floor. Stations are ground or a STONE_WALL top flush with the floor.
+var GONDOLAS: Array = []
+const CABLE_H := 190.0   # [{x0, x1, period, green, t, lamps, cars}]
 ## v0.7 world 6 moves: per-level switches (older levels keep them off, so nothing changes there)
 var DASH := false
 ## v0.7: hero outfit for the level ("" = red singlet, "suit" = dark suit + yellow tie, world 6)
@@ -442,6 +447,8 @@ func _ready() -> void:
 			_chasers[-1]["state"] = "parked"
 	for sl in STOPLIGHTS:
 		_add_stoplight(sl)
+	for g in GONDOLAS:
+		_add_gondola(float(g[0]), float(g[1]), float(g[2]), float(g[3]), float(g[4]))
 	player.camera.limit_right = int(LEVEL_END)
 	player.camera.limit_top = int(CAM_TOP)
 	if not SEA.is_empty():
@@ -3346,3 +3353,58 @@ func _tick_stoplights(delta: float) -> void:
 		if st == "red" and player.invuln <= 0.0 and not finished:
 			if pp.x > float(sl.x0) - 10.0 and pp.x < float(sl.x1) + 10.0 and pp.y > GY - STOP_SAFE_H:
 				player.take_hit(float(sl.x1) + 200.0)   # knocked back toward the curb you came from... or past
+
+
+# ------------------------------------------------------------------ v0.11: cable car (level 30)
+
+func _add_gondola(x0: float, t0: float, x1: float, t1: float, secs: float) -> void:
+	var cable := Line2D.new()
+	var d := Vector2(x1 - x0, t1 - t0).normalized()
+	cable.points = PackedVector2Array([Vector2(x0, t0 - CABLE_H) - d * 160.0, Vector2(x1, t1 - CABLE_H) + d * 160.0])
+	cable.width = 4.0
+	cable.default_color = Color(0.2, 0.2, 0.22)
+	cable.z_index = 1
+	_world.add_child(cable)
+	for e in [[x0, t0], [x1, t1]]:   # pylon heads at both ends
+		var head := Polygon2D.new()
+		var ex: float = e[0]
+		var ey: float = e[1] - CABLE_H
+		var off := -d * 160.0 if e[0] == x0 else d * 160.0
+		head.polygon = PackedVector2Array([Vector2(-22, -14), Vector2(22, -14), Vector2(22, 14), Vector2(-22, 14)])
+		head.position = Vector2(ex, ey) + off
+		head.color = Color(0.85, 0.55, 0.1)
+		head.z_index = 1
+		_world.add_child(head)
+	var g := AnimatableBody2D.new()
+	g.sync_to_physics = true
+	g.position = Vector2(x0, t0)
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(200, 20)
+	cs.shape = r
+	cs.position = Vector2(0, 10)
+	cs.one_way_collision = true
+	g.add_child(cs)
+	var red := Color(0.82, 0.16, 0.14)
+	var parts := [
+		[Vector2(-104, 0), Vector2(104, 0), Vector2(104, 26), Vector2(-104, 26), red],          # floor
+		[Vector2(-104, -150), Vector2(-92, -150), Vector2(-92, 0), Vector2(-104, 0), red],     # posts
+		[Vector2(92, -150), Vector2(104, -150), Vector2(104, 0), Vector2(92, 0), red],
+		[Vector2(-112, -166), Vector2(112, -166), Vector2(104, -150), Vector2(-104, -150), Color(0.95, 0.92, 0.85)],   # roof
+		[Vector2(-4, -CABLE_H), Vector2(4, -CABLE_H), Vector2(4, -166), Vector2(-4, -166), Color(0.2, 0.2, 0.22)],      # hanger
+		[Vector2(-92, -140), Vector2(92, -140), Vector2(92, -60), Vector2(-92, -60), Color(0.7, 0.88, 1.0, 0.25)],     # glass
+	]
+	for pt in parts:
+		var poly := Polygon2D.new()
+		poly.polygon = PackedVector2Array([pt[0], pt[1], pt[2], pt[3]])
+		poly.color = pt[4]
+		g.add_child(poly)
+	g.z_index = 1
+	_world.add_child(g)
+	g.add_to_group("carts")
+	g.add_to_group("gondolas")
+	var tw := g.create_tween().set_loops().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.tween_property(g, "position", Vector2(x1, t1), secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_interval(0.8)
+	tw.tween_property(g, "position", Vector2(x0, t0), secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_interval(0.8)
