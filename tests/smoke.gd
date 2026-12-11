@@ -2668,6 +2668,10 @@ func _level5_checks() -> void:
 	# a boat moves and carries the hero
 	var boats := get_tree().get_nodes_in_group("boats")
 	_check(boats.size() == level.BOATS.size(), "boats missing")
+	for bt in boats:   # v0.11.1: a flush deck stands exactly at quay height (a deck 4 px up was walked through)
+		var dcs: CollisionShape2D = bt.get_child(0)
+		var deck_top: float = bt.global_position.y + dcs.position.y - (dcs.shape as RectangleShape2D).size.y / 2.0
+		_check(absf(deck_top - level.GY) < 0.5, "level 5: boat deck top %.1f is not at quay height" % deck_top)
 	if boats.size() > 0:
 		var b: Node2D = boats[0]
 		_place(player, b.global_position + Vector2(0, -40))

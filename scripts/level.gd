@@ -1661,7 +1661,11 @@ func _add_boat(x_from: float, x_to: float, top: float, secs: float) -> void:
 	var r := RectangleShape2D.new()
 	r.size = Vector2(200, 20)
 	cs.shape = r
-	cs.position = Vector2(0, 10)
+	# v0.11.1: a "flush" deck (top 596, 4 px over the quay) is a one-way shape a walker on the quay
+	# (feet at GY) meets from inside: stepping onto a boat still gliding in fell through it into
+	# the sea (level 11 smoke on CI). The deck you stand on now sits exactly at quay height.
+	var flush := GY - top if absf(GY - top) < 8.0 else 0.0
+	cs.position = Vector2(0, 10 + flush)
 	cs.one_way_collision = true
 	boat.add_child(cs)
 	var vis := Node2D.new()
