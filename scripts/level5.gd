@@ -31,10 +31,10 @@ func _setup() -> void:
 	# Docking further up the sand (70-80 px, as in level 22) made it WORSE here (7-10 falls).
 	BOATS = [[2250, 2680, 596, 2.2],            # sea gap 1 (400 px)
 		[6550, 7080, 596, 2.8],                 # sea gap 3 (500 px) - under the risky pier
-		[8950, 9430, 596, 2.4]]                 # sea gap 4 (450 px) - crow above
+		[8950, 9430, 596, 2.4]]                 # sea gap 4 (450 px); v0.11: its crow waits past the gap (it knocked the bot off the boat)
 	CRUMBLES = [[6690, 400], [6920, 400]]       # risky high pier over gap 3
 	PLATFORMS = [[6470, 470]]                   # step up to the risky pier
-	CROWS = [[5850, 400], [9200, 380], [10500, 400], [12100, 400]]
+	CROWS = [[5850, 400], [9750, 380], [10500, 400], [12100, 400]]
 	PILLARS = [[8300, true]]   # bounce lands before the sea gap (9000)
 	CRATES = [[10100, 1], [10196, 2], [15900, 1], [15996, 2], [16092, 3]]
 	BRICKS = [[3800, 360], [3910, 360]]
