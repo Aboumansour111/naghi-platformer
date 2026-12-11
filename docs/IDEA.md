@@ -526,3 +526,28 @@ must bring a challenge that plays differently, not just new scenery.
 - Level: bank wheel teach, two river wheels, an island double wheel under cork fire, a cracked aqueduct
   bridge (earthquake), the tall wheel to the aqueduct souvenir (Damascus booza ice cream), a ring-of-coins
   wheel, henchmen chase to the camper. 16 800 px, 96 coins, two secrets + the cistern.
+
+## v0.11: level 34 «جزر و مد قشم» (Hormozgan, 3rd) — 2026-12-11
+- Engine: TIDES — the sea surface of a bay rises and falls: high water (30% of the period), ebb (15%),
+  low water (35%; its last 2 s = "turning": the surface line flashes white and foam sprays), flood (20%).
+  SANDBARS are solid sand banks: dry paths at low water, under water at high water (swim, air bar).
+  FLOATS are log rafts riding the surface (resting on their bar at low water); the flood lifts a raft,
+  and a swimmer near the surface, up to high ledges. A wet bay wall shows the high-water weed line,
+  barnacles and a red-white tide pole when the tide is out. Currents now only push a swimmer.
+- Engine: PIPE_STYLE "lenj" — the secret-room entrance as the stern of a beached wooden lenj with a deck
+  hatch (the room is its hold).
+- Level: harmless tidal lagoon (bars or swim; a raft up to a coin ledge), a bay under a long rock arch
+  (run it at low water; at high water it floods to the roof, one air bubble), a jelly bay (jellies in the
+  channels, urchins on the bars, a surface back-current) with a raft to a dry high road of ledges, the lenj
+  hold, a short bay where the flood lifts a raft to the souvenir (a jar of mahyaveh), camper bus.
+  16 800 px, 94 coins, two secrets + the lenj hold. Background: Qeshm Valley of Stars rocks, tidal flats,
+  Hara mangroves and lenj boats.
+
+## Future worlds requested by the owner (2026-12-11) — not built yet
+- «گلستان» (Golestan forest): Naghi swings Tarzan-style on vines / ropes between the trees while escaping
+  from enemies (a chase). New mechanic: ROPE SWING — grab a rope, pendulum, release with your momentum
+  (teach it first over safe ground, then over gaps, then during the chase).
+- «خراسان شمالی» (North Khorasan): still to be designed; ideas: Bojnurd and Ashkhaneh landscapes
+  (mountain meadows, a hill-town).
+- Both join the new-worlds list after the remaining levels of priority 1, the 30% lengthening and release
+  0.11.0; the owner sees a short map first.
