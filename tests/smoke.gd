@@ -2529,6 +2529,7 @@ func _level7_checks() -> void:
 	var level = await _load_level(7)
 	if level == null:
 		return
+	_stretch_checks(level, 7, 17000.0)
 	var player: CharacterBody2D = level.player
 	await _shot("22_level7_start")
 	var boss = level.boss

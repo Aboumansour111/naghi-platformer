@@ -10,33 +10,38 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
-	LEVEL_END = 13600.0
+	LEVEL_END = 17600.0
 	FAR_BG = "res://assets/bg/bg_far_tehran.jpg"
 	MID_TINT = Color(1, 1, 1, 0)
 	START_TOAST = "مرحلهٔ ۷ — تهران، پایتخت!"
-	GROUND = [[0, 2000], [2230, 4200], [4620, 6500], [6950, 8600], [8830, 13600]]
-	AWNINGS = [[800, 470], [5300, 470]]
-	CROWS = [[1500, 400], [5000, 400], [6000, 390]]
-	ROCKS = [[3700, 3.0, 0.0], [7900, 2.8, 0.8]]
+	GROUND = [[0, 2000], [2230, 4200], [4620, 6500], [6950, 9000],
+		[9450, 10900], [11320, 12600],   # v0.11: the old Tehran streets
+		[12830, 17600]]
+	AWNINGS = [[800, 470], [5300, 470], [10400, 470]]
+	CROWS = [[1500, 400], [5000, 400], [6000, 390], [10750, 400]]
+	ROCKS = [[3700, 3.0, 0.0], [7900, 2.8, 0.8], [11900, 2.6, 0.5]]
 	CRUMBLES = [[4305, GY], [4515, GY],               # scaffolding bridge
-		[6600, 390], [6830, 390]]                     # risky high planks over the cart gap
+		[6600, 390], [6830, 390],
+		[11005, GY], [11215, GY]]                     # risky high planks over the cart gap
 	PLATFORMS = [[6420, 470], [4980, 300]]
-	CARTS = [[6400, 6930, 560, 2.0]]
+	CARTS = [[6400, 6930, 560, 2.0], [8900, 9450, 560, 2.0]]
 	TUNNELS = [[7300, 8400]]
 	TIMED = [[7350, 8350, 7.0]]
 	PILLARS = [[3100, true]]
-	CRATES = [[2600, 1], [2696, 2], [9100, 1], [9196, 2]]
+	CRATES = [[2600, 1], [2696, 2], [13100, 1], [13196, 2]]
 	BRICKS = [[5800, 519], [5910, 519], [5910, 438], [6020, 519]]
-	COIN_BRICKS = [[1250, 360, 3], [8950, 360, 3]]
-	SECRETS = [[3400, 360, 6], [12150, 360, 8]]
-	GEESE = [1700, 2900, 3550, 5500, 7550, 8100, 8950]
+	COIN_BRICKS = [[1250, 360, 3], [12950, 360, 3]]
+	SECRETS = [[3400, 360, 6], [16150, 360, 8]]
+	GEESE = [1700, 2900, 3550, 5500, 7550, 8100, 9800, 12350, 12950]
 	TEA = [Vector2(5910, 370)]
-	CHECKPOINT_X = 4800.0
-	CHECKPOINTS = [2400.0, 4800.0, 7100.0, 9450.0]
-	BOSS = [9800.0, 11300.0]
-	GOAL_X = 12900.0
-	HOUSES = [[400, 2], [11900, 1]]
-	BUSHES = [1100, 2300, 4700, 7050, 9500, 11600, 13300]
+	CHECKPOINT_X = 2300.0
+	CHECKPOINTS = [2300.0, 4800.0, 7300.0, 10050.0, 13450.0]
+	PIPES = [[11650, 4]]   # secret: an old courtyard well
+	PIPE_STYLE = "well"
+	BOSS = [13800.0, 15300.0]
+	GOAL_X = 16900.0
+	HOUSES = [[400, 2], [15900, 1]]
+	BUSHES = [1100, 2300, 4700, 7050, 13500, 15600, 17300]
 
 
 func _build_coins() -> void:
@@ -66,17 +71,22 @@ func _build_coins() -> void:
 		pts.append(Vector2(6550 + i * 120, 470))
 	for i in 6:                                   # underpass run
 		pts.append(Vector2(7450 + i * 140, GY - 60))
-	_arc(pts, 8715, GY - 170, 3, 80.0)            # gap 4
-	for x in [8950]:
+	for i in 2:                                   # v0.11: second cart
+		pts.append(Vector2(9050 + i * 150, 470))
+	for i in 2:                                   # awning column
+		pts.append(Vector2(10400, 380 - i * 80))
+	_arc(pts, 11110, GY - 150, 1, 90.0)           # scaffolding bridge 2
+	_arc(pts, 12715, GY - 170, 3, 80.0)            # gap 4
+	for x in [12950]:
 		pts.append(Vector2(x, 300))
 	for i in 4:                                   # rest before the boss
-		pts.append(Vector2(9300 + i * 70, GY - 60))
+		pts.append(Vector2(13300 + i * 70, GY - 60))
 	for i in 5:                                   # boss arena: high coins for the stomp bounces
-		pts.append(Vector2(10200 + i * 160, 220))
+		pts.append(Vector2(14200 + i * 160, 220))
 	for i in 6:                                   # victory lap
-		pts.append(Vector2(11700 + i * 70, GY - 60 - (40 if i % 2 == 0 else 0)))
+		pts.append(Vector2(15700 + i * 70, GY - 60 - (40 if i % 2 == 0 else 0)))
 	for i in 3:
-		pts.append(Vector2(12400 + i * 70, GY - 60))
+		pts.append(Vector2(16400 + i * 70, GY - 60))
 	for p in pts:
 		_add_coin(p)
 	total_coins = pts.size()
