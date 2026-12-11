@@ -89,6 +89,9 @@ var GOAL_SPRITE := "res://assets/sprites/camper.png"
 ## warp pipes [x, coins_in_room]: stand on top + press down -> a hidden cellar full of bonus
 ## coins and a cinnamon tea (+1 heart); the exit pipe there brings you back next to the pipe.
 var PIPES: Array = []
+## v0.11: how the secret-room entrance looks: "pipe" (village water main) or "well" (a stone cistern
+## well-head with a wooden windlass; the room is a cistern). Same geometry, only the look and toast.
+var PIPE_STYLE := "pipe"
 ## mountain gusts [x_from, x_to, strength_px_s (negative = against you), period_s, phase_s]:
 ## the wind blows for the first 55% of each period; streaks show it (and warn 0.6 s before).
 var WINDS: Array = []
@@ -1893,6 +1896,8 @@ func _tick_v03() -> void:
 
 
 func _pipe_visual(x: float, top: float, h: float, flip := false) -> Node2D:
+	if PIPE_STYLE == "well":
+		return _well_visual(x, top, h, flip)
 	# painted iron water main (teal-blue, a little rust), lip on top - an Iranian village pipe
 	var n := Node2D.new()
 	n.position = Vector2(x, top)
@@ -1941,6 +1946,72 @@ func _add_pipe(x: float, room: int, n_coins: int) -> void:
 	_build_room(room, n_coins, x + 180.0)
 
 
+## v0.11: a stone cistern well-head (limestone blocks, dark water hole) with a wooden windlass and a
+## bucket on a rope above it. flip = the shaft mouth in the cistern ceiling (no windlass).
+func _well_visual(x: float, top: float, h: float, flip := false) -> Node2D:
+	var n := Node2D.new()
+	n.position = Vector2(x, top)
+	n.z_index = 6
+	var stone := Color(0.84, 0.72, 0.52)
+	var body := Polygon2D.new()
+	body.polygon = PackedVector2Array([Vector2(-60, 20), Vector2(60, 20), Vector2(60, h), Vector2(-60, h)])
+	body.vertex_colors = PackedColorArray([stone.lightened(0.1), stone.darkened(0.15), stone.darkened(0.35), stone.darkened(0.1)])
+	n.add_child(body)
+	var row := 0
+	var yy := 20.0
+	while yy < h - 4.0:   # staggered block joints
+		var ln := Line2D.new()
+		ln.points = PackedVector2Array([Vector2(-60, yy), Vector2(60, yy)])
+		ln.width = 3
+		ln.default_color = stone.darkened(0.4)
+		n.add_child(ln)
+		var jx := -30.0 if row % 2 == 0 else 0.0
+		while jx < 60.0:
+			var j := Line2D.new()
+			j.points = PackedVector2Array([Vector2(jx, yy), Vector2(jx, minf(yy + 34.0, h))])
+			j.width = 3
+			j.default_color = stone.darkened(0.4)
+			n.add_child(j)
+			jx += 60.0
+		yy += 34.0
+		row += 1
+	var cap := Polygon2D.new()   # rounded capstone ring
+	cap.polygon = PackedVector2Array([Vector2(-68, 0), Vector2(68, 0), Vector2(68, 24), Vector2(-68, 24)])
+	cap.vertex_colors = PackedColorArray([stone.lightened(0.25), stone.lightened(0.05), stone.darkened(0.2), stone.lightened(0.1)])
+	n.add_child(cap)
+	var hole := Polygon2D.new()
+	hole.polygon = PackedVector2Array([Vector2(-50, 2), Vector2(50, 2), Vector2(44, 10), Vector2(-44, 10)])
+	hole.color = Color(0.04, 0.08, 0.1)
+	n.add_child(hole)
+	if not flip:
+		var frame := Node2D.new()   # windlass: two posts, a beam and a bucket on a rope (behind Naghi)
+		frame.z_index = -5
+		n.add_child(frame)
+		var wood := Color(0.45, 0.28, 0.14)
+		for px in [-58.0, 58.0]:
+			var post := Polygon2D.new()
+			post.polygon = PackedVector2Array([Vector2(px - 6, 0), Vector2(px + 6, 0), Vector2(px + 6, -230), Vector2(px - 6, -230)])
+			post.color = wood
+			frame.add_child(post)
+		var beam := Polygon2D.new()
+		beam.polygon = PackedVector2Array([Vector2(-70, -238), Vector2(70, -238), Vector2(70, -222), Vector2(-70, -222)])
+		beam.color = wood.darkened(0.2)
+		frame.add_child(beam)
+		var rope := Line2D.new()
+		rope.points = PackedVector2Array([Vector2(30, -222), Vector2(30, -150)])
+		rope.width = 3
+		rope.default_color = Color(0.75, 0.65, 0.45)
+		frame.add_child(rope)
+		var pail := Polygon2D.new()
+		pail.polygon = PackedVector2Array([Vector2(16, -150), Vector2(44, -150), Vector2(40, -118), Vector2(20, -118)])
+		pail.color = Color(0.55, 0.36, 0.2)
+		frame.add_child(pail)
+	if flip:
+		n.scale.y = -1.0
+	_world.add_child(n)
+	return n
+
+
 ## A hidden cellar right of the level (outside the camera limits until you enter it).
 func _build_room(room: int, n_coins: int, back_x: float) -> void:
 	var rx := LEVEL_END + 900.0 + room * 2600.0
@@ -1970,7 +2041,10 @@ func _build_room(room: int, n_coins: int, back_x: float) -> void:
 	_add_solid(Vector2(rx - 40, GY - 400), Vector2(80, 1200))
 	_add_solid(Vector2(rx + w + 40, GY - 400), Vector2(80, 1200))
 	_add_solid(Vector2(rx + w / 2.0, -20), Vector2(w + 200, 80))
-	_pipe_visual(rx + 160, 170, 150.0).rotation = PI   # entry pipe hangs from the ceiling
+	if PIPE_STYLE == "well":
+		_pipe_visual(rx + 160, 170, 150.0, true)   # the well shaft opens in the cistern ceiling
+	else:
+		_pipe_visual(rx + 160, 170, 150.0).rotation = PI   # entry pipe hangs from the ceiling
 	# coins: three arcs + a floor row, all bonus
 	var pts: Array[Vector2] = []
 	var per := maxi(1, n_coins / 4)
@@ -2053,7 +2127,7 @@ func enter_pipe(k: int) -> void:
 			player.camera.limit_left = int(rx - 40)
 			player.camera.limit_right = int(rx + 1560)
 			player.camera.limit_top = 0
-			hud.show_toast("زیرزمین گنج!", Color(1.0, 0.85, 0.4))
+			hud.show_toast("آب‌انبار گنج!" if PIPE_STYLE == "well" else "زیرزمین گنج!", Color(1.0, 0.85, 0.4))
 		player.reset_physics_interpolation()
 		player.snap_camera()
 		player.set_physics_process(true)
