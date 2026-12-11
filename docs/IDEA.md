@@ -601,3 +601,13 @@ must bring a challenge that plays differently, not just new scenery.
   a long dry stretch where the canteen is on a ledge and scorpions sit in the shade; souvenir (ghavoot).
   99 coins. The plain ground path always reaches water in time (smoke-tested by the numbers).
 - Every world now has at least four levels (39 levels in 9 worlds).
+
+## v0.11: the lengthening round finished — levels 1 and 13 to 28 (2026-12-11)
+- Every old level is now about 30% longer (15 000–18 500 px). The new stretch sits inside the level
+  (before the finale or the boss) and reuses that world's own idea, so teach and finale stay as they were.
+- Checkpoints every 2 500–3 500 px; coins still 75–100; best times are kept (DAILY_PAR raised instead).
+- No green pipes left: the secret room's entrance matches its world (village/road/Turkey/Syria/
+  Azerbaijan/Khuzestan = a stone well, Hormozgan = a beached lenj, space = a half-buried capsule hatch,
+  Kerman = a qanat shaft mouth). Levels 18, 20–28 got a secret room for the first time.
+- Level 1 now has its own script (scripts/level1.gd, a copy of the old level.gd defaults) and its two
+  secret blocks.
