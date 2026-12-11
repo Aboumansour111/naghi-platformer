@@ -1076,6 +1076,7 @@ func _level27_checks() -> void:
 	var level = await _load_level(27)
 	if level == null:
 		return
+	_stretch_checks(level, 27, 16000.0)
 	var player: CharacterBody2D = level.player
 	await _shot("91_level27_start")
 	# standing in quicksand: slow, sinking, swallowed after QUICKSAND_TIME (one heart)
@@ -1116,7 +1117,7 @@ func _level27_checks() -> void:
 	# the sand storm: sight circle fades in inside the storm
 	player.hearts = 3
 	level.hud.set_hearts(3)
-	_place(player, Vector2(8800, level.GY - 5))
+	_place(player, Vector2(float(level.FOG[0][0]) + 1100.0, level.GY - 5))
 	for _f in 72:
 		player.invuln = 5.0
 		await get_tree().physics_frame
