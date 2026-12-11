@@ -12,38 +12,45 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
-	LEVEL_END = 13000.0
+	LEVEL_END = 16900.0
 	FAR_BG = "res://assets/bg/bg_far_caspian.jpg"
 	MID_TINT = Color(1, 1, 1, 0)           # open sea: no hills layer
 	START_TOAST = "مرحلهٔ ۵ — ساحل خزر"
 	PIT_WATER = true
-	GROUND = [[0, 2300], [2700, 4600], [4830, 6600], [7100, 9000], [9450, 11000], [11230, 13000]]
+	GROUND = [[0, 2300], [2700, 4600], [4830, 6600], [7100, 9000], [9450, 11300],
+		[11750, 13100], [13550, 14900],   # v0.11: the fishing coves
+		[15130, 16900]]
 	WAVES = [[900, 1800, 4.0, 0.6],             # teach: slow, alone
 		[3000, 4300, 3.4, 0.0],                 # test: with geese
 		[5250, 6350, 3.0, 1.0],
 		[7500, 8800, 2.8, 0.4],
-		[11500, 12100, 2.6, 0.2]]               # finale
+		[11950, 12350, 3.0, 0.5],               # v0.11: cove wave between the boats
+		[15400, 16000, 2.6, 0.2]]               # finale
 	# v0.7.1: boats 3 and 4 sail slower (2.4 -> 2.8 s, 2.0 -> 2.4 s): a boat that is just leaving
 	# stays in reach longer, so boarding late drops you in the sea less (local bot 5 -> 3 falls).
 	# Docking further up the sand (70-80 px, as in level 22) made it WORSE here (7-10 falls).
 	BOATS = [[2250, 2680, 596, 2.2],            # sea gap 1 (400 px)
 		[6550, 7080, 596, 2.8],                 # sea gap 3 (500 px) - under the risky pier
-		[8950, 9430, 596, 2.4]]                 # sea gap 4 (450 px) - crow above
+		[8950, 9430, 596, 2.4],                 # sea gap 4 (450 px) - crow above
+		[11250, 11730, 596, 2.4],               # v0.11: cove gap 1
+		[13050, 13530, 596, 2.4]]               # v0.11: cove gap 2
 	CRUMBLES = [[6690, 400], [6920, 400]]       # risky high pier over gap 3
 	PLATFORMS = [[6470, 470]]                   # step up to the risky pier
-	CROWS = [[5850, 400], [9200, 380], [10500, 400]]
+	CROWS = [[5850, 400], [9200, 380], [10500, 400], [12100, 400]]
 	PILLARS = [[8300, true]]   # bounce lands before the sea gap (9000)
-	CRATES = [[10100, 1], [10196, 2], [12000, 1], [12096, 2], [12192, 3]]
+	CRATES = [[10100, 1], [10196, 2], [15900, 1], [15996, 2], [16092, 3]]
 	BRICKS = [[3800, 360], [3910, 360]]
 	COIN_BRICKS = [[1300, 360, 2], [7950, 360, 4]]
 	SECRETS = [[3600, 360, 6], [10600, 360, 8]]
-	GEESE = [3300, 4000, 5500, 7800, 8650, 9800, 10450, 11700]
+	GEESE = [3300, 4000, 5500, 7800, 8650, 9800, 10450, 11950, 13800, 15600]
 	TEA = [Vector2(7950, 290)]
-	CHECKPOINT_X = 5000.0
-	CHECKPOINTS = [2850.0, 5000.0, 7300.0, 9650.0]
-	GOAL_X = 12600.0
+	CHECKPOINT_X = 2200.0
+	CHECKPOINTS = [2200.0, 4900.0, 7400.0, 9900.0, 12600.0, 15300.0]
+	PIPES = [[13950, 4]]   # secret: a fisherman's well
+	PIPE_STYLE = "well"
+	GOAL_X = 16500.0
 	HOUSES = [[300, 1]]
-	BUSHES = [1900, 4500, 6400, 9200, 10900, 12900]
+	BUSHES = [1900, 4500, 6400, 9200, 14800, 16800]
 
 
 func _build_coins() -> void:
@@ -79,12 +86,16 @@ func _build_coins() -> void:
 		pts.append(Vector2(9600 + i * 70, GY - 60))
 	for c in [[10100, 1], [10196, 2]]:
 		pts.append(Vector2(c[0], GY - 96 * c[1] - 60))
-	_arc(pts, 11115, GY - 170, 3, 80.0)           # gap 5 (jump)
-	_arc(pts, 11800, GY - 200, 3, 70.0)
+	for i in 2:                                   # v0.11: cove boats
+		pts.append(Vector2(11400 + i * 150, 470))
+	for i in 2:
+		pts.append(Vector2(13180 + i * 150, 470))
+	_arc(pts, 15015, GY - 170, 3, 80.0)           # gap 5 (jump)
+	_arc(pts, 15700, GY - 200, 3, 70.0)
 	for i in 3:                                   # pier climb
-		pts.append(Vector2(12000 + i * 96, GY - 96 * (i + 1) - 60))
-	pts.append(Vector2(12320, 200))
-	pts.append(Vector2(12400, 270))
+		pts.append(Vector2(15900 + i * 96, GY - 96 * (i + 1) - 60))
+	pts.append(Vector2(16220, 200))
+	pts.append(Vector2(16300, 270))
 	for p in pts:
 		_add_coin(p)
 	total_coins = pts.size()
