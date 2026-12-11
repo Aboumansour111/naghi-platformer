@@ -190,7 +190,12 @@ var _stoplights: Array = []
 ## rides a straight cable from (x0, top0) to (x1, top1) and back (0.8 s at each station). The cable is
 ## drawn CABLE_H above the floor. Stations are ground or a STONE_WALL top flush with the floor.
 var GONDOLAS: Array = []
-const CABLE_H := 190.0   # [{x0, x1, period, green, t, lamps, cars}]
+const CABLE_H := 190.0
+## v0.11 level 31: SLIDES = [[x0, top0, x1, top1]]: a wet travertine slope (solid) from (x0, top0) down to
+## (x1, top1). On it there is almost no grip and the water pushes Naghi downhill at SLIDE_PUSH px/s:
+## you cannot stop, only jump. At the bottom you keep the speed for a long jump.
+var SLIDES: Array = []
+const SLIDE_PUSH := 560.0   # [{x0, x1, period, green, t, lamps, cars}]
 ## v0.7 world 6 moves: per-level switches (older levels keep them off, so nothing changes there)
 var DASH := false
 ## v0.7: hero outfit for the level ("" = red singlet, "suit" = dark suit + yellow tie, world 6)
@@ -447,6 +452,8 @@ func _ready() -> void:
 			_chasers[-1]["state"] = "parked"
 	for sl in STOPLIGHTS:
 		_add_stoplight(sl)
+	for sd in SLIDES:
+		_add_slide(float(sd[0]), float(sd[1]), float(sd[2]), float(sd[3]))
 	for g in GONDOLAS:
 		_add_gondola(float(g[0]), float(g[1]), float(g[2]), float(g[3]), float(g[4]))
 	player.camera.limit_right = int(LEVEL_END)
@@ -1838,6 +1845,11 @@ func _tick_v03() -> void:
 		for ic in ICE:
 			if player.global_position.x >= ic[0] and player.global_position.x <= ic[1]:
 				g = ICE_GRIP
+		if not SLIDES.is_empty():
+			var sd := slide_at(player.global_position.x)
+			if not sd.is_empty() and player.global_position.y < slide_top(sd, player.global_position.x) + 12.0:
+				g = ICE_GRIP
+				player.wind = SLIDE_PUSH
 	player.grip = g
 	# pipes
 	var on_pipe := -1
@@ -3408,3 +3420,43 @@ func _add_gondola(x0: float, t0: float, x1: float, t1: float, secs: float) -> vo
 	tw.tween_interval(0.8)
 	tw.tween_property(g, "position", Vector2(x0, t0), secs).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_interval(0.8)
+
+
+# ------------------------------------------------------------------ v0.11: travertine slides (level 31)
+
+func slide_at(x: float) -> Array:
+	for sd in SLIDES:
+		if x >= float(sd[0]) and x <= float(sd[2]):
+			return sd
+	return []
+
+
+func slide_top(sd: Array, x: float) -> float:
+	return lerpf(float(sd[1]), float(sd[3]), (x - float(sd[0])) / (float(sd[2]) - float(sd[0])))
+
+
+func _add_slide(x0: float, t0: float, x1: float, t1: float) -> void:
+	var body := StaticBody2D.new()
+	var cp := CollisionPolygon2D.new()
+	cp.polygon = PackedVector2Array([Vector2(x0, t0), Vector2(x1, t1), Vector2(x1, GY + 60), Vector2(x0, GY + 60)])
+	body.add_child(cp)
+	_world.add_child(body)
+	var rock := Polygon2D.new()
+	rock.polygon = cp.polygon
+	rock.color = Color(0.96, 0.95, 0.9)
+	rock.z_index = 1
+	_world.add_child(rock)
+	for k in 3:   # soft cream bands on the terrace face
+		var band := Line2D.new()
+		var dy := 60.0 + k * 70.0
+		band.points = PackedVector2Array([Vector2(x0 + 10, minf(t0 + dy, GY)), Vector2(x1 - 10, minf(t1 + dy, GY + 40))])
+		band.width = 6.0
+		band.default_color = Color(0.88, 0.84, 0.74)
+		band.z_index = 1
+		_world.add_child(band)
+	var water := Line2D.new()
+	water.points = PackedVector2Array([Vector2(x0, t0 + 3), Vector2(x1, t1 + 3)])
+	water.width = 8.0
+	water.default_color = Color(0.45, 0.82, 0.95, 0.85)
+	water.z_index = 1
+	_world.add_child(water)
