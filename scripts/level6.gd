@@ -11,35 +11,40 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
-	LEVEL_END = 13000.0
+	LEVEL_END = 16900.0
 	FAR_BG = "res://assets/bg/bg_far_chalus.jpg"
 	MID_TINT = Color(0.45, 0.55, 0.75, 0.9)
 	START_TOAST = "مرحلهٔ ۶ — جادهٔ چالوس، شب"
 	NIGHT = true
-	GROUND = [[0, 2400], [2630, 4800], [5040, 7000], [7230, 9200], [9640, 11500], [11730, 13000]]
+	GROUND = [[0, 2400], [2630, 4800], [5040, 7000], [7230, 9200], [9640, 11800],
+		[12030, 13400], [13650, 15400],   # v0.11: the cliff road
+		[15630, 16900]]
 	ROCKS = [[1250, 3.4, 0.6],                          # teach
 		[3300, 3.0, 0.0], [3750, 3.0, 1.5],              # test: out of phase
 		[6400, 2.8, 0.0], [7700, 2.8, 1.4],              # tunnel
-		[10700, 2.6, 0.3]]                               # finale
+		[10700, 2.6, 0.3],
+		[12500, 2.8, 0.2], [12900, 2.8, 1.4], [14300, 2.6, 0.7]]   # v0.11: the cliff road                               # finale
 	TUNNELS = [[5600, 8650]]
 	TIMED = [[5650, 8600, 16.0]]
 	BOATS = [[9130, 9620, 596, 2.0]]   # river ferry, deck flush with the road
 	CRUMBLES = [[9300, 390], [9520, 390]]               # risky high planks above the cart
 	PLATFORMS = [[9050, 470]]
-	CROWS = [[4300, 400], [10200, 400]]
+	CROWS = [[4300, 400], [10200, 400], [13000, 400]]
 	PILLARS = [[2950, true]]   # bounce lands between the two rocks, not in pit 1
 	CRATES = [[4100, 1], [4196, 2], [8300, 1],
-		[12000, 1], [12096, 2], [12192, 3], [12288, 4]]
+		[15900, 1], [15996, 2], [16092, 3], [16188, 4]]
 	BRICKS = [[1700, 370], [1810, 370]]
 	COIN_BRICKS = [[1755, 150, 3], [10950, 360, 4]]
 	SECRETS = [[3550, 360, 6], [11200, 360, 8]]
-	GEESE = [3500, 4500, 5400, 6000, 6900, 7400, 8000, 9900, 10400, 11300, 12600]
+	GEESE = [3500, 4500, 5400, 6000, 6900, 7400, 8000, 9900, 10400, 11300, 12300, 13950, 16500]
 	TEA = [Vector2(3250, 110)]
-	CHECKPOINT_X = 5250.0
-	CHECKPOINTS = [2800.0, 5250.0, 8800.0, 9800.0]
-	GOAL_X = 12700.0
+	CHECKPOINT_X = 2700.0
+	CHECKPOINTS = [2700.0, 5250.0, 8700.0, 11600.0, 14150.0]
+	PIPES = [[14750, 4]]   # secret: a roadside stone well
+	PIPE_STYLE = "well"
+	GOAL_X = 16600.0
 	HOUSES = [[700, 2]]
-	BUSHES = [300, 1500, 2500, 3100, 4700, 5200, 8800, 9700, 10800, 11800]
+	BUSHES = [300, 1500, 2500, 3100, 4700, 5200, 8800, 9700, 10800, 15700]
 
 
 func _build_coins() -> void:
@@ -76,11 +81,13 @@ func _build_coins() -> void:
 		pts.append(Vector2(9250 + i * 120, 470))
 	for i in 4:
 		pts.append(Vector2(9900 + i * 70, GY - 60))
-	_arc(pts, 11615, GY - 170, 3, 80.0)           # pit 5
+	_arc(pts, 11915, GY - 170, 2, 80.0)           # v0.11: cliff road pits
+	_arc(pts, 13525, GY - 170, 2, 80.0)
+	_arc(pts, 15515, GY - 170, 3, 80.0)           # pit 5
 	for i in 4:                                   # climb
-		pts.append(Vector2(12000 + i * 96, GY - 96 * (i + 1) - 60))
-	pts.append(Vector2(12400, 160))
-	pts.append(Vector2(12480, 230))
+		pts.append(Vector2(15900 + i * 96, GY - 96 * (i + 1) - 60))
+	pts.append(Vector2(16300, 160))
+	pts.append(Vector2(16380, 230))
 	for p in pts:
 		_add_coin(p)
 	total_coins = pts.size()
