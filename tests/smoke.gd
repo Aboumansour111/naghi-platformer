@@ -1121,6 +1121,17 @@ func _level27_checks() -> void:
 	_stretch_checks(level, 27, 16000.0)
 	var player: CharacterBody2D = level.player
 	await _shot("91_level27_start")
+	# v0.12 fix: the tall kalut at 7100 is passed from the ground with plain full jumps (step first)
+	_place(player, Vector2(6900, level.GY - 5))
+	await _wait(0.3)
+	var hops := 0
+	while player.global_position.x < 7260.0 and hops < 4:
+		hops += 1
+		var hr: Array = await _hop_right(player)
+		print("LEVEL27 kalut hop ", hops, ": ", hr)
+		await _wait(0.1)   # let go of jump for a moment (a new press is needed for the next jump)
+	print("LEVEL27 tall kalut: x=", int(player.global_position.x), " after ", hops, " jumps")
+	_check(player.global_position.x > 7260.0 and hops <= 3, "level 27: cannot jump over the tall kalut at 7100 (x=%d)" % int(player.global_position.x))
 	# standing in quicksand: slow, sinking, swallowed after QUICKSAND_TIME (one heart)
 	var q: Array = level.QUICKSAND[0]
 	_place(player, Vector2((float(q[0]) + float(q[1])) / 2.0, level.GY - 5))
@@ -2048,7 +2059,37 @@ func _skin_boss_checks(level: Node, player: CharacterBody2D, n: int, skin: Strin
 	player.invuln = 0.0
 
 
+## A full jump lifts Naghi's feet ~259 px (1150^2 / 2 / 2550). No wall or crate stack may rise more
+## than JUMP_CLEAR above the floor in front of it (the ground or the step touching it on the left),
+## unless the level gives a way up there: wall jumps, a geyser just before it, or a gondola station on it.
+const JUMP_CLEAR := 235.0
+func _walls_jumpable(level: Node, n: int) -> void:
+	var obs: Array = []
+	for w in level.STONE_WALLS:
+		obs.append([float(w[0]), float(w[1]), float(w[2])])
+	for c in level.CRATES:
+		obs.append([float(c[0]) - 48.0, float(c[0]) + 48.0, level.GY - 96.0 * float(c[1])])
+	for o in obs:
+		var floor_y: float = level.GY
+		for p in obs:
+			if absf(float(p[1]) - float(o[0])) < 6.0 and float(p[2]) > float(o[2]):
+				floor_y = minf(floor_y, float(p[2]))
+		var rise: float = floor_y - float(o[2])
+		if rise <= JUMP_CLEAR:
+			continue
+		var helped: bool = level.WALL_JUMP
+		for g in level.GEYSERS:
+			if float(g[0]) < float(o[0]) and float(g[0]) > float(o[0]) - 300.0:
+				helped = true
+		for g in level.GONDOLAS:
+			for st in [[g[0], g[1]], [g[2], g[3]]]:
+				if absf(float(st[1]) - float(o[2])) < 1.0 and float(st[0]) > float(o[0]) - 130.0 and float(st[0]) < float(o[1]) + 130.0:
+					helped = true
+		_check(helped, "level %d: wall/crates at x=%d rise %d px, more than a jump clears and nothing helps up" % [n, int(o[0]), int(rise)])
+
+
 func _stretch_checks(level: Node, n: int, min_end: float) -> void:
+	_walls_jumpable(level, n)
 	_check(level.LEVEL_END >= min_end, "level %d not lengthened: %d" % [n, int(level.LEVEL_END)])
 	var prev := 0.0
 	for cx in level.CHECKPOINTS:

@@ -24,9 +24,11 @@ func _setup() -> void:
 	ALIEN_TEX = "res://assets/sprites/scorpion.png"
 	ALIEN_HOP = false
 	ALIEN_STOMP = false
-	ALIENS = [[1850, 1550, 2200], [4250, 3950, 4600], [6550, 6250, 6950], [7750, 7450, 8000], [10450, 10150, 10800], [13050, 12750, 13400], [15450, 15200, 15800]]
+	ALIENS = [[1850, 1550, 2200], [4250, 3950, 4600], [6550, 6250, 6880], [7750, 7450, 8000], [10450, 10150, 10800], [13050, 12750, 13400], [15450, 15200, 15800]]
 	WALL_TEX = "res://assets/sprites/stone_block.png"
-	STONE_WALLS = [[3750, 3850, 408], [7100, 7200, 312], [8800, 8900, 408]]
+	# v0.12 fix (phone report): the tall kalut at 7100 (288 px) was higher than a full jump (~259 px) and
+	# only the bot got over it; a low kalut step (144 px) in front of it makes it two easy jumps
+	STONE_WALLS = [[3750, 3850, 408], [7000, 7100, 456], [7100, 7200, 312], [8800, 8900, 408]]
 	WINDS = [[11500, 13550, -150.0, 5.0, 0.0]]
 	FOG = [[11500, 13550]]
 	GEESE = []
