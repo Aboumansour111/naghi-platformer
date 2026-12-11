@@ -517,3 +517,12 @@ must bring a challenge that plays differently, not just new scenery.
 - Play order is now a list (`Game.PLAY_ORDER`, display position -> level id); new levels take ids 29+ and slot into their world. Saves store the set of open ids (old numeric saves migrate with nothing lost).
 - Level 29 "Manjil" (road world, 4th): stoplight crossings (green / amber / red cross traffic), footbridges over the short greens, Manjil wind, a runaway truck chase; souvenir Rudbar olives; background: Manjil wind farm and the Sefidrud dam.
 - Owner: all levels ~30% longer; bonus rooms keep one concept but their entrance fits the world (well, cave, qanat, hatch, tent) instead of always a pipe; new worlds may bring rides (plane, motorbike, camel) and new enemies (desert bandits).
+
+## v0.11: level 33 «نواعیر حماه» (Syria, 4th) — 2026-12-11
+- Engine: WHEELS water wheels (Hama norias): buckets orbit clockwise and stay level (one-way floors); ride
+  up the left side, over the top, step off on the far bank before the bucket dips back into the river
+  (a dunk = a fall). A wheel on the bank (ground under it) is the safe teacher; a tall one lifts you to a ledge.
+- Engine: PIPE_STYLE "well" — the secret-room entrance as a stone cistern well with a windlass (same rooms).
+- Level: bank wheel teach, two river wheels, an island double wheel under cork fire, a cracked aqueduct
+  bridge (earthquake), the tall wheel to the aqueduct souvenir (Damascus booza ice cream), a ring-of-coins
+  wheel, henchmen chase to the camper. 16 800 px, 96 coins, two secrets + the cistern.
