@@ -12,12 +12,13 @@ signal defeated
 ## v0.7: level 22 reuses this boss as «گاومیش اروند» (the Arvand water buffalo) with skin "buffalo"
 var skin := "ram"
 var coat := Color(0.92, 0.86, 0.8)
-## v0.11.1: the toasts per skin: [wake, first hit, second hit, gives up]. A skin not listed (ram,
-## buffalo) keeps the ram's lines.
+## v0.11.1: the toasts per skin: [wake, first hit, second hit, gives up]. A skin not listed keeps
+## the ram's lines.
 const LINES := {
 	"ram": ["قوچ پیر قلعه! سه بار بپر رو سرش", "ایشه! شاخش گیج رفت", "دو تا! رو به رشدی؟", "مگه داریم؟! قوچ پیر قهر کرد و رفت بالای کوه"],
 	"crab": ["خرچنگ گندهٔ هرمز! سه بار بپر رو لاکش", "ایشه! چنگالش گیج رفت", "دو تا! رو به رشدی؟", "مگه داریم؟! خرچنگ قهر کرد و رفت تو دریا"],
 	"camel": ["شتر قهرو! سه بار بپر رو کوهانش", "ایشه! شتره گیج رفت", "دو تا! رو به رشدی؟", "مگه داریم؟! شتر قهر کرد و رفت تو کویر"],
+	"buffalo": ["گاومیش اروند! سه بار بپر رو کله‌ش", "ایشه! گاومیشه گیج رفت", "دو تا! گِلی شد، رو به رشدی؟", "مگه داریم؟! گاومیش قهر کرد و رفت تو نیزار"],
 	"rover": ["ماه‌نورد بداخلاق! سه بار بپر رو کله‌ش", "ایشه! چراغاش گیج رفت", "دو تا! رو به رشدی؟", "مگه داریم؟! ماه‌نورد قهر کرد و رفت پشت سیاره"],
 }
 

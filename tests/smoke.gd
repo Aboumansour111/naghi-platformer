@@ -823,7 +823,9 @@ func _level22_checks() -> void:
 		_check(level.souvenir_got and Game.souvenirs.has(22), "souvenir 22 not collected")
 	var boss = level.boss
 	_check(boss != null and boss.skin == "buffalo", "buffalo boss missing")
-	if boss:
+	if boss:   # v0.11.1: the buffalo speaks its own lines, not the ram's
+		for li in 4:
+			_check(boss._line(li) == boss.LINES["buffalo"][li] and boss._line(li) != boss.LINES["ram"][li], "level 22: buffalo line %d is the ram's" % li)
 		_place(player, Vector2(level.BOSS[0] + 100, level.GY - 5))
 		var saw_tele := false
 		var t := 0.0
