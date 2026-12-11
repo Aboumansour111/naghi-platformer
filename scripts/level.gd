@@ -167,6 +167,8 @@ var FLARES: Array = []
 const FLARE_WARN := 0.8
 const FLARE_BURN := 0.9
 var _flares: Array = []
+## v0.11: a chaser may be [start_x, "truck", trigger_x, stop_x]: it waits parked at start_x until Naghi
+## passes trigger_x, then chases; at stop_x it brakes and parks for good (level 29).
 ## CHASERS = [[start_x, kind("goose"|"ram")]]: they run after Naghi at CHASER_SPEED (the donkey
 ## runs 390); a bump hurts. After a respawn they restart CHASER_GAP px behind him.
 var CHASERS: Array = []
@@ -177,6 +179,13 @@ const CHASER_SLOWER := 50.0
 const CHASER_SPEED := 390.0 - CHASER_SLOWER   # = 340; 390 is player.RUN_SPEED
 const CHASER_GAP := 520.0
 var _chasers: Array = []
+## v0.11 level 29: STOPLIGHTS = [[x0, x1, period_s, green_s, phase_s]]: a road crossing. Green = safe to walk;
+## then STOP_AMBER s of amber (warning); then red: cross traffic streams through [x0, x1] and hits Naghi
+## on the road (y > GY - STOP_SAFE_H). A footbridge (PLATFORMS) above it is always safe.
+var STOPLIGHTS: Array = []
+const STOP_AMBER := 1.0
+const STOP_SAFE_H := 150.0
+var _stoplights: Array = []   # [{x0, x1, period, green, t, lamps, cars}]
 ## v0.7 world 6 moves: per-level switches (older levels keep them off, so nothing changes there)
 var DASH := false
 ## v0.7: hero outfit for the level ("" = red singlet, "suit" = dark suit + yellow tie, world 6)
@@ -427,6 +436,12 @@ func _ready() -> void:
 		player.set_mount(true)
 	for c in CHASERS:
 		_add_chaser(float(c[0]), str(c[1]))
+		if c.size() >= 4:
+			_chasers[-1]["trigger"] = float(c[2])
+			_chasers[-1]["stop"] = float(c[3])
+			_chasers[-1]["state"] = "parked"
+	for sl in STOPLIGHTS:
+		_add_stoplight(sl)
 	player.camera.limit_right = int(LEVEL_END)
 	player.camera.limit_top = int(CAM_TOP)
 	if not SEA.is_empty():
@@ -1146,6 +1161,8 @@ func _physics_process(_delta: float) -> void:
 		_combo = 0
 	if not _flares.is_empty() or not _chasers.is_empty():
 		_tick_v07(_delta)
+	if not _stoplights.is_empty():
+		_tick_stoplights(_delta)
 	for hi in HINTS.size():
 		if not _hints_done.has(hi) and player.global_position.x >= float(HINTS[hi][0]):
 			_hints_done[hi] = true
@@ -2612,9 +2629,9 @@ func flare_state(f: Dictionary) -> String:
 func _add_chaser(x: float, kind: String) -> void:
 	var c := Sprite2D.new()
 	c.name = "Chaser"
-	c.texture = load("res://assets/sprites/goose_walk1.png" if kind == "goose" else "res://assets/sprites/ram_walk.png")
-	c.scale = Vector2(0.9, 0.9) if kind == "goose" else Vector2(0.8, 0.8)
-	c.flip_h = kind == "goose"
+	c.texture = load("res://assets/sprites/goose_walk1.png" if kind == "goose" else ("res://assets/sprites/truck.png" if kind == "truck" else "res://assets/sprites/ram_walk.png"))
+	c.scale = Vector2(0.9, 0.9) if kind == "goose" else (Vector2(1.0, 1.0) if kind == "truck" else Vector2(0.8, 0.8))
+	c.flip_h = kind == "goose" or kind == "truck"   # truck.png faces left like the traffic cars
 	c.position = Vector2(x, GY - c.texture.get_height() * c.scale.y * 0.5)
 	c.z_index = 2
 	c.add_to_group("chasers")
@@ -2638,6 +2655,22 @@ func _tick_v07(delta: float) -> void:
 		var n: Sprite2D = c.node
 		if finished:
 			continue
+		if c.has("state"):
+			if c.state == "parked":
+				n.visible = false
+				if pp.x < float(c.trigger):
+					continue
+				c.state = "chase"
+				n.visible = true
+				n.global_position.x = minf(n.global_position.x, pp.x - CHASER_GAP)
+				Game.play_sfx("hurt")   # the horn (no new sound file yet)
+				if hud:
+					hud.show_toast("کامیون! فرار کن!", Color(1.0, 0.5, 0.3))
+			if c.state == "done":
+				continue
+			if n.global_position.x >= float(c.stop) or pp.x >= float(c.stop) + 300.0:
+				c.state = "done"
+				continue
 		if n.global_position.x > pp.x + 250.0:   # Naghi respawned behind them: start again behind him
 			n.global_position.x = pp.x - CHASER_GAP
 		if n.global_position.x < pp.x - CHASER_GAP - 200.0:
@@ -2652,6 +2685,13 @@ func _tick_v07(delta: float) -> void:
 func reset_chasers() -> void:
 	var k := 0
 	for c in _chasers:
+		if c.has("state"):
+			if c.state == "done":
+				continue
+			if player.global_position.x < float(c.trigger):
+				c.state = "parked"
+				c.node.global_position.x = float(c.trigger) - CHASER_GAP
+				continue
 		c.node.global_position.x = player.global_position.x - CHASER_GAP - k * 90.0
 		k += 1
 
@@ -3223,3 +3263,86 @@ func _tick_desert(delta: float) -> void:
 		_fog.visible = _fog_a > 0.01
 		var sp := player.get_global_transform_with_canvas().origin + Vector2(0, -90)
 		_fog.position = sp - _fog.size / 2.0
+
+
+# ------------------------------------------------------------------ v0.11: stoplights (level 29)
+
+## state of a crossing at its own clock: "green", "amber" or "red"
+func stop_state(sl: Dictionary) -> String:
+	var u := fmod(float(sl.t), float(sl.period))
+	if u < float(sl.green):
+		return "green"
+	if u < float(sl.green) + STOP_AMBER:
+		return "amber"
+	return "red"
+
+
+func _add_stoplight(d: Array) -> void:
+	var x0 := float(d[0])
+	var x1 := float(d[1])
+	var root := Node2D.new()
+	root.position = Vector2(x0 - 50.0, GY)
+	root.z_index = 1
+	var pole := Polygon2D.new()
+	pole.polygon = PackedVector2Array([Vector2(-6, 0), Vector2(6, 0), Vector2(6, -250), Vector2(-6, -250)])
+	pole.color = Color(0.25, 0.27, 0.3)
+	root.add_child(pole)
+	var box := Polygon2D.new()
+	box.polygon = PackedVector2Array([Vector2(-26, -360), Vector2(26, -360), Vector2(26, -236), Vector2(-26, -236)])
+	box.color = Color(0.12, 0.13, 0.15)
+	root.add_child(box)
+	var lamps: Array = []
+	var cols := [Color(1, 0.2, 0.15), Color(1, 0.75, 0.1), Color(0.2, 0.95, 0.35)]
+	for i in 3:
+		var l := Polygon2D.new()
+		var pts := PackedVector2Array()
+		for k in 16:
+			pts.append(Vector2(cos(k * TAU / 16), sin(k * TAU / 16)) * 15)
+		l.polygon = pts
+		l.color = cols[i]
+		l.position = Vector2(0, -340 + i * 40)
+		root.add_child(l)
+		lamps.append(l)
+	# zebra stripes on the crossing
+	var zx := x0
+	while zx < x1 - 20.0:
+		var z := Polygon2D.new()
+		z.polygon = PackedVector2Array([Vector2(zx, GY - 4), Vector2(zx + 36, GY - 4), Vector2(zx + 36, GY + 6), Vector2(zx, GY + 6)])
+		z.color = Color(1, 1, 1, 0.8)
+		z.z_index = 1
+		_world.add_child(z)
+		zx += 72.0
+	_world.add_child(root)
+	var cars: Array = []
+	for i in 2:
+		var car := Sprite2D.new()
+		car.texture = load("res://assets/sprites/goal_pars.png" if i == 0 else "res://assets/sprites/truck.png")
+		car.position = Vector2(x1, GY - car.texture.get_height() / 2.0 + 6.0)
+		car.z_index = 3
+		car.visible = false
+		_world.add_child(car)
+		cars.append(car)
+	root.add_to_group("stoplights")
+	_stoplights.append({"x0": x0, "x1": x1, "period": float(d[2]), "green": float(d[3]), "t": float(d[4]), "lamps": lamps, "cars": cars})
+
+
+func _tick_stoplights(delta: float) -> void:
+	var pp := player.global_position
+	for sl in _stoplights:
+		sl.t = float(sl.t) + delta
+		var st := stop_state(sl)
+		var on: int = {"red": 0, "amber": 1, "green": 2}[st]
+		for i in 3:
+			sl.lamps[i].modulate = Color(1, 1, 1, 1) if i == on else Color(0.25, 0.25, 0.25, 1)
+		if st == "amber":
+			sl.lamps[1].modulate.a = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.03)
+		var red_t := fmod(float(sl.t), float(sl.period)) - float(sl.green) - STOP_AMBER
+		var w := float(sl.x1) - float(sl.x0) + 400.0
+		for i in sl.cars.size():
+			var car: Sprite2D = sl.cars[i]
+			car.visible = st == "red"
+			if car.visible:
+				car.position.x = float(sl.x1) + 200.0 - fmod(red_t * 1100.0 + i * w * 0.5, w)
+		if st == "red" and player.invuln <= 0.0 and not finished:
+			if pp.x > float(sl.x0) - 10.0 and pp.x < float(sl.x1) + 10.0 and pp.y > GY - STOP_SAFE_H:
+				player.take_hit(float(sl.x1) + 200.0)   # knocked back toward the curb you came from... or past
