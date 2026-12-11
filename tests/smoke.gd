@@ -2376,6 +2376,7 @@ func _level4_checks() -> void:
 	var level = await _load_level(4)
 	if level == null:
 		return
+	_stretch_checks(level, 4, 16000.0)
 	var player: CharacterBody2D = level.player
 	await _shot("14_level4_start")
 	var crows := get_tree().get_nodes_in_group("crows")
