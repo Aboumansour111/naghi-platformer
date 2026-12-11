@@ -1062,6 +1062,7 @@ func _level26_checks() -> void:
 	var level = await _load_level(26)
 	if level == null:
 		return
+	_stretch_checks(level, 26, 16000.0)
 	var player: CharacterBody2D = level.player
 	await _shot("87_level26_start")
 	await _space_checks(level, player, 26, 1.25)
