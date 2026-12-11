@@ -524,6 +524,7 @@ func _level3_checks() -> void:
 	if player == null:
 		return
 	print("LEVEL3 coins total=", level.total_coins, " geese=", level.GEESE.size())
+	_stretch_checks(level, 3, 16000.0)
 	_check(level.total_coins >= 80, "level 3 too few coins: %d" % level.total_coins)
 	await _shot("11_level3_start")
 	# awning spring: drop onto the first awning, must launch far higher than a normal jump
