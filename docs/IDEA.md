@@ -586,3 +586,18 @@ must bring a challenge that plays differently, not just new scenery.
   two timed beams with an island between (go when one has just come on), a long beam with the souvenir
   (astronaut ice cream) one jump above the hover, the capsule hatch, camper. Background: orbit over the
   Earth with the space station. The space world now has four levels (25, 26, 36, 37).
+
+## v0.11: levels 38 «سراب» and 39 «گرمای ظهر و آب» (Kerman, 3rd and 4th) — 2026-12-11
+- Engine: MIRAGES = [[cx, top]] — false ledges with no body at all. From afar a pale floating ledge with
+  wavy lines of hot air over it (the tell); within 320 px of Naghi it wavers and melts away.
+- Engine: THIRST — a water bar (like the breath bar, 20 s): drains in the sun, 5x slower under SHADES
+  (reed awnings), not in secret rooms; CANTEENS fill it at once (back after 12 s), SPRINGS refill it
+  while you stand in them; empty = one heart, then half a bar.
+- Engine: PIPE_STYLE "qanat" — the secret-room entrance as a qanat shaft mouth on its spoil mound with a
+  tripod windlass; the room is the qanat gallery.
+- Level 38 (Bam citadel backdrop): mirage beside a real ledge, mirages over pits and quicksand, a stair
+  where real and false steps mix, a climb to the souvenir (Pateh cloth) past decoys. 95 coins.
+- Level 39 (Meymand cliff village at noon): spring, canteen and first shade; canteens a hop off the path;
+  a long dry stretch where the canteen is on a ledge and scorpions sit in the shade; souvenir (ghavoot).
+  99 coins. The plain ground path always reaches water in time (smoke-tested by the numbers).
+- Every world now has at least four levels (39 levels in 9 worlds).
