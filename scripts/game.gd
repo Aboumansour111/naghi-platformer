@@ -49,7 +49,7 @@ var daily_active := false       # true while the player is playing today's chall
 var daily_last := ""            # "YYYY-MM-DD" of the last completed daily challenge
 var daily_streak := 0
 var daily_date_override := ""   # tests only
-const DAILY_PAR := {1: 120.0, 2: 90.0, 3: 140.0, 4: 170.0, 5: 170.0, 6: 180.0, 7: 195.0, 8: 170.0, 9: 170.0, 10: 180.0, 11: 180.0, 12: 190.0, 13: 170.0, 14: 195.0, 15: 185.0, 16: 195.0, 17: 195.0, 18: 205.0, 19: 180.0, 20: 220.0, 21: 90.0, 22: 200.0, 23: 150.0, 24: 170.0, 25: 150.0, 26: 160.0, 27: 160.0, 28: 170.0, 29: 150.0, 30: 160.0, 31: 160.0, 32: 170.0, 33: 180.0, 34: 190.0, 35: 190.0, 36: 180.0, 37: 180.0, 38: 180.0, 39: 190.0}  # seconds for the "finish fast" goal
+const DAILY_PAR := {1: 120.0, 2: 90.0, 3: 140.0, 4: 170.0, 5: 170.0, 6: 180.0, 7: 195.0, 8: 170.0, 9: 170.0, 10: 180.0, 11: 180.0, 12: 190.0, 13: 170.0, 14: 195.0, 15: 185.0, 16: 195.0, 17: 195.0, 18: 205.0, 19: 180.0, 20: 220.0, 21: 120.0, 22: 200.0, 23: 150.0, 24: 170.0, 25: 150.0, 26: 160.0, 27: 160.0, 28: 170.0, 29: 150.0, 30: 160.0, 31: 160.0, 32: 170.0, 33: 180.0, 34: 190.0, 35: 190.0, 36: 180.0, 37: 180.0, 38: 180.0, 39: 190.0}  # seconds for the "finish fast" goal
 var screenshot_mode := false  # set by tests/screenshot tooling to freeze random juice
 # sound settings (saved in user://progress.cfg, section "settings")
 var music_on := true

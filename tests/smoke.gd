@@ -749,6 +749,7 @@ func _level21_checks() -> void:
 	var level = await _load_level(21)
 	if level == null:
 		return
+	_stretch_checks(level, 21, 16500.0)
 	var player: CharacterBody2D = level.player
 	await _shot("68_level21_start")
 	_check(player.auto_run and player.mount != null and player.mount.visible, "level 21: not riding the donkey")
