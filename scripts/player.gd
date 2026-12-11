@@ -48,6 +48,12 @@ var grip := 1.0       # v0.3: ground grip, < 1 on oil slicks (slides)
 var can_dash := false
 ## v0.9 world 7 (Hormozgan): set by the level while Naghi is inside a SEA zone
 var swimming := false
+## v0.11 space toys (set by the level each tick): pull = an asteroid's extra acceleration (px/s^2);
+## lift_y < INF = inside an anti-gravity beam that floats Naghi up to lift_y and holds him there
+var pull := Vector2.ZERO
+var lift_y := INF
+const LIFT_RISE := 330.0
+const LIFT_ACCEL := 2600.0
 var grav_mul := 1.0           # v0.9 world 8 (space): the level's GRAVITY_MUL (moon 0.4, Mars 0.6)
 var jump_mul := 1.0           # sqrt(JUMP_HEIGHT_MUL * grav_mul): higher, much floatier jumps
 var pit_y := 900.0            # falling below this = a pit (sea levels move it under the sea bed)
@@ -269,12 +275,16 @@ func _physics_process(delta: float) -> void:
 		var acc := ACCEL_GROUND if on_floor else ACCEL_AIR
 		velocity.x = move_toward(velocity.x, dir * speed + wind, acc * g_mul * delta)
 		sprite.flip_h = dir < 0.0
-	else:
+	elif on_floor or pull == Vector2.ZERO:   # v0.11: no air drag while an asteroid pulls
 		velocity.x = move_toward(velocity.x, wind, (FRICTION if on_floor else ACCEL_AIR * 0.5) * g_mul * delta)
 
 	# vertical
 	var g := (GRAVITY_UP if velocity.y < 0.0 else GRAVITY_DOWN) * grav_mul
 	velocity.y = minf(velocity.y + g * delta, MAX_FALL * (0.6 if grav_mul < 1.0 else 1.0))
+	if pull != Vector2.ZERO:   # v0.11 level 36: an asteroid's pull bends the fall toward it
+		velocity += pull * delta
+	if lift_y < INF:   # v0.11 level 37: an anti-gravity beam
+		velocity.y = move_toward(velocity.y, clampf((lift_y - global_position.y) * 4.0, -LIFT_RISE, 240.0), LIFT_ACCEL * delta)
 	if _buffer > 0.0 and _coyote > 0.0:
 		_do_jump(JUMP_VELOCITY * (1.12 if powered > 0.0 else 1.0))
 	elif _buffer > 0.0 and wall_dir != 0.0:

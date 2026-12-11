@@ -284,6 +284,19 @@ var _pockets: Array = []      # [{x0, x1, roof, line, air, ripple}]
 ## FOG_GLOW: coins and jellyfish inside a FOG zone glow through the dark (drawn over the fog).
 ## GLOW_FISH = [[x, y], ...]: waypoints of a little glowing guide fish; it waits at the next waypoint
 ## ahead of Naghi (and swims on to the next one when he comes close), showing the way through a dark cave.
+## v0.11 space (levels 36-37). ASTEROIDS = [[cx, cy, r, pull_r]]: a little round rock floating over the
+## void (solid; you stand on its top). Its PULL catches a falling Naghi within pull_r of its top and draws
+## him onto it (a near miss below the rim is lifted back up) (only while he is not rising and his feet are above its centre, so a jump always leaves; the rock
+## he jumped from never pulls him back). ANTIGRAV = [[x0, x1, top]]: an anti-gravity
+## beam from an emitter pad: inside it Naghi floats up to `top` and hovers there; walk out to drop.
+var ASTEROIDS: Array = []
+const ASTEROID_PULL := 4000.0
+var ANTIGRAV: Array = []
+var asteroid_catches := 0     # read by the smoke test (ticks pulled)
+var beam_ticks := 0           # read by the smoke test
+var _asteroids: Array = []    # [{cx, cy, r, pull, body}]
+var _beams: Array = []        # [{x0, x1, top, fx}]
+var _last_rock := -1          # the asteroid Naghi last stood on (it does not pull him back)
 var FOG_GLOW := false
 var GLOW_FISH: Array = []
 var _glow_layer: CanvasLayer
@@ -558,6 +571,10 @@ func _ready() -> void:
 		_add_quicksand(q[0], q[1])
 	if not FOG.is_empty():
 		_add_fog()
+	for ad in ASTEROIDS:   # v0.11 level 36
+		_add_asteroid(ad)
+	for bd in ANTIGRAV:   # v0.11 level 37
+		_add_beam(bd)
 	for ap in AIR_POCKETS:   # v0.11 level 35
 		_add_air_pocket(ap)
 	if FOG_GLOW or not GLOW_FISH.is_empty():
@@ -1279,6 +1296,8 @@ func _physics_process(_delta: float) -> void:
 		_tick_sea(_delta)
 	if not _meteors.is_empty() or not _aliens.is_empty():
 		_tick_space(_delta)
+	if not _asteroids.is_empty() or not _beams.is_empty():
+		_tick_gravity_toys()
 	if not QUICKSAND.is_empty() or not FOG.is_empty() or _glow_layer != null:
 		_tick_desert(_delta)
 	if ammo > 0 and player.controls_enabled and Input.is_action_just_pressed("shoot"):
@@ -1954,6 +1973,8 @@ func _pipe_visual(x: float, top: float, h: float, flip := false) -> Node2D:
 		return _well_visual(x, top, h, flip)
 	if PIPE_STYLE == "lenj":
 		return _lenj_visual(x, top, h, flip)
+	if PIPE_STYLE == "hatch":
+		return _hatch_visual(x, top, h, flip)
 	# painted iron water main (teal-blue, a little rust), lip on top - an Iranian village pipe
 	var n := Node2D.new()
 	n.position = Vector2(x, top)
@@ -1987,6 +2008,68 @@ func _pipe_visual(x: float, top: float, h: float, flip := false) -> Node2D:
 	rust.polygon = PackedVector2Array([Vector2(10, 50), Vector2(34, 46), Vector2(40, 70), Vector2(16, 78)])
 	rust.color = Color(0.6, 0.3, 0.12, 0.55)
 	n.add_child(rust)
+	if flip:
+		n.scale.y = -1.0
+	_world.add_child(n)
+	return n
+
+
+## v0.11 space: a half-buried old space capsule (white hull panels, a dark heat shield band, a round
+## hatch with a porthole on top and a blinking beacon); the room is its cargo bay. flip = the hatch in
+## the bay's ceiling.
+func _hatch_visual(x: float, top: float, h: float, flip := false) -> Node2D:
+	var n := Node2D.new()
+	n.position = Vector2(x, top)
+	n.z_index = 6
+	var hull := Polygon2D.new()   # tapered capsule body
+	hull.polygon = PackedVector2Array([Vector2(-46, 22), Vector2(46, 22), Vector2(70, h), Vector2(-70, h)])
+	hull.vertex_colors = PackedColorArray([Color(0.96, 0.96, 0.98), Color(0.78, 0.8, 0.85), Color(0.6, 0.62, 0.68), Color(0.9, 0.9, 0.94)])
+	n.add_child(hull)
+	for k in 3:   # panel seams
+		var seam := Line2D.new()
+		var yy := 50.0 + k * (h - 60.0) / 3.0
+		var half := 46.0 + 24.0 * (yy - 22.0) / (h - 22.0)
+		seam.points = PackedVector2Array([Vector2(-half, yy), Vector2(half, yy)])
+		seam.width = 3.0
+		seam.default_color = Color(0.45, 0.47, 0.55, 0.7)
+		n.add_child(seam)
+	var band := Polygon2D.new()   # scorched heat-shield band
+	band.polygon = PackedVector2Array([Vector2(-64, h - 34), Vector2(64, h - 34), Vector2(70, h), Vector2(-70, h)])
+	band.color = Color(0.28, 0.22, 0.2)
+	n.add_child(band)
+	var rim := Polygon2D.new()   # the hatch ring on top
+	rim.polygon = PackedVector2Array([Vector2(-58, 0), Vector2(58, 0), Vector2(52, 26), Vector2(-52, 26)])
+	rim.vertex_colors = PackedColorArray([Color(0.75, 0.78, 0.85), Color(0.55, 0.58, 0.66), Color(0.45, 0.48, 0.56), Color(0.7, 0.73, 0.8)])
+	n.add_child(rim)
+	var hole := Polygon2D.new()
+	hole.polygon = PackedVector2Array([Vector2(-44, 3), Vector2(44, 3), Vector2(38, 10), Vector2(-38, 10)])
+	hole.color = Color(0.03, 0.04, 0.08)
+	n.add_child(hole)
+	var port := Polygon2D.new()   # round porthole with a blue glint
+	var pp := PackedVector2Array()
+	for k in 16:
+		pp.append(Vector2(0, 70) + Vector2.from_angle(k * TAU / 16.0) * 17.0)
+	port.polygon = pp
+	port.color = Color(0.25, 0.55, 0.85)
+	n.add_child(port)
+	var glint := Line2D.new()
+	glint.points = PackedVector2Array([Vector2(-7, 63), Vector2(3, 58)])
+	glint.width = 4.0
+	glint.default_color = Color(1, 1, 1, 0.8)
+	n.add_child(glint)
+	if not flip:
+		var beacon := Sprite2D.new()   # blinking beacon on a short antenna
+		beacon.texture = Effects.glow_texture(Color(1.0, 0.35, 0.3))
+		beacon.position = Vector2(48, -34)
+		n.add_child(beacon)
+		var ant := Line2D.new()
+		ant.points = PackedVector2Array([Vector2(48, 2), Vector2(48, -30)])
+		ant.width = 3.0
+		ant.default_color = Color(0.6, 0.62, 0.7)
+		n.add_child(ant)
+		var tw := beacon.create_tween().set_loops()
+		tw.tween_property(beacon, "modulate:a", 0.15, 0.5)
+		tw.tween_property(beacon, "modulate:a", 1.0, 0.5)
 	if flip:
 		n.scale.y = -1.0
 	_world.add_child(n)
@@ -2163,7 +2246,7 @@ func _build_room(room: int, n_coins: int, back_x: float) -> void:
 	_add_solid(Vector2(rx - 40, GY - 400), Vector2(80, 1200))
 	_add_solid(Vector2(rx + w + 40, GY - 400), Vector2(80, 1200))
 	_add_solid(Vector2(rx + w / 2.0, -20), Vector2(w + 200, 80))
-	if PIPE_STYLE == "well" or PIPE_STYLE == "lenj":
+	if PIPE_STYLE == "well" or PIPE_STYLE == "lenj" or PIPE_STYLE == "hatch":
 		_pipe_visual(rx + 160, 170, 150.0, true)   # the well shaft / deck hatch opens in the ceiling
 	else:
 		_pipe_visual(rx + 160, 170, 150.0).rotation = PI   # entry pipe hangs from the ceiling
@@ -2249,7 +2332,7 @@ func enter_pipe(k: int) -> void:
 			player.camera.limit_left = int(rx - 40)
 			player.camera.limit_right = int(rx + 1560)
 			player.camera.limit_top = 0
-			hud.show_toast({"well": "آب‌انبار گنج!", "lenj": "انبار لنج پر از گنج!"}.get(PIPE_STYLE, "زیرزمین گنج!"), Color(1.0, 0.85, 0.4))
+			hud.show_toast({"well": "آب‌انبار گنج!", "lenj": "انبار لنج پر از گنج!", "hatch": "انبار سفینه پر از گنج!"}.get(PIPE_STYLE, "زیرزمین گنج!"), Color(1.0, 0.85, 0.4))
 		player.reset_physics_interpolation()
 		player.snap_camera()
 		player.set_physics_process(true)
@@ -4391,3 +4474,133 @@ func _tick_glow(delta: float) -> void:
 		_fish.rotation = sin(t * 9.0) * 0.08
 		var near := absf(pp.x - _fish.position.x) < 1400.0
 		_fish.visible = near
+
+
+# ------------------------------------------------------------------ v0.11: asteroids + anti-gravity (levels 36-37)
+
+func _add_asteroid(d: Array) -> void:
+	var cx := float(d[0])
+	var cy := float(d[1])
+	var r := float(d[2])
+	var b := StaticBody2D.new()
+	b.name = "Asteroid"
+	b.position = Vector2(cx, cy)
+	var cs := CollisionShape2D.new()
+	var c := CircleShape2D.new()
+	c.radius = r
+	cs.shape = c
+	b.add_child(cs)
+	var ring := Line2D.new()   # the faint dotted circle of its pull
+	ring.width = 3.0
+	ring.default_color = Color(0.7, 0.85, 1.0, 0.22)
+	for k in 49:
+		if k % 2 == 0:
+			ring.add_point(Vector2.from_angle(k * TAU / 48.0) * float(d[3]))
+		else:
+			ring.add_point(Vector2.from_angle(k * TAU / 48.0) * float(d[3]) * 0.985)
+	b.add_child(ring)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(cx)
+	var body := Polygon2D.new()   # lumpy grey rock, lit from the top left
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	for k in 28:
+		var a := k * TAU / 28.0
+		pts.append(Vector2.from_angle(a) * r * rng.randf_range(0.97, 1.05))
+		cols.append(Color(0.62, 0.6, 0.66).darkened(0.35 * (0.5 + 0.5 * sin(a + 0.8))))
+	body.polygon = pts
+	body.vertex_colors = cols
+	b.add_child(body)
+	for k in 4:   # craters
+		var cr := Polygon2D.new()
+		var cp := PackedVector2Array()
+		var rr := rng.randf_range(r * 0.1, r * 0.2)
+		for j in 10:
+			cp.append(Vector2(cos(j * TAU / 10.0), sin(j * TAU / 10.0) * 0.7) * rr)
+		cr.polygon = cp
+		cr.color = Color(0.38, 0.36, 0.42, 0.9)
+		cr.position = Vector2.from_angle(rng.randf_range(0.0, TAU)) * r * rng.randf_range(0.1, 0.6)
+		b.add_child(cr)
+	b.z_index = 2
+	_world.add_child(b)
+	b.add_to_group("asteroids")
+	_asteroids.append({"cx": cx, "cy": cy, "r": r, "pull": float(d[3]), "body": b})
+
+
+func _add_beam(d: Array) -> void:
+	var x0 := float(d[0])
+	var x1 := float(d[1])
+	var top := float(d[2])
+	var bottom := GY + 40.0
+	var beam := Polygon2D.new()
+	beam.name = "AntiGravBeam"
+	beam.polygon = PackedVector2Array([Vector2(x0, top - 120.0), Vector2(x1, top - 120.0), Vector2(x1, bottom), Vector2(x0, bottom)])
+	beam.vertex_colors = PackedColorArray([Color(0.5, 0.9, 1.0, 0.0), Color(0.5, 0.9, 1.0, 0.0), Color(0.5, 0.95, 1.0, 0.32), Color(0.5, 0.95, 1.0, 0.32)])
+	beam.z_index = 3
+	_world.add_child(beam)
+	var pad := Polygon2D.new()   # the emitter pad: a flat metal dish with a glowing rim
+	pad.polygon = PackedVector2Array([Vector2(x0 - 10.0, bottom), Vector2(x1 + 10.0, bottom), Vector2(x1 - 10.0, bottom + 26.0), Vector2(x0 + 10.0, bottom + 26.0)])
+	pad.color = Color(0.45, 0.5, 0.6)
+	pad.z_index = 3
+	_world.add_child(pad)
+	var rim := Line2D.new()
+	rim.points = PackedVector2Array([Vector2(x0 - 10.0, bottom), Vector2(x1 + 10.0, bottom)])
+	rim.width = 6.0
+	rim.default_color = Color(0.6, 1.0, 1.0)
+	rim.z_index = 3
+	_world.add_child(rim)
+	var fx := CPUParticles2D.new()   # sparkles rising up the beam
+	fx.position = Vector2((x0 + x1) / 2.0, bottom)
+	fx.z_index = 3
+	fx.amount = 30
+	fx.lifetime = (bottom - top) / 260.0
+	fx.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	fx.emission_rect_extents = Vector2((x1 - x0) / 2.0 - 8.0, 4.0)
+	fx.direction = Vector2(0, -1)
+	fx.spread = 2.0
+	fx.gravity = Vector2.ZERO
+	fx.initial_velocity_min = 220.0
+	fx.initial_velocity_max = 300.0
+	fx.scale_amount_min = 2.0
+	fx.scale_amount_max = 4.0
+	fx.color = Color(0.8, 1.0, 1.0, 0.8)
+	_world.add_child(fx)
+	_beams.append({"x0": x0, "x1": x1, "top": top, "fx": fx})
+
+
+## The beam around x (and Naghi's height), or {}.
+func beam_at(pos: Vector2) -> Dictionary:
+	for bm in _beams:
+		if pos.x >= float(bm.x0) and pos.x <= float(bm.x1) and pos.y > float(bm.top) - 60.0:
+			return bm
+	return {}
+
+
+func _tick_gravity_toys() -> void:
+	var pp := player.global_position
+	var pl := Vector2.ZERO
+	if player.is_on_floor():   # the rock he stands on (or -1 on the ground) never pulls him back
+		_last_rock = -1
+		for i in _asteroids.size():
+			var a: Dictionary = _asteroids[i]
+			if Vector2(float(a.cx), float(a.cy)).distance_to(pp) < float(a.r) + 30.0:
+				_last_rock = i
+	elif player.velocity.y > -150.0:
+		var best := INF
+		for i in _asteroids.size():
+			var a: Dictionary = _asteroids[i]
+			if i == _last_rock or pp.y > float(a.cy):
+				continue
+			var c := Vector2(float(a.cx), float(a.cy) - float(a.r) - 10.0)   # it draws him onto its top
+			var dv := c - pp
+			var dist := dv.length()
+			if dist < float(a.pull) and dist < best:
+				best = dist
+				pl = dv.normalized() * ASTEROID_PULL * clampf(1.15 - dist / float(a.pull), 0.25, 1.0)
+	if pl != Vector2.ZERO:
+		asteroid_catches += 1
+	player.pull = pl
+	var bm := beam_at(pp)
+	player.lift_y = INF if bm.is_empty() else float(bm.top)
+	if not bm.is_empty():
+		beam_ticks += 1
