@@ -51,7 +51,8 @@ var swimming := false
 var grav_mul := 1.0           # v0.9 world 8 (space): the level's GRAVITY_MUL (moon 0.4, Mars 0.6)
 var jump_mul := 1.0           # sqrt(JUMP_HEIGHT_MUL * grav_mul): higher, much floatier jumps
 var pit_y := 900.0            # falling below this = a pit (sea levels move it under the sea bed)
-var swim_surface := 150.0     # water surface y (the level's SEA_SURFACE)
+var swim_surface := 150.0     # water surface y (the level's SEA_SURFACE; v0.11: moves with a tide)
+var deep_cam := false         # v0.11 tides: walking a sandbar down in a low-tide bay, the camera follows
 var strokes := 0              # read by the smoke test
 var _stroke_cd := 0.0
 const SWIM_SPEED := 270.0
@@ -339,7 +340,7 @@ var cam_lead := 40.0   # v0.7.1: 150 on levels with an automatic CAM_TOP (camera
 
 func _target_cam(p: Vector2) -> Vector2:
 	# keep the camera vertically still for normal jumps; follow only big bounces / high ledges
-	if swimming:   # v0.9: under water the camera follows Naghi down (the level lowers limit_bottom)
+	if swimming or deep_cam:   # v0.9: under water the camera follows Naghi down (the level lowers limit_bottom)
 		return Vector2(p.x + _cam_look, p.y - 80.0)
 	return Vector2(p.x + _cam_look, minf(400.0, p.y + cam_lead))
 

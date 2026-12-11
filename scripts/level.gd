@@ -251,6 +251,28 @@ var URCHINS: Array = []
 var CURRENTS: Array = []
 var air := AIR_MAX
 var air_outs := 0             # read by the smoke test
+## v0.11 (level 34, Qeshm): the TIDE. TIDES = [[x0, x1, low_y, high_y, period, phase]]: the SEA zone
+## [x0, x1] gets a moving surface: high water (high_y) for TIDE_HIGH_HOLD of the period, an ebb
+## (TIDE_FALL), low water (low_y) for TIDE_LOW_HOLD (its last TIDE_WARN s = "turning": the foam line
+## flashes and bubbles), then the flood (the rest). Keep high_y >= SEA_SURFACE (the water stays
+## in its bay) and low_y <= SEA_BED - 120 (channels stay swimmable). tide_clock runs in physics.
+## SANDBARS = [[x0, x1, top]] solid sand banks rising from the sea bed: dry and walkable at low
+## water, under water at high water. FLOATS = [[x, rest_top]] wooden rafts (one-way, 220 px) riding
+## the surface; when the water drops under rest_top they rest there (on a bar or the bed). A raft at
+## high water lifts Naghi to high ledges; a swimmer near the surface is carried up by the flood.
+var TIDES: Array = []
+var SANDBARS: Array = []
+var FLOATS: Array = []
+const TIDE_HIGH_HOLD := 0.3
+const TIDE_FALL := 0.15
+const TIDE_LOW_HOLD := 0.35
+const TIDE_WARN := 2.0
+const RAFT_W := 220.0
+var tide_clock := 0.0
+var tide_lifts := 0           # read by the smoke test (swimmer carried up by the flood)
+var _tides: Array = []        # [{x0, x1, low, high, period, phase, y, state, warned}]
+var _seas: Array = []         # [{x0, x1, back, water, line, foam, tide}]
+var _rafts: Array = []        # [{body, x, rest}]
 var _bubbles: Array = []
 var _jellies: Array = []
 var _currents_fx: Array = []
@@ -354,8 +376,17 @@ func _ready() -> void:
 	add_child(_world)
 	_build_decor()
 	_build_ground()
+	for td in TIDES:   # v0.11: before the seas, which look their tide up
+		_tides.append({"x0": float(td[0]), "x1": float(td[1]), "low": float(td[2]), "high": float(td[3]),
+			"period": float(td[4]), "phase": float(td[5]), "y": float(td[3]), "state": "high", "warned": 0})
 	for z in SEA:   # v0.9: right after the ground, so coins, walls and enemies draw over the sea painting
 		_add_sea(z[0], z[1])
+	for sb in SANDBARS:
+		_add_sandbar(float(sb[0]), float(sb[1]), float(sb[2]))
+	for fl in FLOATS:
+		_add_raft(float(fl[0]), float(fl[1]))
+	if not _tides.is_empty():
+		_place_tides()
 	for p in PLATFORMS:
 		_add_platform(p[0], p[1])
 	for p in PILLARS:
@@ -2944,6 +2975,9 @@ func in_sea(x: float) -> bool:
 
 
 func _add_sea(x0: float, x1: float) -> void:
+	var td := tide_of(x0 + 1.0)
+	if not td.is_empty():
+		_add_tide_wall(x0, x1, td)   # the wet bay wall that shows above low water
 	var h := SEA_BED + 60.0 - SEA_SURFACE
 	var back := Sprite2D.new()   # the underwater painting behind everything in the gap
 	back.name = "SeaBack"
@@ -2992,6 +3026,10 @@ func _add_sea(x0: float, x1: float) -> void:
 	line.z_index = 7
 	_world.add_child(line)
 	_sea_lines.append(line)
+	var foam: CPUParticles2D = null
+	if not td.is_empty():
+		foam = _tide_foam(x0, x1)
+	_seas.append({"x0": x0, "x1": x1, "back": back, "water": water, "line": line, "foam": foam, "tide": td})
 	var fx := CPUParticles2D.new()   # small bubbles rising from the sea bed
 	fx.position = Vector2((x0 + x1) / 2.0, SEA_BED - 10.0)
 	fx.z_index = 6
@@ -3051,6 +3089,9 @@ func _add_urchin(x: float) -> void:
 	s.name = "Urchin"
 	s.texture = load("res://assets/sprites/urchin.png")
 	var base := SEA_BED if in_sea(x) else GY
+	for sb in SANDBARS:   # v0.11: an urchin on a sandbar sits on its top
+		if x >= float(sb[0]) and x <= float(sb[1]):
+			base = float(sb[2])
 	s.position = Vector2(x, base - s.texture.get_height() * 0.5 + 8.0)
 	s.set_meta("base", base)
 	s.z_index = 3
@@ -3100,21 +3141,33 @@ func _build_air_bar() -> void:
 func _tick_sea(delta: float) -> void:
 	if _air_bar == null:
 		_build_air_bar()
+	if not _tides.is_empty():
+		_tick_tides(delta)
 	var pp := player.global_position
-	var wet := in_sea(pp.x) and pp.y > SEA_SURFACE + 40.0
+	var surf := sea_surface_at(pp.x)
+	var wet := in_sea(pp.x) and pp.y > surf + 40.0
+	player.swim_surface = surf   # v0.11: every tick (a tide moves it)
+	player.deep_cam = in_sea(pp.x) and pp.y > GY + 60.0
 	if wet != player.swimming:
 		player.swimming = wet
-		player.swim_surface = SEA_SURFACE
 		if wet:
-			spawn_puff(Vector2(pp.x, SEA_SURFACE), 1.0)
+			spawn_puff(Vector2(pp.x, surf), 1.0)
 			Game.play_sfx("stomp", 0.05, -8.0, 0.6)
+	# v0.11: the flood carries a swimmer near the surface up with it (to the quay, to a ledge)
+	var td := tide_of(pp.x)
+	if wet and not td.is_empty() and float(td.get("dy", 0.0)) < 0.0 and pp.y - surf < 300.0:
+		player.move_and_collide(Vector2(0.0, float(td.dy)))
+		tide_lifts += 1
+		pp = player.global_position
 	var t := Time.get_ticks_msec() / 1000.0
-	for ln in _sea_lines:   # the surface ripples
+	for sz in _seas:   # the surface ripples (at the zone's own, maybe tidal, surface)
+		var ln: Line2D = sz.line
+		var sy: float = SEA_SURFACE if sz.tide.is_empty() else float(sz.tide.y)
 		for k in ln.get_point_count():
 			var p: Vector2 = ln.get_point_position(k)
-			ln.set_point_position(k, Vector2(p.x, SEA_SURFACE + sin(t * 2.2 + p.x * 0.02) * 4.0))
+			ln.set_point_position(k, Vector2(p.x, sy + sin(t * 2.2 + p.x * 0.02) * 4.0))
 	# air: drains with the head under water, refills fast at the surface or out of the sea
-	var under := wet and pp.y - 160.0 > SEA_SURFACE
+	var under := wet and pp.y - 160.0 > surf
 	if finished:
 		under = false
 	if under:
@@ -3820,3 +3873,268 @@ func _tick_wheels(delta: float) -> void:
 		Game.play_sfx("stomp", 0.0, -4.0, 0.6)
 		hud.show_toast("شلپ! رفتی تو رودخونه", Color(0.6, 0.85, 1.0))
 		player.fell_in_pit()
+
+
+# ------------------------------------------------------------------ v0.11: the tide (level 34)
+
+## The tide dict (from _tides) whose bay holds x, or {}.
+func tide_of(x: float) -> Dictionary:
+	for td in _tides:
+		if x >= float(td.x0) and x <= float(td.x1):
+			return td
+	return {}
+
+
+## Water surface y at x: the tide's current level in a tidal bay, else SEA_SURFACE.
+func sea_surface_at(x: float) -> float:
+	var td := tide_of(x)
+	return SEA_SURFACE if td.is_empty() else float(td.y)
+
+
+## 0..1 through the tide's period (0 = high water just reached).
+func tide_phase(td: Dictionary) -> float:
+	return fposmod(tide_clock + float(td.phase), float(td.period)) / float(td.period)
+
+
+## Surface y of a tide at its current phase (smooth ebb and flood between flat high and low water).
+func tide_level(td: Dictionary) -> float:
+	var f := tide_phase(td)
+	var k := 0.0   # 0 = high water, 1 = low water
+	var a := TIDE_HIGH_HOLD
+	var b := a + TIDE_FALL
+	var c := b + TIDE_LOW_HOLD
+	if f < a:
+		k = 0.0
+	elif f < b:
+		k = smoothstep(0.0, 1.0, (f - a) / TIDE_FALL)
+	elif f < c:
+		k = 1.0
+	else:
+		k = 1.0 - smoothstep(0.0, 1.0, (f - c) / (1.0 - c))
+	return lerpf(float(td.high), float(td.low), k)
+
+
+## "high", "falling", "low", "turning" (low water, the flood starts within TIDE_WARN s), "rising".
+func tide_state(td: Dictionary) -> String:
+	var f := tide_phase(td)
+	var a := TIDE_HIGH_HOLD
+	var b := a + TIDE_FALL
+	var c := b + TIDE_LOW_HOLD
+	if f < a:
+		return "high"
+	if f < b:
+		return "falling"
+	if f < c:
+		return "turning" if (c - f) * float(td.period) <= TIDE_WARN else "low"
+	return "rising"
+
+
+## Seconds of low water left before the flood starts (0 when it is not low water).
+func tide_low_left(td: Dictionary) -> float:
+	var f := tide_phase(td)
+	var b := TIDE_HIGH_HOLD + TIDE_FALL
+	var c := b + TIDE_LOW_HOLD
+	if f < b or f >= c:
+		return 0.0
+	return (c - f) * float(td.period)
+
+
+## Floor under x inside a tidal bay: a sandbar top, else the sea bed (the test bot hops by it).
+func tide_floor_y(x: float) -> float:
+	for sb in SANDBARS:
+		if x >= float(sb[0]) and x <= float(sb[1]):
+			return float(sb[2])
+	return SEA_BED
+
+
+## Advance the tides (each tide keeps its last move in td.dy).
+func _tick_tides(delta: float) -> void:
+	tide_clock += delta
+	_place_tides()
+
+
+## Move the water, the painting, the foam and the rafts to the tides' current levels.
+func _place_tides() -> void:
+	var t := Time.get_ticks_msec() / 1000.0
+	for td in _tides:
+		var y := tide_level(td)
+		td["dy"] = y - float(td.y)
+		td.y = y
+		var st := tide_state(td)
+		if st == "turning" and td.state != "turning" and player != null and int(td.warned) < 2 \
+				and player.global_position.x > float(td.x0) - 900.0 and player.global_position.x < float(td.x1):
+			td.warned = int(td.warned) + 1
+			if hud != null:
+				hud.show_toast("مد داره میاد! آب بالا میاد", Color(0.7, 0.95, 1.0))
+		td.state = st
+	for sz in _seas:
+		if sz.tide.is_empty():
+			continue
+		var td: Dictionary = sz.tide
+		var y: float = td.y
+		var back: Sprite2D = sz.back
+		var sc: float = back.scale.y
+		back.position.y = y
+		back.region_rect = Rect2(0, (y - SEA_SURFACE) / sc, back.region_rect.size.x, (SEA_BED + 60.0 - y) / sc)
+		var water: Polygon2D = sz.water
+		water.polygon = PackedVector2Array([Vector2(sz.x0, y), Vector2(sz.x1, y), Vector2(sz.x1, SEA_BED + 120.0), Vector2(sz.x0, SEA_BED + 120.0)])
+		var ln: Line2D = sz.line
+		var warn: bool = td.state == "turning" or td.state == "rising"
+		ln.width = 6.0 + (8.0 + 4.0 * sin(t * 10.0) if warn else 0.0)
+		ln.default_color = Color(1, 1, 1, 0.75 + 0.25 * sin(t * 10.0)) if td.state == "turning" else (Color(1, 1, 1, 0.95) if warn else Color(0.85, 0.97, 1.0, 0.85))
+		var foam: CPUParticles2D = sz.foam
+		if foam != null:
+			foam.position.y = y - 4.0
+			foam.emitting = warn
+	for r in _rafts:
+		var td := tide_of(float(r.x))
+		var sy: float = SEA_SURFACE if td.is_empty() else float(td.y)
+		var top := minf(sy - 12.0 + sin(t * 1.8 + float(r.x)) * 3.0, float(r.rest))
+		var body: AnimatableBody2D = r.body
+		body.position = Vector2(float(r.x), top)
+
+
+## The bay wall behind the water: wet sand and rock, a dark weed line at high water and pale
+## barnacles between high and low water (it shows only when the tide is out). Also a striped tide pole.
+func _add_tide_wall(x0: float, x1: float, td: Dictionary) -> void:
+	var wall := Polygon2D.new()
+	wall.name = "TideWall"
+	wall.polygon = PackedVector2Array([Vector2(x0, GY - 10.0), Vector2(x1, GY - 10.0), Vector2(x1, SEA_BED + 60.0), Vector2(x0, SEA_BED + 60.0)])
+	wall.vertex_colors = PackedColorArray([Color(0.62, 0.52, 0.38), Color(0.62, 0.52, 0.38), Color(0.36, 0.3, 0.24), Color(0.36, 0.3, 0.24)])
+	wall.z_index = 0
+	_world.add_child(wall)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(x0)
+	var hi := float(td.high)
+	var lo := float(td.low)
+	var weed := Line2D.new()   # high-water mark
+	weed.points = PackedVector2Array([Vector2(x0, hi + 6.0), Vector2(x1, hi + 6.0)])
+	weed.width = 14.0
+	weed.default_color = Color(0.22, 0.32, 0.16, 0.85)
+	weed.z_index = 0
+	_world.add_child(weed)
+	var wet := Polygon2D.new()   # darker wet band between high and low water
+	wet.polygon = PackedVector2Array([Vector2(x0, hi + 13.0), Vector2(x1, hi + 13.0), Vector2(x1, lo), Vector2(x0, lo)])
+	wet.color = Color(0.2, 0.18, 0.14, 0.25)
+	wet.z_index = 0
+	_world.add_child(wet)
+	var n := int((x1 - x0) / 90.0)
+	for k in n:   # barnacles
+		var b := Polygon2D.new()
+		var r := rng.randf_range(4.0, 9.0)
+		var pts := PackedVector2Array()
+		for j in 8:
+			pts.append(Vector2(cos(j * TAU / 8.0), sin(j * TAU / 8.0) * 0.7) * r)
+		b.polygon = pts
+		b.color = Color(0.88, 0.85, 0.76, 0.8)
+		b.position = Vector2(rng.randf_range(x0 + 20.0, x1 - 20.0), rng.randf_range(hi + 30.0, lo - 10.0))
+		b.z_index = 0
+		_world.add_child(b)
+	var pole := Node2D.new()   # tide pole: red and white bands, the water climbs and drops along it
+	pole.name = "TidePole"
+	pole.position = Vector2(x0 + 60.0, SEA_BED)
+	pole.z_index = 2
+	_world.add_child(pole)
+	var ptop := hi - 140.0
+	var yy := 0.0
+	var band := 0
+	while SEA_BED - yy > ptop:
+		var seg := Polygon2D.new()
+		var h := minf(50.0, SEA_BED - yy - ptop)
+		seg.polygon = PackedVector2Array([Vector2(-9, -yy), Vector2(9, -yy), Vector2(9, -yy - h), Vector2(-9, -yy - h)])
+		seg.color = Color(0.86, 0.2, 0.16) if band % 2 == 0 else Color(0.97, 0.95, 0.9)
+		pole.add_child(seg)
+		yy += 50.0
+		band += 1
+	var cap := Polygon2D.new()
+	cap.polygon = PackedVector2Array([Vector2(-14, -yy), Vector2(14, -yy), Vector2(0, -yy - 22)])
+	cap.color = Color(0.45, 0.28, 0.14)
+	pole.add_child(cap)
+
+
+func _tide_foam(x0: float, x1: float) -> CPUParticles2D:
+	var fx := CPUParticles2D.new()   # white foam spray along the surface while the flood comes
+	fx.position = Vector2((x0 + x1) / 2.0, SEA_SURFACE)
+	fx.z_index = 8
+	fx.amount = int(clampf((x1 - x0) / 25.0, 20, 140))
+	fx.lifetime = 0.7
+	fx.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	fx.emission_rect_extents = Vector2((x1 - x0) / 2.0, 4.0)
+	fx.direction = Vector2(0, -1)
+	fx.spread = 35.0
+	fx.gravity = Vector2(0, 500)
+	fx.initial_velocity_min = 60.0
+	fx.initial_velocity_max = 160.0
+	fx.scale_amount_min = 3.0
+	fx.scale_amount_max = 7.0
+	fx.color = Color(1, 1, 1, 0.85)
+	fx.emitting = false
+	_world.add_child(fx)
+	return fx
+
+
+func _add_sandbar(x0: float, x1: float, top: float) -> void:
+	_add_solid(Vector2((x0 + x1) / 2.0, (top + SEA_BED + 20.0) / 2.0), Vector2(x1 - x0, SEA_BED + 20.0 - top))
+	var bar := Polygon2D.new()
+	bar.name = "Sandbar"
+	bar.polygon = PackedVector2Array([Vector2(x0, SEA_BED + 20.0), Vector2(x0, top + 14.0), Vector2(x0 + 14.0, top), Vector2(x1 - 14.0, top), Vector2(x1, top + 14.0), Vector2(x1, SEA_BED + 20.0)])
+	bar.vertex_colors = PackedColorArray([Color(0.55, 0.45, 0.3), Color(0.9, 0.8, 0.56), Color(0.93, 0.84, 0.6), Color(0.93, 0.84, 0.6), Color(0.9, 0.8, 0.56), Color(0.55, 0.45, 0.3)])
+	bar.z_index = 1
+	_world.add_child(bar)
+	var crest := Line2D.new()   # damp ripple-marked crest
+	crest.points = PackedVector2Array([Vector2(x0 + 14.0, top + 3.0), Vector2(x1 - 14.0, top + 3.0)])
+	crest.width = 6.0
+	crest.default_color = Color(0.98, 0.92, 0.72)
+	crest.z_index = 1
+	_world.add_child(crest)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(x0 * 7.0 + top)
+	for k in maxi(1, int((x1 - x0) / 110.0)):   # shells and weed tufts
+		var sx := rng.randf_range(x0 + 25.0, x1 - 25.0)
+		if k % 2 == 0:
+			var sh := Polygon2D.new()
+			sh.polygon = PackedVector2Array([Vector2(-9, 0), Vector2(-5, -9), Vector2(0, -12), Vector2(5, -9), Vector2(9, 0)])
+			sh.color = Color(1.0, 0.82, 0.78) if k % 4 == 0 else Color(0.98, 0.95, 0.88)
+			sh.position = Vector2(sx, top + 6.0)
+			sh.z_index = 1
+			_world.add_child(sh)
+		else:
+			for j in 3:
+				var wd := Line2D.new()
+				wd.points = PackedVector2Array([Vector2(sx + j * 6.0, top + 4.0), Vector2(sx + j * 6.0 + (j - 1) * 5.0, top - 16.0 - j * 4.0)])
+				wd.width = 4.0
+				wd.default_color = Color(0.3, 0.55, 0.25)
+				wd.z_index = 1
+				_world.add_child(wd)
+
+
+func _add_raft(x: float, rest: float) -> void:
+	var b := AnimatableBody2D.new()
+	b.name = "Raft"
+	b.sync_to_physics = true
+	var cs := CollisionShape2D.new()
+	var rs := RectangleShape2D.new()
+	rs.size = Vector2(RAFT_W, 20)
+	cs.shape = rs
+	cs.position = Vector2(0, 10)
+	cs.one_way_collision = true
+	b.add_child(cs)
+	var wood := Color(0.55, 0.36, 0.18)
+	for k in 5:   # five logs side by side
+		var lg := Polygon2D.new()
+		var lx := -RAFT_W / 2.0 + k * RAFT_W / 5.0
+		lg.polygon = PackedVector2Array([Vector2(lx + 2, 0), Vector2(lx + RAFT_W / 5.0 - 2, 0), Vector2(lx + RAFT_W / 5.0 - 2, 30), Vector2(lx + 2, 30)])
+		lg.vertex_colors = PackedColorArray([wood.lightened(0.2), wood.lightened(0.1), wood.darkened(0.3), wood.darkened(0.2)])
+		b.add_child(lg)
+	for rx in [-RAFT_W / 2.0 + 30.0, RAFT_W / 2.0 - 30.0]:   # rope lashings
+		var rope := Line2D.new()
+		rope.points = PackedVector2Array([Vector2(rx, -1), Vector2(rx, 31)])
+		rope.width = 6.0
+		rope.default_color = Color(0.85, 0.75, 0.5)
+		b.add_child(rope)
+	b.z_index = 2
+	_world.add_child(b)
+	b.add_to_group("rafts")
+	_rafts.append({"body": b, "x": x, "rest": rest})
+	b.position = Vector2(x, rest)
+	b.reset_physics_interpolation()
