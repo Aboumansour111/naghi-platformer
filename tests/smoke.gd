@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {1: _level1_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 0: _moves_checks}
+			var m := {1: _level1_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
 				await _shop_level_checks()
@@ -313,7 +313,7 @@ func _run() -> void:
 
 	if lo <= 1:
 		await _goose_edge_check()
-	var level_checks := {1: _level1_checks, 2: _level2_checks, 3: _level3_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks}
+	var level_checks := {1: _level1_checks, 2: _level2_checks, 3: _level3_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks}
 	for n in range(maxi(lo, 1), mini(hi, Game.LEVEL_COUNT) + 1):
 		if level_checks.has(n):
 			await level_checks[n].call()
@@ -1770,6 +1770,118 @@ func _level34_checks() -> void:
 	level.hud.set_hearts(3)
 	await _finish_level(level, player, 34)
 	await _shot("122_level34_victory")
+
+
+## v0.12 level 40 "سی‌وسه‌پل" (world 10, Isfahan): the river rises and falls (TIDES as a river) and the
+## brick BRIDGE: at low water the bed under its arches is a dry road with head room; at high water the
+## arches are flooded to their roof, the gallery gaps between the spans give air, and a swimmer leaps
+## out of the water onto the deck top (a high road). The first reach is harmless.
+func _level40_checks() -> void:
+	_check(Game.pos_of(40) == 40 and Game.next_id(39) == 40, "level 40 not slotted after level 39")
+	var level = await _load_level(40)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("160_level40_start")
+	_new_level_basics(level, 40, "well")
+	_walls_jumpable(level, 40)
+	_check(level._tides.size() == 4 and level.SEA.size() == 4, "level 40: four river reaches expected")
+	_check(get_tree().get_nodes_in_group("rafts").size() == level.FLOATS.size(), "level 40: rafts missing")
+	for td in level._tides:
+		for sb in level.SANDBARS:
+			if float(sb[0]) >= float(td.x0) and float(sb[1]) <= float(td.x1):
+				_check(float(sb[2]) < float(td.low) - 40.0 and float(sb[2]) > float(td.high) + 100.0, "level 40: bar at %d not dry at low / under at high water" % int(sb[0]))
+	# the first reach hurts nothing
+	var td0: Dictionary = level._tides[0]
+	for c in level.CURRENTS + level.CROWS:
+		_check(not (float(c[0]) < float(td0.x1) + 100.0 and float(c[0]) > float(td0.x0) - 100.0), "level 40: the teaching reach has a hazard")
+	# low water: a bar is dry ground; high water: the same bar is under water
+	_set_tide(level, td0, 0.5)
+	_place(player, Vector2(2800, 890))
+	player.invuln = 5.0
+	await _wait(0.5)
+	_check(player.is_on_floor() and not player.swimming, "level 40: cannot stand on a bar at low water")
+	_set_tide(level, td0, 0.1)
+	_place(player, Vector2(2800, 890))
+	level.air = level.AIR_MAX
+	await _wait(1.0)
+	_check(player.swimming, "level 40: bar not under water at high water")
+	# the bridge reach
+	var td1: Dictionary = level.tide_of(6700.0)
+	_check(level.HANG_WALLS.size() >= 3, "level 40: bridge spans missing")
+	var hw0: Array = level.HANG_WALLS[0]
+	_check(float(td1.high) < float(hw0[3]) - 40.0, "level 40: the arches are not flooded at high water")
+	for k in level.HANG_WALLS.size() - 1:
+		var gap: float = float(level.HANG_WALLS[k + 1][0]) - float(level.HANG_WALLS[k][1])
+		_check(gap >= 80.0 and gap <= 140.0, "level 40: gallery gap %d px" % int(gap))
+	# low water: run the dry bed under the arches, head room >= 200
+	_set_tide(level, td1, 0.5)
+	_place(player, Vector2(6000, 940))
+	await _wait(0.4)
+	_check(player.is_on_floor() and not player.swimming and level.tide_floor_y(6300.0) - float(hw0[3]) >= 200.0, "level 40: no dry walk under the arches at low water")
+	Input.action_press("move_right")
+	var tw := 0.0
+	while tw < 5.0 and player.global_position.x < float(level.HANG_WALLS[-1][1]) + 30.0:
+		await get_tree().physics_frame
+		tw += get_physics_process_delta_time()
+	Input.action_release("move_right")
+	print("LEVEL40 under the arches -> x=", int(player.global_position.x), " in ", snappedf(tw, 0.1), " s")
+	_check(player.global_position.x > float(level.HANG_WALLS[-1][1]) and not player.swimming, "level 40: could not run under the bridge at low water (x=%d)" % int(player.global_position.x))
+	await _shot("161_level40_under_bridge")
+	# high water: under a span there is no air, at a gallery gap there is
+	_set_tide(level, td1, 0.1)
+	await get_tree().physics_frame
+	var gap_x: float = (float(hw0[1]) + float(level.HANG_WALLS[1][0])) / 2.0
+	_place(player, Vector2(gap_x, float(td1.y) + 30.0))
+	level.air = 3.0
+	for k in 8:
+		await _tap_action("jump", 0.05)
+		await _wait(0.1)
+	_check(level.air > 3.0, "level 40: no air at the gallery gap (%.1f)" % level.air)
+	# leap out of the water onto the deck top from just left of the bridge
+	_set_tide(level, td1, 0.05)
+	await get_tree().physics_frame
+	_place(player, Vector2(float(hw0[0]) - 70.0, float(td1.y) + 15.0))
+	level.air = level.AIR_MAX
+	var on_deck := false
+	var tl := 0.0
+	var tap := 0.0
+	var top_y := 9999.0
+	while tl < 3.0 and not on_deck:
+		await get_tree().physics_frame
+		var dtl := get_physics_process_delta_time()
+		tl += dtl
+		tap -= dtl
+		if tap <= 0.0:
+			Input.action_press("jump")
+			tap = 0.3
+		elif tap < 0.1:
+			Input.action_release("jump")
+		top_y = minf(top_y, player.global_position.y)
+		if player.global_position.y < float(hw0[2]) - 10.0:
+			Input.action_press("move_right")   # up over the deck edge: step onto it
+		player.invuln = 5.0
+		level.air = level.AIR_MAX
+		on_deck = player.is_on_floor() and absf(player.global_position.y - float(hw0[2])) < 4.0
+	Input.action_release("jump")
+	Input.action_release("move_right")
+	print("LEVEL40 leap apex y=", int(top_y))
+	print("LEVEL40 leap onto the deck: ", on_deck, " at ", player.global_position)
+	_check(on_deck, "level 40: cannot leap out of the high water onto the bridge deck")
+	await _shot("162_level40_on_bridge")
+	# the current reach pushes swimmers at high water
+	_check(level.CURRENTS.size() == 1 and level.CROWS.size() >= 2, "level 40: twist reach has no current / crows")
+	# souvenir
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 60))
+		await _wait(0.3)
+		_check(level.souvenir_got and Game.souvenirs.has(40), "souvenir 40 not collected")
+	player.invuln = 0.0
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	await _finish_level(level, player, 40)
+	await _shot("163_level40_victory")
 
 
 ## v0.11 level 35 "غار زیر آب": AIR POCKETS under a flooded cave roof. A pocket refills the air 8x and

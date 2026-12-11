@@ -245,6 +245,10 @@ var SEA: Array = []
 const SEA_SURFACE := 640.0
 const SEA_BED := 1180.0
 var SEA_BG := "res://assets/bg/bg_far_kish.jpg"   # the underwater view drawn behind the water
+## v0.12 (world 10, Isfahan): the water tint top / deep and the bed colour (a river is greener)
+var WATER_TOP := Color(0.3, 0.8, 0.9, 0.12)
+var WATER_DEEP := Color(0.02, 0.2, 0.4, 0.38)
+var SEA_SAND := Color(0.86, 0.76, 0.52)
 const AIR_MAX := 10.0
 var AIR_BUBBLES: Array = []
 var JELLIES: Array = []
@@ -3237,13 +3241,13 @@ func _add_sea(x0: float, x1: float) -> void:
 	_add_solid(Vector2((x0 + x1) / 2.0, SEA_BED + 30.0), Vector2(x1 - x0 + 140.0, 60.0))
 	var sand := Polygon2D.new()
 	sand.polygon = PackedVector2Array([Vector2(x0, SEA_BED), Vector2(x1, SEA_BED), Vector2(x1, SEA_BED + 120.0), Vector2(x0, SEA_BED + 120.0)])
-	sand.color = Color(0.86, 0.76, 0.52)
+	sand.color = SEA_SAND
 	sand.z_index = 1
 	_world.add_child(sand)
 	var water := Polygon2D.new()   # a light tint over the world: everything in it looks wet
 	water.name = "Sea"
 	water.polygon = PackedVector2Array([Vector2(x0, SEA_SURFACE), Vector2(x1, SEA_SURFACE), Vector2(x1, SEA_BED + 120.0), Vector2(x0, SEA_BED + 120.0)])
-	water.vertex_colors = PackedColorArray([Color(0.3, 0.8, 0.9, 0.12), Color(0.3, 0.8, 0.9, 0.12), Color(0.02, 0.2, 0.4, 0.38), Color(0.02, 0.2, 0.4, 0.38)])
+	water.vertex_colors = PackedColorArray([WATER_TOP, WATER_TOP, WATER_DEEP, WATER_DEEP])
 	water.z_index = 6
 	_world.add_child(water)
 	var n := maxi(2, int((x1 - x0) / 40.0))
