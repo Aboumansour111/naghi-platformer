@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 0: _moves_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
 				await _shop_level_checks()
@@ -363,6 +363,8 @@ func _run() -> void:
 		await _level34_checks()
 	if Game.LEVEL_COUNT >= 35:
 		await _level35_checks()
+	if Game.LEVEL_COUNT >= 36:
+		await _level36_checks()
 	await _moves_checks()
 	await _brick_rule_check()
 
@@ -1925,6 +1927,126 @@ func _level35_checks() -> void:
 	level.hud.set_hearts(3)
 	await _finish_level(level, player, 35)
 	await _shot("127_level35_victory")
+
+
+## Common checks for a new v0.11 level: slot, backdrop, souvenir size, secrets + room entrance,
+## coins 75-100, length, checkpoints every 2500-3500 px.
+func _new_level_basics(level: Node, n: int, style: String) -> void:
+	var bg: Texture2D = load(level.FAR_BG)
+	_check(bg != null and bg.get_width() == 1787 and bg.get_height() == 860, "level %d: background is not 1787x860" % n)
+	_check(level.SOUVENIR.size() == 4 and level.find_child("Souvenir", true, false) != null, "level %d: souvenir missing" % n)
+	var sv_tex: Texture2D = load(level.SOUVENIR[2])
+	_check(sv_tex != null and maxi(sv_tex.get_width(), sv_tex.get_height()) == 96, "level %d: souvenir sprite is not 96 px" % n)
+	_check(level.SECRETS.size() == 2 and level.PIPES.size() == 1 and level.PIPE_STYLE == style, "level %d: two secrets + the %s entrance expected" % [n, style])
+	print("LEVEL", n, " coins total=", level.total_coins)
+	_check(level.total_coins >= 75 and level.total_coins <= 100, "level %d: %d coins, want 75-100" % [n, level.total_coins])
+	_check(level.CHECKPOINTS.size() == 5 and level.LEVEL_END >= 16000.0, "level %d: length / checkpoints" % n)
+	var prev := 0.0
+	for cx in level.CHECKPOINTS:
+		var d: float = float(cx) - prev
+		_check(d <= 3500.0 and (prev == 0.0 or d >= 2500.0), "level %d: checkpoint gap %d before %d" % [n, int(d), int(cx)])
+		prev = float(cx)
+
+
+## Hold right, jump (full), wait to land: returns the landing [x, y, on_floor].
+func _hop_right(player: CharacterBody2D, max_t := 3.0) -> Array:
+	Input.action_press("move_right")
+	Input.action_press("jump")
+	var t := 0.0
+	var left_floor := false
+	while t < max_t:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		player.invuln = 5.0
+		if t > 0.5:
+			Input.action_release("jump")
+		if not player.is_on_floor():
+			left_floor = true
+		elif left_floor:
+			break
+	Input.action_release("jump")
+	Input.action_release("move_right")
+	return [player.global_position.x, player.global_position.y, player.is_on_floor()]
+
+
+## v0.11 level 36 "کمربند سیارک‌ها": asteroids pull a falling Naghi onto them; a jump leaves freely;
+## every void is crossed rock to rock with plain full jumps.
+func _level36_checks() -> void:
+	_check(Game.pos_of(36) == 34 and Game.next_id(26) == 36, "level 36 not slotted after level 26")
+	var level = await _load_level(36)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("128_level36_start")
+	_new_level_basics(level, 36, "hatch")
+	_check(level._asteroids.size() == level.ASTEROIDS.size() and level._asteroids.size() >= 8, "level 36: asteroids missing")
+	for a in level.ASTEROIDS:
+		_check(not level._over_ground(float(a[0])), "level 36: asteroid at %d is not over the void" % int(a[0]))
+	var a0: Dictionary = level._asteroids[0]
+	var top0: float = float(a0.cy) - float(a0.r)
+	# a falling Naghi inside the pull lands on the rock
+	level._last_rock = -1
+	_place(player, Vector2(float(a0.cx) + float(a0.r) - 10.0, top0 - 150.0))
+	player.invuln = 5.0
+	var c0: int = level.asteroid_catches
+	await _wait(1.2)
+	print("LEVEL36 pulled onto rock: x=", int(player.global_position.x), " y=", int(player.global_position.y), " top ", int(top0))
+	_check(level.asteroid_catches > c0 and player.is_on_floor() and absf(player.global_position.x - float(a0.cx)) < float(a0.r) * 0.8 and absf(player.global_position.y - top0) < 40.0, "level 36: the pull did not land Naghi on the asteroid (x=%d y=%d)" % [int(player.global_position.x), int(player.global_position.y)])
+	await _shot("129_level36_on_rock")
+	# outside the dotted circle there is no pull
+	level._last_rock = -1
+	_place(player, Vector2(float(a0.cx), top0 - float(a0.pull) - 200.0))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check(player.pull == Vector2.ZERO, "level 36: pulled from outside the dotted circle")
+	# a jump from the top leaves freely (no pull while rising)
+	_place(player, Vector2(float(a0.cx), top0 - 4.0))
+	await _wait(0.3)
+	Input.action_press("jump")
+	var ymin := 99999.0
+	for k in 40:
+		await get_tree().physics_frame
+		ymin = minf(ymin, player.global_position.y)
+	Input.action_release("jump")
+	_check(top0 - ymin > 250.0, "level 36: the pull holds a jump down (rose %d px)" % int(top0 - ymin))
+	await _wait(1.5)
+	# every void: from the ground edge and from each rock, a plain full hop right reaches the next footing
+	var stops: Array = []
+	for i in range(level.GROUND.size() - 1):
+		var e: float = float(level.GROUND[i][1])
+		var f: float = float(level.GROUND[i + 1][0])
+		if f - e < 300.0:
+			continue
+		stops.append(Vector2(e - 40.0, level.GY - 4.0))
+		for a in level._asteroids:
+			if float(a.cx) > e and float(a.cx) < f:
+				stops.append(Vector2(float(a.cx), float(a.cy) - float(a.r) - 4.0))
+	for st in stops:
+		var on_ground: bool = level._over_ground(st.x)
+		_place(player, st - Vector2(220.0, 0.0) if on_ground else st)
+		player.invuln = 5.0
+		player.hearts = 3
+		await _wait(0.25)
+		var h0: int = player.hearts
+		if on_ground:   # a run-up to the edge, like a player
+			Input.action_press("move_right")
+			while player.global_position.x < st.x:
+				await get_tree().physics_frame
+		var land: Array = await _hop_right(player)
+		print("LEVEL36 hop from ", int(st.x), " -> ", int(land[0]), ",", int(land[1]), " floor=", land[2])
+		var gained: float = float(land[0]) - st.x
+		_check(land[2] and player.hearts == h0 and gained > 150.0, "level 36: a hop from x=%d does not reach the next rock (landed x=%d y=%d)" % [int(st.x), int(land[0]), int(land[1])])
+	await _shot("130_level36_chain")
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 60))
+		await _wait(0.3)
+		_check(level.souvenir_got and Game.souvenirs.has(36), "souvenir 36 not collected")
+	player.invuln = 0.0
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	await _finish_level(level, player, 36)
+	await _shot("131_level36_victory")
 
 
 func _tap_action(action: String, hold := 0.1) -> void:
