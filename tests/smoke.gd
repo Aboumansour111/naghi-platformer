@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 0: _moves_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
 				await _shop_level_checks()
@@ -353,6 +353,8 @@ func _run() -> void:
 		await _level29_checks()
 	if Game.LEVEL_COUNT >= 30:
 		await _level30_checks()
+	if Game.LEVEL_COUNT >= 31:
+		await _level31_checks()
 	await _moves_checks()
 	await _brick_rule_check()
 
@@ -1275,7 +1277,7 @@ func _level29_checks() -> void:
 ## (flat, climbing to a cliff, down from the pylon island), every station is flush with its floor,
 ## gulls, souvenir; slotted after level 12.
 func _level30_checks() -> void:
-	_check(Game.pos_of(30) == 14 and Game.next_id(12) == 30 and Game.next_id(30) == 13, "level 30 not slotted after level 12")
+	_check(Game.pos_of(30) == 14 and Game.next_id(12) == 30, "level 30 not slotted after level 12")
 	var level = await _load_level(30)
 	if level == null:
 		return
@@ -1319,6 +1321,42 @@ func _level30_checks() -> void:
 	player.invuln = 0.0
 	await _finish_level(level, player, 30)
 	await _shot("106_level30_victory")
+
+
+## v0.11 level 31 "پاموکاله" (Turkey, 4th): slides push Naghi downhill with almost no grip (he cannot
+## stand still on one), every slide is walkable (< 45 deg) and meets the ground at its foot; souvenir.
+func _level31_checks() -> void:
+	_check(Game.pos_of(31) == 15 and Game.next_id(30) == 31 and Game.next_id(31) == 13, "level 31 not slotted after level 30")
+	var level = await _load_level(31)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("107_level31_start")
+	for sd in level.SLIDES:
+		var ang := rad_to_deg(atan2(float(sd[3]) - float(sd[1]), float(sd[2]) - float(sd[0])))
+		_check(ang > 10.0 and ang < 42.0, "level 31: slide at %d has a bad angle (%.0f)" % [int(sd[0]), ang])
+		_check(absf(float(sd[3]) - level.GY) < 1.0, "level 31: slide at %d does not end on the ground" % int(sd[0]))
+	# stand still on the first slide: the water carries Naghi down
+	var s0: Array = level.SLIDES[0]
+	var x0: float = lerpf(float(s0[0]), float(s0[2]), 0.25)
+	_place(player, Vector2(x0, level.slide_top(s0, x0) - 6))
+	player.invuln = 5.0
+	await _wait(0.3)
+	_check(player.grip < 0.5 and player.wind > 400.0, "level 31: no slide grip / push (%.2f, %.0f)" % [player.grip, player.wind])
+	await _wait(0.6)
+	await _shot("108_level31_slide")
+	_check(player.global_position.x > x0 + 150.0, "level 31: Naghi did not slide down (%d)" % int(player.global_position.x - x0))
+	# holding LEFT on a slide still loses ground
+	var x1: float = lerpf(float(s0[0]), float(s0[2]), 0.3)
+	_place(player, Vector2(x1, level.slide_top(s0, x1) - 6))
+	Input.action_press("move_left")
+	await _wait(0.8)
+	Input.action_release("move_left")
+	_check(player.global_position.x > x1 - 20.0, "level 31: walked up a wet slide")
+	_check(level.SOUVENIR.size() == 4, "level 31: souvenir missing")
+	player.invuln = 0.0
+	await _finish_level(level, player, 31)
+	await _shot("109_level31_victory")
 
 
 func _tap_action(action: String, hold := 0.1) -> void:
