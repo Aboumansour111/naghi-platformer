@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 0: _moves_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
 				await _shop_level_checks()
@@ -357,6 +357,8 @@ func _run() -> void:
 		await _level31_checks()
 	if Game.LEVEL_COUNT >= 32:
 		await _level32_checks()
+	if Game.LEVEL_COUNT >= 33:
+		await _level33_checks()
 	await _moves_checks()
 	await _brick_rule_check()
 
@@ -1365,7 +1367,7 @@ func _level31_checks() -> void:
 ## they drop (screen shake), drop Naghi when down, and come back; a fall from the rampart walk lands
 ## in the courtyard (ground under it); souvenir; slotted after level 14.
 func _level32_checks() -> void:
-	_check(Game.pos_of(32) == 18 and Game.next_id(14) == 32 and Game.next_id(32) == 15, "level 32 not slotted after level 14")
+	_check(Game.pos_of(32) == 18 and Game.next_id(14) == 32, "level 32 not slotted after level 14")
 	var level = await _load_level(32)
 	if level == null:
 		return
@@ -1402,6 +1404,112 @@ func _level32_checks() -> void:
 	player.invuln = 0.0
 	await _finish_level(level, player, 32)
 	await _shot("112_level32_victory")
+
+
+## v0.11 level 33 "نواعیر حماه" (Syria, 4th): water-wheel buckets stay level and carry Naghi up, over
+## the top and down; stepping off on the far bank works; a bucket that dips into the river dunks him
+## (one heart, back to the checkpoint); the bank wheel never dips (ground under it); every river wheel's
+## buckets reach both banks; souvenir, two secrets + a cistern well, the Hama background; slotted after 32.
+func _level33_checks() -> void:
+	_check(Game.pos_of(33) == 19 and Game.next_id(32) == 33, "level 33 not slotted after level 32")
+	var level = await _load_level(33)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("113_level33_start")
+	_check(level._wheels.size() == level.WHEELS.size() and get_tree().get_nodes_in_group("wheel_buckets").size() == 6 * level.WHEELS.size(), "level 33: wheels / buckets missing")
+	var bg: Texture2D = load(level.FAR_BG)
+	_check(bg != null and bg.get_width() == 1787 and bg.get_height() == 860, "level 33: background is not 1787x860")
+	_check(level.SOUVENIR.size() == 4 and level.find_child("Souvenir", true, false) != null, "level 33: souvenir missing")
+	_check(level.SECRETS.size() == 2 and level.PIPES.size() == 1 and level.PIPE_STYLE == "well", "level 33: two secrets + the cistern well expected")
+	# geometry: a wheel over ground never dips below the bank; a river wheel's buckets reach both banks
+	for wd in level.WHEELS:
+		var cx := float(wd[0])
+		var cy := float(wd[1])
+		var r := float(wd[2])
+		if level._over_ground(cx):
+			_check(cy + r < level.GY - 40.0, "level 33: bank wheel at %d dips into the ground" % int(cx))
+		else:
+			var gap := _wide_gap_near(level, cx)
+			_check(not gap.is_empty() and gap[0] >= cx - r - level.WHEEL_BUCKET_W / 2.0 - 5.0 and gap[1] <= cx + r + level.WHEEL_BUCKET_W / 2.0 + 5.0, "level 33: wheel at %d does not reach both banks" % int(cx))
+			_check(absf(cy - level.GY) < 60.0, "level 33: river wheel at %d: its side buckets are not at bank height" % int(cx))
+	# ride: stand in a bucket of the first river wheel as it climbs out of the water
+	var w: Dictionary = level._wheels[1]
+	var k := 3   # bucket 3 starts at the left (angle PI)
+	w.t = float(w.period) * 0.04   # a little above the left: climbing
+	level._place_wheel(w)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var b: Node2D = w.buckets[k]
+	_place(player, b.global_position + Vector2(0, -6))
+	player.invuln = 5.0
+	await _wait(0.25)
+	_check(level.bucket_under_player() == b, "level 33: cannot stand in a bucket")
+	var y0 := player.global_position.y
+	await _wait(1.2)
+	_check(level.bucket_under_player() == b and player.global_position.y < y0 - 100.0, "level 33: the bucket did not carry Naghi up (%d)" % int(y0 - player.global_position.y))
+	_check(absf(b.rotation) < 0.001, "level 33: bucket tilted")
+	await _shot("114_level33_wheel_ride")
+	# over the top and down the right side: the bucket stays level and keeps him; step off on the far bank
+	var t := 0.0
+	while t < 8.0 and level.wheel_bucket_angle(w, k) < TAU - 0.45 and level.wheel_bucket_angle(w, k) > 1.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		player.invuln = 5.0
+	_check(level.bucket_under_player() == b and player.global_position.x > float(w.cx) + 100.0, "level 33: fell out of the bucket over the top")
+	var gap1: float = _wide_gap_near(level, float(w.cx))[1]
+	Input.action_press("move_right")
+	await _wait(0.8)
+	Input.action_release("move_right")
+	_check(player.is_on_floor() and player.global_position.x > gap1 and player.global_position.y <= level.GY + 2.0, "level 33: could not step off onto the far bank (x=%d)" % int(player.global_position.x))
+	# stay in: the bucket goes into the river = a dunk (one heart, back to the checkpoint)
+	player.spawn_point = Vector2(float(level.CHECKPOINTS[0]), level.GY - 5)
+	w.t = float(w.period) * (fposmod(TAU - 0.15 - TAU * k / 6.0, TAU) / TAU)
+	level._place_wheel(w)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_place(player, b.global_position + Vector2(0, -6))
+	player.invuln = 0.0
+	var h0: int = player.hearts
+	var d0: int = level.wheel_dunks
+	t = 0.0
+	while t < 3.0 and level.wheel_dunks == d0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+	_check(level.wheel_dunks == d0 + 1 and player.hearts == h0 - 1, "level 33: riding into the river did not dunk Naghi")
+	_check(absf(player.global_position.x - float(level.CHECKPOINTS[0])) < 40.0, "level 33: dunk did not send Naghi back to the checkpoint")
+	# the bank wheel: a rider can go all the way round and never gets dunked
+	var w0: Dictionary = level._wheels[0]
+	w0.t = 0.0
+	level._place_wheel(w0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var b0: Node2D = w0.buckets[1]   # near the bottom
+	_place(player, b0.global_position + Vector2(0, -6))
+	player.invuln = 5.0
+	d0 = level.wheel_dunks
+	await _wait(2.0)
+	_check(level.wheel_dunks == d0, "level 33: dunked on the bank wheel")
+	# the tall wheel lifts Naghi onto the aqueduct (souvenir ledge): step off its upper right side
+	var w5: Dictionary = level._wheels[5]
+	w5.t = float(w5.period) * ((TAU - 0.6) / TAU)
+	level._place_wheel(w5)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_place(player, w5.buckets[0].global_position + Vector2(0, -6))
+	await _wait(0.15)
+	Input.action_press("move_right")
+	await _wait(0.5)
+	Input.action_release("move_right")
+	await _wait(0.4)
+	var ledge: float = float(level.PLATFORMS[0][1])
+	_check(player.is_on_floor() and absf(player.global_position.y - ledge) < 4.0, "level 33: could not step from the tall wheel onto the aqueduct (y=%d)" % int(player.global_position.y))
+	await _shot("115_level33_aqueduct")
+	player.invuln = 0.0
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	await _finish_level(level, player, 33)
+	await _shot("116_level33_victory")
 
 
 func _tap_action(action: String, hold := 0.1) -> void:
@@ -2204,6 +2312,16 @@ func _wide_gap_near(level: Node, x: float) -> Array:
 	return []
 
 
+## v0.11: the river water wheel standing in a wide gap (level 33), or {}.
+func _wheel_for(level: Node, gap: Array) -> Dictionary:
+	if not ("_wheels" in level):
+		return {}
+	for w in level._wheels:
+		if float(w.cx) > gap[0] and float(w.cx) < gap[1]:
+			return w
+	return {}
+
+
 func _mover_for(gap: Array) -> Node2D:
 	for m in get_tree().get_nodes_in_group("boats") + get_tree().get_nodes_in_group("carts"):
 		if m.global_position.x > gap[0] - 200.0 and m.global_position.x < gap[1] + 200.0:
@@ -2300,7 +2418,48 @@ func _bot_playthrough(n: int) -> void:
 		var waiting := false
 		var gap := _wide_gap_near(level, x)
 		var mv: Node2D = _mover_for(gap) if not gap.is_empty() else null
-		if mv != null:
+		var wh: Dictionary = _wheel_for(level, gap) if not gap.is_empty() else {}
+		if not wh.is_empty():
+			# v0.11: a river water wheel: wait on the bank, jump into a bucket climbing out of the
+			# water, ride still over the top, walk off on the far bank before it dips again
+			want = false
+			var rb: Node2D = level.bucket_under_player()
+			if rb != null:
+				var ang: float = level.wheel_bucket_angle(wh, wh.buckets.find(rb))
+				if ang > TAU - 0.5 or ang < 0.1:
+					Input.action_press("move_right")
+				else:
+					Input.action_release("move_right")
+					waiting = true
+			elif player.is_on_floor() and x < gap[0] + 5.0:
+				if x < gap[0] - 45.0:
+					Input.action_press("move_right")
+				else:
+					Input.action_release("move_right")
+					waiting = true
+					for k in wh.buckets.size():
+						var a: float = level.wheel_bucket_angle(wh, k)
+						if a > PI - 0.14 and a < PI - 0.02:
+							Input.action_press("move_right")
+							want = true
+			elif not player.is_on_floor():
+				Input.action_release("move_left")
+				Input.action_release("move_right")
+				if x > float(wh.cx):
+					Input.action_press("move_right")
+				else:
+					var best: Node2D = null
+					for bb in wh.buckets:
+						if bb.global_position.x < float(wh.cx) and bb.global_position.y > player.global_position.y - 40.0 and (best == null or absf(bb.global_position.x - x) < absf(best.global_position.x - x)):
+							best = bb
+					if best != null and x < best.global_position.x - 25.0:
+						Input.action_press("move_right")
+					elif best != null and x > best.global_position.x + 25.0:
+						Input.action_press("move_left")
+			else:
+				Input.action_release("move_left")
+				Input.action_press("move_right")
+		elif mv != null:
 			want = false
 			var py := player.global_position.y
 			var riding: bool = x >= gap[0] + 5.0 and absf(py - mv.global_position.y) < 14.0 and absf(mv.global_position.x - x) < 115.0 and absf(player.velocity.y) < 200.0
