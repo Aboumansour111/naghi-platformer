@@ -2072,7 +2072,7 @@ func _walls_jumpable(level: Node, n: int) -> void:
 	for o in obs:
 		var floor_y: float = level.GY
 		for p in obs:
-			if absf(float(p[1]) - float(o[0])) < 6.0 and float(p[2]) > float(o[2]):
+			if p != o and absf(float(p[1]) - float(o[0])) < 6.0 and float(p[2]) >= float(o[2]):
 				floor_y = minf(floor_y, float(p[2]))
 		var rise: float = floor_y - float(o[2])
 		if rise <= JUMP_CLEAR:
