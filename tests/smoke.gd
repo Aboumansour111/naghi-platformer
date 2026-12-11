@@ -2561,6 +2561,7 @@ func _level8_checks() -> void:
 	var level = await _load_level(8)
 	if level == null:
 		return
+	_stretch_checks(level, 8, 16000.0)
 	var player: CharacterBody2D = level.player
 	await _shot("25_level8_start")
 	_check(level.WINDS.size() >= 3 and level.GOAL_SPRITE.ends_with("goal_khavar.png"), "level 8 wind / goal vehicle missing")
@@ -2616,6 +2617,7 @@ func _level9_checks() -> void:
 	var level = await _load_level(9)
 	if level == null:
 		return
+	_stretch_checks(level, 9, 16000.0)
 	var player: CharacterBody2D = level.player
 	await _shot("29_level9_start")
 	var o: Array = level.OIL[0]
