@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 0: _moves_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
 				await _shop_level_checks()
@@ -313,7 +313,7 @@ func _run() -> void:
 
 	if lo <= 1:
 		await _goose_edge_check()
-	var level_checks := {2: _level2_checks, 3: _level3_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks}
+	var level_checks := {2: _level2_checks, 3: _level3_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks}
 	for n in range(maxi(lo, 2), mini(hi, Game.LEVEL_COUNT) + 1):
 		if level_checks.has(n):
 			await level_checks[n].call()
@@ -2107,6 +2107,161 @@ func _tap_action(action: String, hold := 0.1) -> void:
 
 ## v0.7 world 6 moves on level 1's flat start (switched on only for this test): ground dash,
 ## one air dash per airtime, wall slide + wall jump off a test wall. Old levels keep them off.
+
+## v0.11 level 38 "سراب": mirages have no body (a jump onto one falls through), shimmer from afar and
+## melt when Naghi comes near; no mirage sits on a real ledge's spot (the two are never confused).
+func _level38_checks() -> void:
+	_check(Game.pos_of(38) == 38 and Game.next_id(28) == 38, "level 38 not slotted after level 28")
+	var level = await _load_level(38)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("134_level38_start")
+	_new_level_basics(level, 38, "qanat")
+	_check(level._mirages.size() == level.MIRAGES.size() and level._mirages.size() >= 10, "level 38: mirages missing")
+	for m in level.MIRAGES:
+		for pl in level.PLATFORMS:
+			_check(absf(float(m[0]) - float(pl[0])) > 230.0 or absf(float(m[1]) - float(pl[1])) > 60.0, "level 38: mirage at %d overlaps a real ledge" % int(m[0]))
+	var m0: Dictionary = level._mirages[0]
+	_check(level._over_ground(float(m0.cx)), "level 38: the teaching mirage is not over safe sand")
+	# from afar it is there, with its shimmer
+	_place(player, Vector2(300, level.GY - 4))
+	await _wait(1.0)
+	_check(float(m0.a) > 0.9 and m0.node.visible, "level 38: the mirage is not visible from afar")
+	await _shot("135_level38_mirage_far")
+	# close by it melts
+	var f0: int = level.mirage_fades
+	_place(player, Vector2(float(m0.cx) - 120.0, level.GY - 4))
+	await _wait(1.0)
+	print("LEVEL38 mirage alpha near=", snappedf(float(m0.a), 0.01), " fades=", level.mirage_fades)
+	_check(float(m0.a) < 0.1 and level.mirage_fades > f0, "level 38: the mirage did not melt when Naghi came near")
+	await _shot("136_level38_mirage_melted")
+	# no body: dropped right over it, Naghi falls through to the sand
+	_place(player, Vector2(float(m0.cx), float(m0.top) - 120.0))
+	player.invuln = 5.0
+	await _wait(1.2)
+	print("LEVEL38 dropped on a mirage: y=", int(player.global_position.y))
+	_check(player.is_on_floor() and absf(player.global_position.y - level.GY) < 8.0, "level 38: a mirage held Naghi up (y=%d)" % int(player.global_position.y))
+	# a mirage over a pit: falling through it costs a heart
+	var mp: Dictionary = {}
+	for m in level._mirages:
+		if not level._over_ground(float(m.cx)):
+			mp = m
+			break
+	_check(not mp.is_empty(), "level 38: no mirage over a pit")
+	if not mp.is_empty():
+		player.invuln = 0.0
+		player.hearts = 3
+		_place(player, Vector2(float(mp.cx), float(mp.top) - 100.0))
+		await _wait(2.0)
+		_check(player.hearts == 2, "level 38: the mirage over the pit at %d did not drop Naghi into it" % int(mp.cx))
+		player.hearts = 3
+		level.hud.set_hearts(3)
+	# the real stair to the high path holds (ledges with no shimmer)
+	var top_pl: Array = level.PLATFORMS[3]
+	_place(player, Vector2(float(top_pl[0]), float(top_pl[1]) - 60.0))
+	await _wait(0.8)
+	_check(player.is_on_floor() and absf(player.global_position.y - float(top_pl[1])) < 6.0, "level 38: the real top ledge does not hold")
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 60))
+		await _wait(0.3)
+		_check(level.souvenir_got and Game.souvenirs.has(38), "souvenir 38 not collected")
+	player.invuln = 0.0
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	await _finish_level(level, player, 38)
+	await _shot("137_level38_victory")
+
+
+## v0.11 level 39 "گرمای ظهر و آب": the water bar drains in the sun, slowly in the shade; a spring and
+## a canteen fill it; empty costs a heart; a runner on the plain path always reaches water in time.
+func _level39_checks() -> void:
+	_check(Game.pos_of(39) == 39 and Game.next_id(38) == 39, "level 39 not slotted after level 38")
+	var level = await _load_level(39)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("138_level39_start")
+	_new_level_basics(level, 39, "qanat")
+	_check(level.THIRST and level._canteens.size() == level.CANTEENS.size() and level.SPRINGS.size() >= 3 and level.SHADES.size() >= 5, "level 39: thirst parts missing")
+	await _wait(0.2)
+	_check(level._thirst_bar != null and level._thirst_bar.visible, "level 39: water bar missing")
+	# sun: about THIRST_DRAIN a second
+	var sun_x := 3400.0
+	_check(not level.in_shade(sun_x) and not level.spring_at(sun_x), "level 39: test spot is not in the sun")
+	_place(player, Vector2(sun_x, level.GY - 4))
+	player.invuln = 5.0
+	level.thirst = level.THIRST_MAX
+	await _wait(2.0)
+	var d_sun: float = level.THIRST_MAX - level.thirst
+	# shade: much slower
+	var sh: Array = level.SHADES[0]
+	_place(player, Vector2((float(sh[0]) + float(sh[1])) / 2.0, level.GY - 4))
+	level.thirst = level.THIRST_MAX
+	await _wait(2.0)
+	var d_shade: float = level.THIRST_MAX - level.thirst
+	print("LEVEL39 drain 2 s: sun ", snappedf(d_sun, 0.01), " shade ", snappedf(d_shade, 0.01))
+	_check(d_sun > 1.5 and d_sun < 2.5 and d_shade < d_sun * 0.4 and level.shade_ticks > 0, "level 39: sun/shade drain wrong (sun %.2f shade %.2f)" % [d_sun, d_shade])
+	await _shot("139_level39_shade")
+	# a spring fills it while you stand in it
+	_place(player, Vector2(float(level.SPRINGS[1]), level.GY - 4))
+	level.thirst = 3.0
+	await _wait(1.0)
+	_check(level.thirst > 10.0 and level.spring_ticks > 0, "level 39: the spring does not fill the bar (%.1f)" % level.thirst)
+	await _shot("140_level39_spring")
+	# a canteen fills it at once
+	var cd0: int = level.canteens_drunk
+	var c0: Dictionary = level._canteens[0]
+	_place(player, Vector2(c0.pos.x - 200.0, level.GY - 4))
+	level.thirst = 3.0
+	Input.action_press("move_right")
+	await _wait(0.9)
+	Input.action_release("move_right")
+	_check(level.canteens_drunk > cd0 and level.thirst > level.THIRST_MAX - 1.0, "level 39: the canteen on the path was not drunk")
+	# empty = one heart, then half a bar
+	_place(player, Vector2(sun_x, level.GY - 4))
+	player.invuln = 0.0
+	player.hearts = 3
+	var o0: int = level.thirst_outs
+	level.thirst = 0.3
+	await _wait(0.8)
+	_check(level.thirst_outs == o0 + 1 and player.hearts == 2 and absf(level.thirst - level.THIRST_MAX * 0.5) < 1.0, "level 39: an empty bar did not cost one heart")
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	# a runner on the ground path (390 px/s, path canteens and springs only) never runs dry
+	var water: Array = []
+	for sp in level.SPRINGS:
+		water.append(float(sp))
+	for c in level.CANTEENS:
+		if float(c[1]) >= 480.0:
+			water.append(float(c[0]))
+	water.append(float(level.GOAL_X))
+	water.sort()
+	var prev := 0.0
+	for w in water:
+		var sun_px := 0.0
+		var x := prev
+		while x < w:
+			if not level.in_shade(x):
+				sun_px += 10.0
+			x += 10.0
+		var need: float = sun_px / 390.0 * level.THIRST_DRAIN * 1.4
+		_check(need < level.THIRST_MAX, "level 39: %d..%d is too long without water (%.1f s of thirst)" % [int(prev), int(w), need])
+		prev = w
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 60))
+		await _wait(0.3)
+		_check(level.souvenir_got and Game.souvenirs.has(39), "souvenir 39 not collected")
+	player.invuln = 0.0
+	player.hearts = 3
+	level.thirst = level.THIRST_MAX
+	level.hud.set_hearts(3)
+	await _finish_level(level, player, 39)
+	await _shot("141_level39_victory")
+
+
 func _moves_checks() -> void:
 	Game.goto_level(1)
 	await _wait(1.0)
