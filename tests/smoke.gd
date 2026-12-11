@@ -1840,7 +1840,7 @@ func _level35_checks() -> void:
 	_check(level.SECRETS.size() == 2 and level.PIPES.size() == 1 and level.PIPE_STYLE == "lenj", "level 35: two secrets + the lenj hatch expected")
 	print("LEVEL35 coins total=", level.total_coins)
 	_check(level.total_coins == 95, "level 35: %d coins, want 95" % level.total_coins)
-	_check(absf(level.LEVEL_END - 16800.0) < 1.0 and level.CHECKPOINTS.size() == 5, "level 35: length / checkpoints")
+	_check(absf(level.LEVEL_END - 19300.0) < 1.0 and level.CHECKPOINTS.size() == 5, "level 35: length / checkpoints")   # v0.11.1: +2500 for the crab boss
 	var prev := 0.0
 	for cx in level.CHECKPOINTS:
 		var d: float = float(cx) - prev
@@ -1977,6 +1977,7 @@ func _level35_checks() -> void:
 		_place(player, sv.global_position + Vector2(0, 60))
 		await _wait(0.3)
 		_check(level.souvenir_got and Game.souvenirs.has(35), "souvenir 35 not collected")
+	await _skin_boss_checks(level, player, 35, "crab")
 	player.invuln = 0.0
 	player.hearts = 3
 	level.hud.set_hearts(3)
@@ -1989,6 +1990,64 @@ func _level35_checks() -> void:
 ## v0.11 lengthening round: an old level grew ~30%: long enough, checkpoints 2500..3500 apart
 ## (the first one at most 3500 from the start), the goal after the last one, and the world's
 ## secret-room entrance.
+## v0.11.1 world bosses (levels 35, 37, 39 reuse boss_ram.gd with their own skin): the arena sits on
+## flat ground before the camper, the boss telegraphs and charges, takes three stomps and the gate drops.
+func _skin_boss_checks(level: Node, player: CharacterBody2D, n: int, skin: String) -> void:
+	var boss = level.boss
+	_check(boss != null and boss.skin == skin and boss.has_method("_end_charge"), "level %d: %s boss missing" % [n, skin])
+	if boss == null:
+		return
+	for sfx in ["walk", "charge", "dizzy"]:
+		var tx: Texture2D = load("res://assets/sprites/%s_%s.png" % [skin, sfx])
+		_check(tx != null and maxi(tx.get_width(), tx.get_height()) <= 256, "level %d: %s_%s sprite missing or too big" % [n, skin, sfx])
+	var a0: float = level.BOSS[0]
+	var a1: float = level.BOSS[1]
+	for x in range(int(a0) - 300, int(a1) + 300, 20):
+		_check(level._over_ground(float(x)), "level %d: boss arena has a gap at %d" % [n, x])
+	_check(level.GOAL_X > a1 + 400.0 and level.LEVEL_END > level.GOAL_X, "level %d: camper not after the boss gate" % n)
+	_check(get_tree().get_nodes_in_group("boss_gate").size() == 1, "level %d: boss gate missing" % n)
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	_place(player, Vector2(a0 + 100, level.GY - 5))
+	var saw_tele := false
+	var t := 0.0
+	while t < 6.0 and boss.charges == 0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		player.invuln = 5.0
+		if "thirst" in level:
+			level.thirst = level.THIRST_MAX
+		if boss.state == "tele":
+			saw_tele = true
+	print("LEVEL", n, " boss ", skin, " tele=", saw_tele, " charges=", boss.charges)
+	_check(saw_tele and boss.charges >= 1, "level %d: %s never telegraphed + charged" % [n, skin])
+	if shots_dir != "":
+		var mid_x: float = (a0 + a1) * 0.5
+		var side := 320.0 if boss.global_position.x < mid_x else -320.0
+		_place(player, Vector2(boss.global_position.x + side, level.GY - 5))
+		player.invuln = 5.0
+		for _f in 3:
+			await get_tree().physics_frame
+	await _shot("%d_level%d_boss" % [150 + n, n])
+	var tries := 0
+	while boss.hits_taken < 3 and tries < 8:
+		tries += 1
+		var before: int = boss.hits_taken
+		await _wait(1.6)
+		_place(player, boss.global_position + Vector2(0, -330))
+		player.velocity = Vector2(0, 300)
+		for f in 60:
+			player.invuln = 5.0
+			await get_tree().physics_frame
+			if boss.hits_taken > before:
+				break
+	print("LEVEL", n, " boss ", skin, ": hits=", boss.hits_taken, " dead=", boss.dead, " drops=", tries)
+	_check(boss.hits_taken == 3 and boss.dead, "level %d: %s did not take three stomps" % [n, skin])
+	await _wait(2.0)
+	_check(get_tree().get_nodes_in_group("boss_gate").is_empty(), "level %d: boss gate did not open" % n)
+	player.invuln = 0.0
+
+
 func _stretch_checks(level: Node, n: int, min_end: float) -> void:
 	_check(level.LEVEL_END >= min_end, "level %d not lengthened: %d" % [n, int(level.LEVEL_END)])
 	var prev := 0.0

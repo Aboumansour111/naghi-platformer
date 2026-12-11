@@ -9,12 +9,13 @@ extends "res://scripts/level.gd"
 ##  3. twist: a dark cave (FOG, sight 460 px): coins and jellyfish glow (FOG_GLOW), a glowing fish
 ##     waits at each pocket (GLOW_FISH), a current under the roof pushes back (-100 px/s).
 ##  4. finale: a big pocket in a tidal cave with the souvenir (a rainbow Hormuz sea shell), the lenj
-##     hatch (secret hold), then the camper bus.
+##     hatch (secret hold), then (v0.11.1) the world's boss on the beach - the big crab of Hormuz
+##     (boss_ram.gd skin "crab", three stomps on its shell, the stone gate drops) - and the camper bus.
 ## No stretch under the roof is longer than 7 s of swimming between two breaths (smoke test).
 
 
 func _setup() -> void:
-	LEVEL_END = 16800.0
+	LEVEL_END = 19300.0   # v0.11.1: +2500 for the boss beach
 	FAR_BG = "res://assets/bg/bg_far_hormuz_cave.jpg"
 	FAR_Y = -60.0
 	MID_TINT = Color(1, 1, 1, 0)
@@ -23,7 +24,7 @@ func _setup() -> void:
 		[4900, "جزر که بشه کل غار خشک میشه! موقع مد، از جیب به جیب"],
 		[8350, "غار تاریکه! دنبال ماهی نورانی برو"],
 		[11850, "یه جیب هوای بزرگ... اون بالا چیه؟"]]
-	GROUND = [[0, 2300], [3700, 5000], [7500, 8300], [10900, 11800], [14200, 16800]]
+	GROUND = [[0, 2300], [3700, 5000], [7500, 8300], [10900, 11800], [14200, 19300]]
 	SEA = [[2300, 3700], [5000, 7500], [8300, 10900], [11800, 14200]]
 	# [x0, x1, low-water y, high-water y, period, phase]: the test cave and the finale cave
 	TIDES = [[5000, 7500, 1040, 650, 20.0, 4.0],
@@ -66,9 +67,15 @@ func _setup() -> void:
 	TEA = [Vector2(8000, 420)]
 	SOUVENIR = [12950, 760, "res://assets/sprites/souvenir_shell.png", "صدف رنگی هرمز"]
 	CHECKPOINTS = [2150.0, 4800.0, 7700.0, 11000.0, 14400.0]
-	GOAL_X = 16450.0
+	# v0.11.1 boss of the Hormozgan world: the big crab of Hormuz on the beach before the camper
+	# (boss_ram.gd, skin "crab": sidles, snaps its claws 0.9 s, rushes; three stomps on its shell)
+	BOSS = [16500.0, 17900.0]
+	BOSS_SCRIPT = "res://scripts/boss_ram.gd"
+	BOSS_SKIN = "crab"
+	BOSS_GATE_TEX = "res://assets/sprites/stone_block.png"
+	GOAL_X = 18950.0
 	HOUSES = []
-	BUSHES = [400, 2100, 3900, 7600, 11100, 14600, 16300]
+	BUSHES = [400, 2100, 3900, 7600, 11100, 14600, 16300, 18500]
 	ROCKS = []
 	WINDS = []
 	CRUMBLES = []

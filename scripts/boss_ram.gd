@@ -12,6 +12,12 @@ signal defeated
 ## v0.7: level 22 reuses this boss as «گاومیش اروند» (the Arvand water buffalo) with skin "buffalo"
 var skin := "ram"
 var coat := Color(0.92, 0.86, 0.8)
+## v0.11.1: the toasts per skin: [wake, first hit, second hit, gives up]. A skin not listed (ram,
+## buffalo) keeps the ram's lines.
+const LINES := {
+	"ram": ["قوچ پیر قلعه! سه بار بپر رو سرش", "ایشه! شاخش گیج رفت", "دو تا! رو به رشدی؟", "مگه داریم؟! قوچ پیر قهر کرد و رفت بالای کوه"],
+	"crab": ["خرچنگ گندهٔ هرمز! سه بار بپر رو لاکش", "ایشه! چنگالش گیج رفت", "دو تا! رو به رشدی؟", "مگه داریم؟! خرچنگ قهر کرد و رفت تو دریا"],
+}
 
 const SCALE := 1.45
 const WALK := 110.0
@@ -70,6 +76,10 @@ func _ready() -> void:
 	add_child(area)
 
 
+func _line(i: int) -> String:
+	return (LINES[skin] if LINES.has(skin) else LINES["ram"])[i]
+
+
 func _set_tex(t: Texture2D) -> void:
 	sprite.texture = t
 	sprite.offset = Vector2(0, -t.get_height() / 2.0 + 4.0)
@@ -82,7 +92,7 @@ func _physics_process(delta: float) -> void:
 		if player.global_position.x > arena_min - 200.0:
 			_woke = true
 			if level:
-				level.hud.show_toast("قوچ پیر قلعه! سه بار بپر رو سرش", Color(1.0, 0.85, 0.4))
+				level.hud.show_toast(_line(0), Color(1.0, 0.85, 0.4))
 		else:
 			return
 	_t += delta
@@ -188,9 +198,8 @@ func hit(by: Node = null) -> void:
 	if level:
 		level.shake(12.0)
 		level.on_goose_stomped(global_position + Vector2(0, -90))
-		var lines := ["ایشه! شاخش گیج رفت", "دو تا! رو به رشدی؟", ""]
 		if hp > 0:
-			level.hud.show_toast(lines[hits_taken - 1], Color(1.0, 0.85, 0.4))
+			level.hud.show_toast(_line(hits_taken), Color(1.0, 0.85, 0.4))
 	if hp <= 0:
 		_give_up()
 
@@ -200,7 +209,7 @@ func _give_up() -> void:
 	collision_layer = 0
 	area.set_deferred("monitoring", false)
 	if level:
-		level.hud.show_toast("مگه داریم؟! قوچ پیر قهر کرد و رفت بالای کوه", Color(0.7, 1.0, 0.6))
+		level.hud.show_toast(_line(3), Color(0.7, 1.0, 0.6))
 	defeated.emit()
 	var tw := create_tween()
 	tw.tween_interval(0.6)
