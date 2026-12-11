@@ -272,6 +272,24 @@ const RAFT_W := 220.0
 var tide_clock := 0.0
 var tide_lifts := 0           # read by the smoke test (swimmer carried up by the flood)
 var _tides: Array = []        # [{x0, x1, low, high, period, phase, y, state, warned}]
+## v0.11 (level 35, Hormuz sea cave): AIR_POCKETS = [[x0, x1, roof_y, line_y]] trapped air under a
+## dome of a flooded cave roof (HANG_WALLS). While the sea outside stands above line_y the pocket holds
+## its own water line at line_y: a swimmer floats there (player.swim_surface = line_y) with his head in
+## the air and his air refills POCKET_REFILL x faster than it drains. When the tide drops under line_y
+## the whole cave is open air anyway. Keep roof_y <= line_y - 180 (room for Naghi's head).
+var AIR_POCKETS: Array = []
+const POCKET_REFILL := 8.0
+var pocket_breaths := 0       # read by the smoke test (ticks spent breathing in a pocket)
+var _pockets: Array = []      # [{x0, x1, roof, line, air, ripple}]
+## FOG_GLOW: coins and jellyfish inside a FOG zone glow through the dark (drawn over the fog).
+## GLOW_FISH = [[x, y], ...]: waypoints of a little glowing guide fish; it waits at the next waypoint
+## ahead of Naghi (and swims on to the next one when he comes close), showing the way through a dark cave.
+var FOG_GLOW := false
+var GLOW_FISH: Array = []
+var _glow_layer: CanvasLayer
+var _glows: Array = []        # [{node, src, kind}]
+var _fish: Node2D
+var fish_target := -1         # index into GLOW_FISH the fish is at (read by the smoke test)
 var _seas: Array = []         # [{x0, x1, back, water, line, foam, tide}]
 var _rafts: Array = []        # [{body, x, rest}]
 var _bubbles: Array = []
@@ -540,6 +558,10 @@ func _ready() -> void:
 		_add_quicksand(q[0], q[1])
 	if not FOG.is_empty():
 		_add_fog()
+	for ap in AIR_POCKETS:   # v0.11 level 35
+		_add_air_pocket(ap)
+	if FOG_GLOW or not GLOW_FISH.is_empty():
+		_add_glow_layer()
 	for m in METEORS:
 		_add_meteor(m)
 	for al in ALIENS:
@@ -1257,7 +1279,7 @@ func _physics_process(_delta: float) -> void:
 		_tick_sea(_delta)
 	if not _meteors.is_empty() or not _aliens.is_empty():
 		_tick_space(_delta)
-	if not QUICKSAND.is_empty() or not FOG.is_empty():
+	if not QUICKSAND.is_empty() or not FOG.is_empty() or _glow_layer != null:
 		_tick_desert(_delta)
 	if ammo > 0 and player.controls_enabled and Input.is_action_just_pressed("shoot"):
 		fire_blaster()
@@ -3235,10 +3257,24 @@ func _tick_sea(delta: float) -> void:
 		for k in ln.get_point_count():
 			var p: Vector2 = ln.get_point_position(k)
 			ln.set_point_position(k, Vector2(p.x, sy + sin(t * 2.2 + p.x * 0.02) * 4.0))
+	for pkd in _pockets:   # v0.11: a pocket shows only while the sea outside is above its line
+		var on: bool = sea_surface_at((float(pkd.x0) + float(pkd.x1)) / 2.0) < float(pkd.line) - 5.0
+		pkd.air.visible = on
+		var rl: Line2D = pkd.ripple
+		for k in rl.get_point_count():
+			var q: Vector2 = rl.get_point_position(k)
+			rl.set_point_position(k, Vector2(q.x, float(pkd.line) + sin(t * 2.6 + q.x * 0.03) * 3.0))
 	# air: drains with the head under water, refills fast at the surface or out of the sea
 	var under := wet and pp.y - 160.0 > surf
 	if finished:
 		under = false
+	var pk := pocket_at(pp)   # v0.11: trapped air under a cave dome
+	if wet and not pk.is_empty():
+		player.swim_surface = float(pk.line)
+		if pp.y - 160.0 < float(pk.line):
+			under = false
+			pocket_breaths += 1
+			air = minf(air + delta * POCKET_REFILL, AIR_MAX)
 	if under:
 		air = maxf(air - delta, 0.0)
 	else:
@@ -3507,6 +3543,8 @@ func _tick_desert(delta: float) -> void:
 		_fog.visible = _fog_a > 0.01
 		var sp := player.get_global_transform_with_canvas().origin + Vector2(0, -90)
 		_fog.position = sp - _fog.size / 2.0
+	if _glow_layer != null:
+		_tick_glow(delta)
 
 
 # ------------------------------------------------------------------ v0.11: stoplights (level 29)
@@ -4207,3 +4245,149 @@ func _add_raft(x: float, rest: float) -> void:
 	_rafts.append({"body": b, "x": x, "rest": rest})
 	b.position = Vector2(x, rest)
 	b.reset_physics_interpolation()
+
+
+# ------------------------------------------------------------------ v0.11: sea cave (level 35)
+
+## The air pocket around a swimmer at pos (his head under the dome, the sea outside above its line), or {}.
+func pocket_at(pos: Vector2) -> Dictionary:
+	for pk in _pockets:
+		if pos.x >= float(pk.x0) and pos.x <= float(pk.x1) and pos.y - 160.0 > float(pk.roof) - 40.0 \
+				and sea_surface_at(pos.x) < float(pk.line):
+			return pk
+	return {}
+
+
+func _add_air_pocket(d: Array) -> void:
+	var x0 := float(d[0])
+	var x1 := float(d[1])
+	var roof := float(d[2])
+	var line := float(d[3])
+	var air := Polygon2D.new()   # pale, glittering air under the dome (over the water tint)
+	air.name = "AirPocket"
+	air.polygon = PackedVector2Array([Vector2(x0, roof), Vector2(x1, roof), Vector2(x1, line), Vector2(x0, line)])
+	air.vertex_colors = PackedColorArray([Color(0.75, 0.9, 1.0, 0.18), Color(0.75, 0.9, 1.0, 0.18), Color(0.9, 0.98, 1.0, 0.42), Color(0.9, 0.98, 1.0, 0.42)])
+	air.z_index = 7
+	_world.add_child(air)
+	var ripple := Line2D.new()   # the pocket's own water line
+	ripple.width = 5.0
+	ripple.default_color = Color(0.92, 0.99, 1.0, 0.9)
+	var n := maxi(2, int((x1 - x0) / 30.0))
+	for k in n + 1:
+		ripple.add_point(Vector2(x0 + (x1 - x0) * k / n, line))
+	air.add_child(ripple)
+	ripple.position = Vector2.ZERO
+	for k in 3:   # drops falling from the dome
+		var drip := CPUParticles2D.new()
+		drip.position = Vector2(lerpf(x0 + 30.0, x1 - 30.0, (k + 0.5) / 3.0), roof + 4.0)
+		drip.amount = 2
+		drip.lifetime = 0.9
+		drip.gravity = Vector2(0, 600)
+		drip.initial_velocity_min = 0.0
+		drip.initial_velocity_max = 10.0
+		drip.scale_amount_min = 2.0
+		drip.scale_amount_max = 4.0
+		drip.color = Color(0.85, 0.97, 1.0, 0.8)
+		air.add_child(drip)
+	_pockets.append({"x0": x0, "x1": x1, "roof": roof, "line": line, "air": air, "ripple": ripple})
+
+
+func _add_glow_layer() -> void:
+	_glow_layer = CanvasLayer.new()
+	_glow_layer.name = "Glow"
+	_glow_layer.layer = 4   # same layer as the fog, added after it: drawn over the dark
+	_glow_layer.follow_viewport_enabled = true
+	add_child(_glow_layer)
+	if FOG_GLOW:
+		for spr in _coin_sprs:
+			if spr == null:
+				continue
+			var a := spr.get_parent() as Node2D
+			if not _in_fog_x(a.position.x):
+				continue
+			var g := Sprite2D.new()
+			g.texture = Effects.glow_texture(Color(1.0, 0.85, 0.3))
+			g.scale = Vector2(1.5, 1.5)
+			var c := Sprite2D.new()
+			c.texture = spr.texture
+			c.modulate = Color(1, 1, 1, 0.85)
+			g.add_child(c)
+			c.scale = Vector2(1.0 / 1.5, 1.0 / 1.5)
+			g.position = a.position
+			_glow_layer.add_child(g)
+			_glows.append({"node": g, "src": a, "kind": "coin"})
+		for j in _jellies:
+			var s: Sprite2D = j.node
+			if not _in_fog_x(s.position.x):
+				continue
+			var g := Sprite2D.new()
+			g.texture = Effects.glow_texture(Color(1.0, 0.45, 0.85))
+			g.scale = Vector2(2.6, 2.6)
+			var c := Sprite2D.new()
+			c.texture = s.texture
+			c.modulate = Color(1.0, 0.75, 0.95, 0.8)
+			c.scale = Vector2(1.0 / 2.6, 1.0 / 2.6)
+			g.add_child(c)
+			_glow_layer.add_child(g)
+			_glows.append({"node": g, "src": s, "kind": "jelly"})
+	if not GLOW_FISH.is_empty():
+		_fish = Node2D.new()
+		_fish.name = "GlowFish"
+		var halo := Sprite2D.new()
+		halo.texture = Effects.glow_texture(Color(0.4, 1.0, 0.85))
+		halo.scale = Vector2(2.2, 2.2)
+		_fish.add_child(halo)
+		var body := Polygon2D.new()   # a little cartoon fish: body, tail and an eye
+		body.polygon = PackedVector2Array([Vector2(26, 0), Vector2(12, -12), Vector2(-10, -11), Vector2(-20, 0), Vector2(-10, 11), Vector2(12, 12)])
+		body.color = Color(0.55, 1.0, 0.85)
+		_fish.add_child(body)
+		var tail := Polygon2D.new()
+		tail.polygon = PackedVector2Array([Vector2(-18, 0), Vector2(-34, -13), Vector2(-30, 0), Vector2(-34, 13)])
+		tail.color = Color(0.35, 0.9, 0.95)
+		_fish.add_child(tail)
+		var eye := Polygon2D.new()
+		var ep := PackedVector2Array()
+		for k in 8:
+			ep.append(Vector2(15, -3) + Vector2.from_angle(k * TAU / 8.0) * 3.5)
+		eye.polygon = ep
+		eye.color = Color(0.05, 0.1, 0.2)
+		_fish.add_child(eye)
+		_fish.position = Vector2(GLOW_FISH[0][0], GLOW_FISH[0][1])
+		_glow_layer.add_child(_fish)
+		fish_target = 0
+
+
+func _in_fog_x(x: float) -> bool:
+	for f in FOG:
+		if x >= float(f[0]) - 100.0 and x <= float(f[1]) + 100.0:
+			return true
+	return false
+
+
+func _tick_glow(delta: float) -> void:
+	var t := Time.get_ticks_msec() / 1000.0
+	var a := clampf(_fog_a * 1.2, 0.0, 1.0) if not FOG.is_empty() else 1.0
+	for gl in _glows:
+		var nd: Sprite2D = gl.node
+		if not is_instance_valid(gl.src) or (gl.kind == "coin" and gl.src.get_meta("taken", false)):
+			nd.visible = false
+			continue
+		nd.visible = a > 0.02
+		nd.modulate.a = a * (0.85 + 0.15 * sin(t * 4.0 + nd.position.x))
+		if gl.kind == "jelly":
+			nd.position = gl.src.position
+	if _fish != null:
+		var pp := player.global_position
+		# the next waypoint ahead of Naghi; the fish swims there and waits, wiggling
+		var k := 0
+		while k < GLOW_FISH.size() - 1 and float(GLOW_FISH[k][0]) < pp.x + 120.0:
+			k += 1
+		fish_target = k
+		var want := Vector2(GLOW_FISH[k][0], GLOW_FISH[k][1]) + Vector2(sin(t * 1.7) * 14.0, sin(t * 2.3) * 10.0)
+		var dv := want - _fish.position
+		_fish.position += dv.limit_length(320.0 * delta)
+		if absf(dv.x) > 4.0:
+			_fish.scale.x = signf(dv.x)
+		_fish.rotation = sin(t * 9.0) * 0.08
+		var near := absf(pp.x - _fish.position.x) < 1400.0
+		_fish.visible = near
