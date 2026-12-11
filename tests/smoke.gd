@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 0: _moves_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
 				await _shop_level_checks()
@@ -361,6 +361,8 @@ func _run() -> void:
 		await _level33_checks()
 	if Game.LEVEL_COUNT >= 34:
 		await _level34_checks()
+	if Game.LEVEL_COUNT >= 35:
+		await _level35_checks()
 	await _moves_checks()
 	await _brick_rule_check()
 
@@ -1700,6 +1702,231 @@ func _level34_checks() -> void:
 	await _shot("122_level34_victory")
 
 
+## v0.11 level 35 "غار زیر آب": AIR POCKETS under a flooded cave roof. A pocket refills the air 8x and
+## holds a swimmer at its own water line; the ebb drains a tidal cave; the dark cave glows (coins,
+## jellies, a guide fish) and its current pushes back; no stretch without air is longer than 7 s.
+## Swimmers are paddled (a still swimmer sinks); after a tide change the test waits 0.1 s.
+
+## Longest swim (s) between two breaths under the cave roofs of bay [x0, x1] at its highest water,
+## against its strongest opposing current. Air: open water, a pocket, an air bubble.
+func _air_gap_s(level: Node, x0: float, x1: float) -> Array:
+	var td: Dictionary = level.tide_of(x0 + 1.0)
+	var surf: float = level.SEA_SURFACE if td.is_empty() else float(td.high)
+	var worst := 0.0
+	var at := x0
+	var run_from := -1.0
+	var x := x0
+	while x <= x1:
+		var roofed := false
+		for hw in level.HANG_WALLS:
+			if x >= float(hw[0]) and x < float(hw[1]) and float(hw[3]) > surf + 60.0:
+				roofed = true
+		var breath := not roofed
+		for pk in level.AIR_POCKETS:
+			if x >= float(pk[0]) and x < float(pk[1]) and float(pk[3]) > surf:
+				breath = true
+		for b in level.AIR_BUBBLES:
+			if absf(x - float(b[0])) < 80.0:
+				breath = true
+		if breath:
+			if run_from >= 0.0:
+				var v: float = 270.0
+				for c in level.CURRENTS:
+					if float(c[0]) < x and float(c[1]) > run_from:
+						v = minf(v, 270.0 + float(c[4]))
+				var secs: float = (x - run_from) / v
+				if secs > worst:
+					worst = secs
+					at = run_from
+				run_from = -1.0
+		elif run_from < 0.0:
+			run_from = x
+		x += 10.0
+	return [worst, at]
+
+
+## Paddle right from `from` (deep, full air) until x passes `to`; returns [seconds, air used].
+func _swim_stretch(level: Node, player: CharacterBody2D, from: Vector2, to: float) -> Array:
+	_place(player, from)
+	player.invuln = 30.0
+	level.air = level.AIR_MAX
+	await _wait(0.1)
+	Input.action_press("move_right")
+	var t := 0.0
+	var amin: float = level.AIR_MAX
+	while player.global_position.x < to and t < 12.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		player.invuln = 30.0
+		amin = minf(amin, level.air)
+		if Input.is_action_pressed("jump"):
+			Input.action_release("jump")
+		elif player.global_position.y > 1040.0 and player.velocity.y > -150.0:
+			Input.action_press("jump")
+	Input.action_release("jump")
+	Input.action_release("move_right")
+	return [t, level.AIR_MAX - amin]
+
+
+func _level35_checks() -> void:
+	_check(Game.pos_of(35) == 31 and Game.next_id(34) == 35, "level 35 not slotted after level 34")
+	var level = await _load_level(35)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("123_level35_start")
+	var bg: Texture2D = load(level.FAR_BG)
+	_check(bg != null and bg.get_width() == 1787 and bg.get_height() == 860, "level 35: background is not 1787x860")
+	_check(level.SOUVENIR.size() == 4 and level.find_child("Souvenir", true, false) != null, "level 35: souvenir missing")
+	var sv_tex: Texture2D = load(level.SOUVENIR[2])
+	_check(sv_tex != null and maxi(sv_tex.get_width(), sv_tex.get_height()) == 96, "level 35: souvenir sprite is not 96 px")
+	_check(level.SECRETS.size() == 2 and level.PIPES.size() == 1 and level.PIPE_STYLE == "lenj", "level 35: two secrets + the lenj hatch expected")
+	print("LEVEL35 coins total=", level.total_coins)
+	_check(level.total_coins == 95, "level 35: %d coins, want 95" % level.total_coins)
+	_check(absf(level.LEVEL_END - 16800.0) < 1.0 and level.CHECKPOINTS.size() == 5, "level 35: length / checkpoints")
+	var prev := 0.0
+	for cx in level.CHECKPOINTS:
+		var d: float = float(cx) - prev
+		_check(d <= 3500.0 and (prev == 0.0 or d >= 2500.0), "level 35: checkpoint gap %d before %d" % [int(d), int(cx)])
+		prev = float(cx)
+	_check(level._pockets.size() == level.AIR_POCKETS.size() and level._pockets.size() >= 6, "level 35: air pockets missing")
+	# geometry: each pocket sits under a dome of the roof, has head room, and its line is under the sea
+	for pk in level.AIR_POCKETS:
+		var dome := false
+		for hw in level.HANG_WALLS:
+			dome = dome or (absf(float(hw[0]) - float(pk[0])) < 1.0 and absf(float(hw[1]) - float(pk[1])) < 1.0 and absf(float(hw[3]) - float(pk[2])) < 1.0)
+		_check(dome, "level 35: pocket at %d is not under a dome of the roof" % int(pk[0]))
+		_check(float(pk[3]) - float(pk[2]) >= 180.0 and float(pk[3]) > level.SEA_SURFACE + 150.0, "level 35: pocket at %d has no head room / is not trapped" % int(pk[0]))
+	# no stretch without air is longer than 7 s (worst water, against the current)
+	var longest := [0.0, 0.0]
+	for z in level.SEA:
+		var g: Array = _air_gap_s(level, float(z[0]), float(z[1]))
+		print("LEVEL35 bay ", int(z[0]), " longest swim without air ", snappedf(g[0], 0.01), " s at ", int(g[1]))
+		_check(g[0] <= 7.0, "level 35: %.1f s without air in bay %d" % [g[0], int(z[0])])
+		if g[0] > longest[0]:
+			longest = g
+	# ... and swimming it for real (paddling) uses less than 7 s of air
+	var hwend := 0.0
+	for hw in level.HANG_WALLS:
+		if float(hw[0]) <= float(longest[1]) + 1.0 and float(hw[1]) > float(longest[1]):
+			hwend = float(hw[1])
+	var nxt: float = hwend
+	for pk in level.AIR_POCKETS:
+		if float(pk[0]) >= float(longest[1]) and (nxt == hwend or float(pk[0]) < nxt):
+			nxt = float(pk[0]) if float(pk[0]) < hwend + 600.0 else nxt
+	var td_l: Dictionary = level.tide_of(float(longest[1]))
+	if not td_l.is_empty():
+		_set_tide(level, td_l, 0.1)
+		await _wait(0.1)
+	var sw: Array = await _swim_stretch(level, player, Vector2(float(longest[1]) - 20.0, 1060.0), nxt + 20.0)
+	print("LEVEL35 longest stretch swum ", int(longest[1]), "->", int(nxt), " in ", snappedf(sw[0], 0.01), " s, air used ", snappedf(sw[1], 0.01))
+	_check(sw[0] < 7.0 and sw[1] < 7.0, "level 35: swimming the longest stretch took %.1f s (air used %.1f)" % [sw[0], sw[1]])
+	# the teaching cave: no tide, no hazards, a pocket at its mouth
+	var pa: Array = level.AIR_POCKETS[0]
+	_check(level.tide_of(3000.0).is_empty(), "level 35: the teaching cave has a tide")
+	var safe := true
+	for j in level.JELLIES:
+		safe = safe and not (float(j[0]) > 2300.0 and float(j[0]) < 3700.0)
+	for u in level.URCHINS:
+		safe = safe and not (float(u) > 2300.0 and float(u) < 3700.0)
+	for c in level.CURRENTS:
+		safe = safe and not (float(c[0]) < 3700.0 and float(c[1]) > 2300.0)
+	_check(safe and float(pa[0]) - 2700.0 < 200.0, "level 35: the teaching cave is not safe / its pocket is not at the mouth")
+	# under the roof (outside the pocket) the air runs down ...
+	_place(player, Vector2(3150, 1000))
+	player.invuln = 5.0
+	level.air = level.AIR_MAX
+	for k in 8:
+		await _tap_action("jump", 0.05)
+		await _wait(0.07)
+	_check(player.swimming and level.air < level.AIR_MAX - 0.4 and player.global_position.y > 780.0, "level 35: air does not run down under the roof (air %.1f)" % level.air)
+	# ... in the pocket a still swimmer floats at its line with his head in the air and breathes 8x fast
+	_place(player, Vector2((float(pa[0]) + float(pa[1])) / 2.0, float(pa[3]) + 130.0))
+	level.air = 2.0
+	var b0: int = level.pocket_breaths
+	var a06 := 0.0
+	var tp := 0.0
+	while tp < 1.5:   # paddle gently to keep the head up in the pocket (a still swimmer sinks)
+		await get_tree().physics_frame
+		tp += get_physics_process_delta_time()
+		if tp >= 0.6 and a06 == 0.0:
+			a06 = level.air
+		if Input.is_action_pressed("jump"):
+			Input.action_release("jump")
+		elif player.global_position.y > float(pa[3]) + 125.0 and player.velocity.y > -100.0:
+			Input.action_press("jump")
+	Input.action_release("jump")
+	print("LEVEL35 pocket air 2.0 -> ", snappedf(a06, 0.01), " (0.6 s) y=", int(player.global_position.y), " line ", int(pa[3]))
+	_check(level.pocket_breaths > b0 and a06 >= 2.0 + 0.6 * 7.0 and level.air >= level.AIR_MAX - 0.01, "level 35: the pocket does not refill the air 8x (%.2f after 0.6 s)" % a06)
+	_check(absf(player.swim_surface - float(pa[3])) < 1.0 and player.global_position.y - 160.0 < float(pa[3]) and player.global_position.y > float(pa[3]), "level 35: swimmer does not float at the pocket line (y=%d)" % int(player.global_position.y))
+	await _shot("124_level35_pocket")
+	# the tidal cave: pockets at high water; at low water the whole cave is dry sand under the roof
+	var tdb: Dictionary = level.tide_of(6000.0)
+	_check(not tdb.is_empty(), "level 35: the test cave has no tide")
+	var nb := 0
+	for pk in level.AIR_POCKETS:
+		if float(pk[0]) > float(tdb.x0) and float(pk[1]) < float(tdb.x1):
+			nb += 1
+	_check(nb == 2, "level 35: the tidal cave should have two pockets (has %d)" % nb)
+	_set_tide(level, tdb, 0.1)
+	await _wait(0.1)
+	_check(not level.pocket_at(Vector2(5900, 1000)).is_empty(), "level 35: no pocket in the tidal cave at high water")
+	_set_tide(level, tdb, 0.5)
+	await _wait(0.1)
+	_check(level.pocket_at(Vector2(5900, 1000)).is_empty(), "level 35: pocket still sealed at low water")
+	_place(player, Vector2(6250, 980))
+	level.air = level.AIR_MAX
+	await _wait(0.5)
+	_check(player.is_on_floor() and not player.swimming and level.air >= level.AIR_MAX - 0.01, "level 35: the tidal cave is not a dry walk at low water (y=%d)" % int(player.global_position.y))
+	await _shot("125_level35_low_cave")
+	# the dark cave: sight 460, glowing coins and jellies, a current under the roof, the guide fish
+	_check(level.FOG.size() == 1 and absf(level.FOG_RADIUS - 460.0) < 1.0 and level.FOG_GLOW, "level 35: dark cave fog / glow not set")
+	var n_cg := 0
+	var n_jg := 0
+	for gl in level._glows:
+		if gl.kind == "coin":
+			n_cg += 1
+		else:
+			n_jg += 1
+	_check(n_cg >= 10 and n_jg >= 2, "level 35: %d coin glows / %d jelly glows in the dark cave" % [n_cg, n_jg])
+	var cur_ok := false
+	for c in level.CURRENTS:
+		cur_ok = cur_ok or (absf(float(c[4]) + 100.0) < 1.0 and float(c[0]) > float(level.FOG[0][0]) and float(c[1]) < float(level.FOG[0][1]))
+	_check(cur_ok, "level 35: no -100 current under the dark roof")
+	_place(player, Vector2(8900, 1060))
+	player.invuln = 5.0
+	level.air = level.AIR_MAX
+	var cx0: float = player.global_position.x
+	await _wait(0.6)
+	_check(player.global_position.x < cx0 - 20.0, "level 35: the dark cave current does not push back")
+	await _wait(1.2)
+	_check(level._fog_a > 0.8 and level.fish_target == 1 and level._fish.visible and level._fish.position.distance_to(Vector2(level.GLOW_FISH[1][0], level.GLOW_FISH[1][1])) < 120.0, "level 35: the guide fish is not waiting at the next pocket (target %d)" % level.fish_target)
+	await _shot("126_level35_dark")
+	# coin glow goes out when the coin is taken
+	var gc: Dictionary = {}
+	for gl in level._glows:
+		if gl.kind == "coin" and gc.is_empty():
+			gc = gl
+	_place(player, gc.node.position + Vector2(0, 80))
+	await _wait(0.4)
+	_check(not gc.node.visible, "level 35: a taken coin still glows")
+	level.air = level.AIR_MAX
+	# the finale: the souvenir floats in the big pocket's air
+	var big: Array = level.AIR_POCKETS[-1]
+	_check(float(big[1]) - float(big[0]) >= 500.0 and float(level.SOUVENIR[1]) > float(big[2]) and float(level.SOUVENIR[1]) < float(big[3]) \
+		and float(level.SOUVENIR[0]) > float(big[0]) and float(level.SOUVENIR[0]) < float(big[1]), "level 35: the souvenir is not in the big pocket")
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 60))
+		await _wait(0.3)
+		_check(level.souvenir_got and Game.souvenirs.has(35), "souvenir 35 not collected")
+	player.invuln = 0.0
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	await _finish_level(level, player, 35)
+	await _shot("127_level35_victory")
+
+
 func _tap_action(action: String, hold := 0.1) -> void:
 	Input.action_press(action)
 	await _wait(hold)
@@ -2763,7 +2990,7 @@ func _bot_playthrough(n: int) -> void:
 			for z in level.SEA:
 				if x >= float(z[0]) and x <= float(z[1]):
 					sea_end = float(z[1])
-			if x > sea_end - 260.0 or player.is_on_wall():
+			if x > sea_end - 260.0 or (player.is_on_wall() and target != 1110.0):   # v0.11: a deep cave roof's face is not the far quay
 				target = 0.0
 			if Input.is_action_pressed("jump"):
 				Input.action_release("jump")
