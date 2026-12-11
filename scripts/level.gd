@@ -353,6 +353,29 @@ var MIRAGES: Array = []
 const MIRAGE_NEAR := 320.0
 var _mirages: Array = []      # [{node, haze, cx, top, a, gone}]
 var mirage_fades := 0         # read by the smoke test (mirages that melted as Naghi came near)
+## v0.11 Kerman (level 39): midday heat. THIRST = true shows a water bar (like the breath bar): it drains
+## THIRST_DRAIN per second in the sun, THIRST_SHADE_MUL of that under SHADES = [[x0, x1]] (a palm grove,
+## an awning, a cliff overhang; drawn as a canopy and a cool shadow), not at all in a secret room.
+## CANTEENS = [[x, y]] fill it at once (back after CANTEEN_BACK s); SPRINGS = [x] a spring pool on the
+## ground: standing at it fills it fast. Empty = one heart, then it starts again at half.
+var THIRST := false
+const THIRST_MAX := 24.0
+const THIRST_DRAIN := 1.0
+const THIRST_SHADE_MUL := 0.2
+const SPRING_FILL := 10.0
+const CANTEEN_BACK := 12.0
+var SHADES: Array = []
+var CANTEENS: Array = []
+var SPRINGS: Array = []
+var thirst := THIRST_MAX
+var thirst_outs := 0          # read by the smoke test
+var shade_ticks := 0          # read by the smoke test
+var spring_ticks := 0         # read by the smoke test
+var canteens_drunk := 0       # read by the smoke test
+var _canteens: Array = []     # [{node, pos, cd}]
+var _thirst_bar: Control
+var _thirst_fill: ColorRect
+var _thirst_warned := false
 var FAR_BG := "res://assets/bg/bg_far.jpg"
 var MID_TINT := Color(0.92, 0.95, 1.0)
 var START_TOAST := "برو که رفتیم!"
@@ -587,6 +610,12 @@ func _ready() -> void:
 		_add_beam(bd)
 	for md in MIRAGES:   # v0.11 level 38
 		_add_mirage(float(md[0]), float(md[1]))
+	for sh in SHADES:   # v0.11 level 39
+		_add_shade(float(sh[0]), float(sh[1]))
+	for sp in SPRINGS:
+		_add_spring(float(sp))
+	for cn in CANTEENS:
+		_add_canteen(Vector2(float(cn[0]), float(cn[1])))
 	for ap in AIR_POCKETS:   # v0.11 level 35
 		_add_air_pocket(ap)
 	if FOG_GLOW or not GLOW_FISH.is_empty():
@@ -1312,6 +1341,8 @@ func _physics_process(_delta: float) -> void:
 		_tick_gravity_toys()
 	if not _mirages.is_empty():
 		_tick_mirages(_delta)
+	if THIRST:
+		_tick_thirst(_delta)
 	if not QUICKSAND.is_empty() or not FOG.is_empty() or _glow_layer != null:
 		_tick_desert(_delta)
 	if ammo > 0 and player.controls_enabled and Input.is_action_just_pressed("shoot"):
@@ -4771,3 +4802,178 @@ func _tick_mirages(delta: float) -> void:
 				var q: Vector2 = ln.get_point_position(i)
 				ln.set_point_position(i, Vector2(q.x, -34.0 - k * 22.0 + sin(tt * 5.0 + i * 0.9 + k) * 4.0))
 		nd.visible = float(m.a) > 0.01
+
+
+# ------------------------------------------------------------------ v0.11: Kerman midday heat (level 39)
+
+func in_shade(x: float) -> bool:
+	for sh in SHADES:
+		if x >= float(sh[0]) and x <= float(sh[1]):
+			return true
+	return false
+
+
+func spring_at(x: float) -> bool:
+	for sp in SPRINGS:
+		if absf(x - float(sp)) < 90.0:
+			return true
+	return false
+
+
+## a shade strip: a canopy of palm fronds / a reed awning on posts, and a cool blue shadow on the sand
+func _add_shade(x0: float, x1: float) -> void:
+	var n := Node2D.new()
+	n.name = "Shade"
+	n.z_index = -2
+	var sh := Polygon2D.new()
+	sh.polygon = PackedVector2Array([Vector2(x0 - 20, GY - 4), Vector2(x1 + 20, GY - 4), Vector2(x1 + 40, GY + 26), Vector2(x0 - 40, GY + 26)])
+	sh.color = Color(0.2, 0.25, 0.45, 0.35)
+	n.add_child(sh)
+	var air := Polygon2D.new()   # a soft cool column under the canopy
+	air.polygon = PackedVector2Array([Vector2(x0, GY - 330), Vector2(x1, GY - 330), Vector2(x1 + 30, GY), Vector2(x0 - 30, GY)])
+	air.color = Color(0.3, 0.4, 0.6, 0.12)
+	n.add_child(air)
+	var wood := Color(0.45, 0.3, 0.16)
+	var x := x0 + 20.0
+	while x <= x1 - 10.0:   # posts
+		var post := Polygon2D.new()
+		post.polygon = PackedVector2Array([Vector2(x - 6, GY), Vector2(x + 6, GY), Vector2(x + 5, GY - 340), Vector2(x - 5, GY - 340)])
+		post.color = wood
+		n.add_child(post)
+		x += maxf(160.0, (x1 - x0 - 40.0) / maxf(1.0, floorf((x1 - x0) / 220.0)))
+	var reed := Polygon2D.new()   # the reed / frond roof
+	var pts := PackedVector2Array()
+	var k := 0
+	var xx := x0 - 40.0
+	while xx <= x1 + 40.0:
+		pts.append(Vector2(xx, GY - 340.0 - (10.0 if k % 2 == 0 else 0.0)))
+		xx += 30.0
+		k += 1
+	pts.append(Vector2(x1 + 40.0, GY - 312.0))
+	for j in range(int((x1 - x0 + 80.0) / 40.0), -1, -1):
+		pts.append(Vector2(x0 - 40.0 + j * 40.0, GY - 300.0 + (12.0 if j % 2 == 0 else 0.0)))
+	reed.polygon = pts
+	reed.color = Color(0.42, 0.55, 0.22)
+	n.add_child(reed)
+	_world.add_child(n)
+
+
+## a little spring pool among stones (blue water, ripples)
+func _add_spring(x: float) -> void:
+	var n := Node2D.new()
+	n.name = "Spring"
+	n.add_to_group("springs")
+	n.position = Vector2(x, GY)
+	n.z_index = 3
+	var pool := _soft_ellipse(80.0, 14.0, Color(0.3, 0.65, 0.9, 0.95))
+	pool.position = Vector2(0, -2)
+	n.add_child(pool)
+	for sx in [-92.0, -70.0, 70.0, 92.0]:
+		var st := _soft_ellipse(16.0, 11.0, Color(0.62, 0.55, 0.47))
+		st.position = Vector2(sx, -6)
+		n.add_child(st)
+	var fx := CPUParticles2D.new()   # bubbling water
+	fx.amount = 10
+	fx.lifetime = 0.8
+	fx.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	fx.emission_rect_extents = Vector2(50, 2)
+	fx.direction = Vector2(0, -1)
+	fx.spread = 25.0
+	fx.gravity = Vector2(0, 300)
+	fx.initial_velocity_min = 80.0
+	fx.initial_velocity_max = 150.0
+	fx.scale_amount_min = 3.0
+	fx.scale_amount_max = 5.0
+	fx.color = Color(0.75, 0.92, 1.0, 0.85)
+	fx.position = Vector2(0, -6)
+	n.add_child(fx)
+	_world.add_child(n)
+
+
+## a canteen (a felt-covered water flask) floating with a blue glow
+func _add_canteen(pos: Vector2) -> void:
+	var n := Node2D.new()
+	n.name = "Canteen"
+	n.add_to_group("canteens")
+	n.position = pos
+	n.z_index = 5
+	var glow := Sprite2D.new()
+	glow.texture = Effects.glow_texture(Color(0.45, 0.8, 1.0))
+	glow.scale = Vector2(2.0, 2.0)
+	n.add_child(glow)
+	var body := _soft_ellipse(24.0, 26.0, Color(0.55, 0.42, 0.28))
+	n.add_child(body)
+	var felt := Polygon2D.new()
+	felt.polygon = PackedVector2Array([Vector2(-22, -4), Vector2(22, -4), Vector2(20, 6), Vector2(-20, 6)])
+	felt.color = Color(0.3, 0.45, 0.7)
+	n.add_child(felt)
+	var neck := Polygon2D.new()
+	neck.polygon = PackedVector2Array([Vector2(-6, -26), Vector2(6, -26), Vector2(6, -38), Vector2(-6, -38)])
+	neck.color = Color(0.4, 0.3, 0.2)
+	n.add_child(neck)
+	var strap := Line2D.new()
+	strap.points = PackedVector2Array([Vector2(-20, -14), Vector2(0, -44), Vector2(20, -14)])
+	strap.width = 3.0
+	strap.default_color = Color(0.35, 0.22, 0.12)
+	n.add_child(strap)
+	_world.add_child(n)
+	_canteens.append({"node": n, "pos": pos, "cd": 0.0})
+
+
+func _build_thirst_bar() -> void:
+	_thirst_bar = Control.new()
+	_thirst_bar.name = "ThirstBar"
+	Game.place(_thirst_bar, [0.5, 0, 0.5, 0], [-160, 92, 160, 128])
+	_thirst_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bg := ColorRect.new()
+	bg.color = Color(0.25, 0.12, 0.02, 0.55)
+	Game.full(bg)
+	_thirst_bar.add_child(bg)
+	_thirst_fill = ColorRect.new()
+	_thirst_fill.color = Color(0.4, 0.75, 1.0)
+	Game.place(_thirst_fill, [0, 0, 1, 1], [3, 3, -3, -3])
+	_thirst_bar.add_child(_thirst_fill)
+	var l := Game.make_label("آب", 22, Color.WHITE, 5)
+	Game.full(l)
+	_thirst_bar.add_child(l)
+	hud.add_child(_thirst_bar)
+
+
+func _tick_thirst(delta: float) -> void:
+	if _thirst_bar == null:
+		_build_thirst_bar()
+	var pp := player.global_position
+	var t := Time.get_ticks_msec() / 1000.0
+	var rate := THIRST_DRAIN
+	if in_room >= 0 or finished:
+		rate = 0.0
+	elif in_shade(pp.x):
+		rate *= THIRST_SHADE_MUL
+		shade_ticks += 1
+	thirst = maxf(thirst - delta * rate, 0.0)
+	if spring_at(pp.x) and player.is_on_floor() and in_room < 0:
+		thirst = minf(thirst + delta * SPRING_FILL, THIRST_MAX)
+		spring_ticks += 1
+	for c in _canteens:
+		c.cd = maxf(float(c.cd) - delta, 0.0)
+		var nd: Node2D = c.node
+		nd.visible = float(c.cd) <= 0.0
+		nd.position = c.pos + Vector2(0, sin(t * 2.4 + float(c.pos.x)) * 7.0)
+		if nd.visible and nd.position.distance_to(pp + Vector2(0, -90)) < 85.0:
+			c.cd = CANTEEN_BACK
+			thirst = THIRST_MAX
+			canteens_drunk += 1
+			Game.play_sfx("coin", 0.05, -4.0, 0.7)
+			Effects.burst(_fx, nd.position, Color(0.6, 0.85, 1.0), 16, 240.0, 0.5, 0.9, 300.0)
+	if thirst <= THIRST_MAX * 0.25 and not _thirst_warned:
+		_thirst_warned = true
+		hud.show_toast("تشنه‌مه! قمقمه یا سایه!", Color(0.7, 0.9, 1.0))
+	if thirst > THIRST_MAX * 0.6:
+		_thirst_warned = false
+	if thirst <= 0.0:
+		thirst_outs += 1
+		player.take_hit(pp.x)
+		thirst = THIRST_MAX * 0.5
+	_thirst_fill.anchor_right = thirst / THIRST_MAX
+	_thirst_fill.offset_right = -3.0
+	_thirst_fill.color = Color(0.4, 0.75, 1.0) if thirst > THIRST_MAX * 0.25 else Color(1.0, 0.45 + 0.3 * sin(t * 12.0), 0.3)
