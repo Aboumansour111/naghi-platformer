@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 0: _moves_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
 				await _shop_level_checks()
@@ -359,6 +359,8 @@ func _run() -> void:
 		await _level32_checks()
 	if Game.LEVEL_COUNT >= 33:
 		await _level33_checks()
+	if Game.LEVEL_COUNT >= 34:
+		await _level34_checks()
 	await _moves_checks()
 	await _brick_rule_check()
 
@@ -1512,6 +1514,185 @@ func _level33_checks() -> void:
 	await _shot("116_level33_victory")
 
 
+## v0.11 level 34 "جزر و مد قشم": the TIDE. Each bay's surface holds high, ebbs, holds low (the last
+## TIDE_WARN s flash the foam line = "turning"), floods; sandbars are dry at low water and under water
+## at high water; rafts rest on their bar at low water and lift Naghi to the ledges at high water;
+## the flood carries a swimmer up; the arch bay floods to its roof; the tutorial lagoon is harmless.
+func _set_tide(level: Node, td: Dictionary, f: float) -> void:
+	level.tide_clock = f * float(td.period) - float(td.phase)
+	level._place_tides()
+
+
+func _level34_checks() -> void:
+	_check(Game.pos_of(34) == 30 and Game.next_id(24) == 34, "level 34 not slotted after level 24")
+	var level = await _load_level(34)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("117_level34_start")
+	var bg: Texture2D = load(level.FAR_BG)
+	_check(bg != null and bg.get_width() == 1787 and bg.get_height() == 860, "level 34: background is not 1787x860")
+	_check(level.SOUVENIR.size() == 4 and level.find_child("Souvenir", true, false) != null, "level 34: souvenir missing")
+	_check(level.SECRETS.size() == 2 and level.PIPES.size() == 1 and level.PIPE_STYLE == "lenj", "level 34: two secrets + the lenj hatch expected")
+	_check(level._tides.size() == level.TIDES.size() and level._tides.size() >= 3, "level 34: tides missing")
+	_check(get_tree().get_nodes_in_group("rafts").size() == level.FLOATS.size(), "level 34: rafts missing")
+	# geometry: every tide is a whole SEA bay, stays in it, and its bars are dry at low / wet at high water
+	for td in level._tides:
+		var whole := false
+		for z in level.SEA:
+			whole = whole or (absf(float(z[0]) - float(td.x0)) < 1.0 and absf(float(z[1]) - float(td.x1)) < 1.0)
+		_check(whole, "level 34: tide at %d is not a whole sea bay" % int(td.x0))
+		_check(float(td.high) >= level.SEA_SURFACE and float(td.low) <= level.SEA_BED - 120.0, "level 34: tide at %d leaves its bay" % int(td.x0))
+		var last_top := 2000.0
+		for sb in level.SANDBARS:
+			if float(sb[0]) >= float(td.x0) and float(sb[1]) <= float(td.x1):
+				_check(float(sb[2]) < float(td.low) - 40.0 and float(sb[2]) > float(td.high) + 100.0, "level 34: sandbar at %d not dry at low / under at high water" % int(sb[0]))
+				if absf(float(sb[1]) - float(td.x1)) < 1.0:
+					last_top = float(sb[2])
+		_check(last_top <= level.GY + 220.0, "level 34: no step up to the quay at the end of bay %d" % int(td.x0))
+	# the tide cycle: high water -> ebb -> low water -> turning (TIDE_WARN s) -> flood, between the two levels
+	var td0: Dictionary = level._tides[0]
+	var states: Array = []
+	var ymin := 99999.0
+	var ymax := -99999.0
+	var turning_s := 0.0
+	for k in 400:
+		_set_tide(level, td0, k / 400.0)
+		var st: String = level.tide_state(td0)
+		if states.is_empty() or states[-1] != st:
+			states.append(st)
+		if st == "turning":
+			turning_s += float(td0.period) / 400.0
+		ymin = minf(ymin, float(td0.y))
+		ymax = maxf(ymax, float(td0.y))
+	print("LEVEL34 tide states=", states, " y ", int(ymin), "..", int(ymax), " turning ", snappedf(turning_s, 0.01), " s")
+	_check(states == ["high", "falling", "low", "turning", "rising"], "level 34: tide states out of order %s" % str(states))
+	_check(absf(ymin - float(td0.high)) < 1.0 and absf(ymax - float(td0.low)) < 1.0, "level 34: tide does not span high..low water")
+	_check(absf(turning_s - level.TIDE_WARN) < 0.2, "level 34: turning warning lasts %.2f s" % turning_s)
+	# the tide runs by itself in time: over half a period the surface moves
+	_set_tide(level, td0, 0.25)
+	var ya: float = level.sea_surface_at(3000.0)
+	await _wait(float(td0.period) * 0.25)
+	_check(level.sea_surface_at(3000.0) > ya + 200.0, "level 34: the tide did not fall by itself (%d -> %d)" % [int(ya), int(level.sea_surface_at(3000.0))])
+	# the water, the surface line and the foam follow it; the foam warns while turning
+	_set_tide(level, td0, 0.55)
+	var sz: Dictionary = level._seas[0]
+	_check(absf(sz.water.polygon[0].y - float(td0.low)) < 1.0 and absf(level.sea_surface_at(3000.0) - float(td0.low)) < 1.0, "level 34: the water did not go down with the tide")
+	_check(not sz.foam.emitting, "level 34: foam warning at plain low water")
+	_set_tide(level, td0, 0.79)
+	_check(td0.state == "turning" and sz.foam.emitting and sz.line.width > 10.0, "level 34: no foam warning before the flood")
+	# low water: a sandbar is dry ground
+	_set_tide(level, td0, 0.5)
+	_place(player, Vector2(2900, 890))
+	player.invuln = 5.0
+	level.air = level.AIR_MAX
+	await _wait(0.5)
+	_check(player.is_on_floor() and not player.swimming and absf(player.global_position.y - 900.0) < 4.0, "level 34: cannot stand on a sandbar at low water (y=%d)" % int(player.global_position.y))
+	_check(level.air >= level.AIR_MAX - 0.01, "level 34: air drains on a dry sandbar")
+	await _shot("118_level34_low_water")
+	# high water: the same sandbar is under water (swimming, air drains)
+	_set_tide(level, td0, 0.1)
+	_place(player, Vector2(2900, 890))
+	level.air = level.AIR_MAX
+	await _wait(1.0)
+	_check(player.swimming and level.air < level.AIR_MAX - 0.5, "level 34: sandbar not under water at high water")
+	await _shot("119_level34_high_water")
+	# the tutorial lagoon hurts nothing
+	var safe := true
+	for j in level.JELLIES:
+		safe = safe and not (float(j[0]) > td0.x0 - 100.0 and float(j[0]) < td0.x1 + 100.0)
+	for u in level.URCHINS:
+		safe = safe and not (float(u) > td0.x0 - 100.0 and float(u) < td0.x1 + 100.0)
+	for c in level.CURRENTS:
+		safe = safe and not (float(c[0]) < td0.x1 and float(c[1]) > td0.x0)
+	_check(safe, "level 34: the tutorial lagoon has hazards")
+	# out of the lagoon at low water: from the step bar jump up onto the far quay
+	_set_tide(level, td0, 0.5)
+	_place(player, Vector2(3940, 780))
+	await _wait(0.2)
+	Input.action_press("move_right")
+	await _tap_action("jump", 0.3)
+	await _wait(0.8)
+	Input.action_release("move_right")
+	_check(player.is_on_floor() and player.global_position.x > td0.x1 and player.global_position.y <= level.GY + 2.0, "level 34: cannot climb from the step bar onto the quay (x=%d y=%d)" % [int(player.global_position.x), int(player.global_position.y)])
+	# the raft: resting on its bar at low water, lifted by the flood with Naghi on it, then up to the ledge
+	var raft: Node2D = get_tree().get_nodes_in_group("rafts")[0]
+	_set_tide(level, td0, 0.74)
+	await get_tree().physics_frame
+	_check(absf(raft.global_position.y - float(level.FLOATS[0][1])) < 1.0, "level 34: raft not resting on its bar at low water (y=%d)" % int(raft.global_position.y))
+	_place(player, raft.global_position + Vector2(0, -8))
+	var y0: float = player.global_position.y
+	var t := 0.0
+	while t < 6.0 and td0.state != "high":
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+	await _wait(0.3)
+	print("LEVEL34 raft lift ", int(y0), " -> ", int(player.global_position.y), " raft ", int(raft.global_position.y))
+	_check(player.is_on_floor() and player.global_position.y < float(td0.high) - 5.0 and absf(player.global_position.y - raft.global_position.y) < 6.0, "level 34: the flood did not lift the raft with Naghi (y=%d)" % int(player.global_position.y))
+	var ledge := float(level.PLATFORMS[0][1])
+	Input.action_press("jump")
+	await _wait(0.45)
+	Input.action_release("jump")
+	await _wait(0.8)
+	_check(player.is_on_floor() and absf(player.global_position.y - ledge) < 4.0, "level 34: could not jump from the raft onto the ledge (y=%d)" % int(player.global_position.y))
+	await _shot("120_level34_raft_ledge")
+	# the flood carries a passive swimmer up: compare with the same swimmer at slack high water
+	_set_tide(level, td0, 0.1)
+	_place(player, Vector2(3150, float(td0.y) + 140.0))
+	await _wait(0.4)
+	var still: float = player.global_position.y - (float(td0.y) + 140.0)
+	_set_tide(level, td0, 0.88)
+	var s0: float = float(td0.y) + 140.0
+	_place(player, Vector2(3150, s0))
+	var l0: int = level.tide_lifts
+	await _wait(0.4)
+	var flood: float = player.global_position.y - s0
+	print("LEVEL34 swimmer dy still=", int(still), " flood=", int(flood))
+	_check(level.tide_lifts > l0 and flood < still - 25.0, "level 34: the flood did not carry the swimmer up")
+	# the arch bay: at high water the arch is flooded to its roof (air drains, no surface to reach) ...
+	var td1: Dictionary = level.tide_of(7000.0)
+	var arch: Array = level.HANG_WALLS[0]
+	_check(float(td1.high) < float(arch[3]) - 40.0, "level 34: the arch roof is not under water at high water")
+	_set_tide(level, td1, 0.1)
+	_place(player, Vector2(7000, 940))
+	level.air = level.AIR_MAX
+	for k in 6:
+		await _tap_action("jump", 0.05)
+		await _wait(0.1)
+	_check(player.swimming and player.global_position.y > float(arch[3]) and level.air < level.AIR_MAX - 0.4, "level 34: flooded arch has air (y=%d)" % int(player.global_position.y))
+	# ... and at low water it is a dry walk with head room
+	_set_tide(level, td1, 0.5)
+	_place(player, Vector2(7000, 940))
+	await _wait(0.4)
+	_check(player.is_on_floor() and not player.swimming and level.tide_floor_y(7000.0) - float(arch[3]) >= 200.0, "level 34: the arch is not a dry walk at low water")
+	await _shot("121_level34_arch_low")
+	level.air = level.AIR_MAX
+	# the twist bay: a raft to the high road, jellies, urchins on the bars, a surface current
+	var td2: Dictionary = level.tide_of(10500.0)
+	var n_j := 0
+	for j in level.JELLIES:
+		if float(j[0]) > float(td2.x0) and float(j[0]) < float(td2.x1):
+			n_j += 1
+	_check(n_j >= 3 and level.CURRENTS.size() >= 1, "level 34: twist bay has no jellies / current")
+	var ur_on_bar := 0
+	for u in get_tree().get_nodes_in_group("urchins"):
+		if float(u.get_meta("base")) < level.SEA_BED - 100.0:
+			ur_on_bar += 1
+	_check(ur_on_bar >= 2, "level 34: urchins are not on the sandbars")
+	# souvenir
+	await _wait(1.8)
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 60))
+		await _wait(0.3)
+		_check(level.souvenir_got and Game.souvenirs.has(34), "souvenir 34 not collected")
+	player.invuln = 0.0
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	await _finish_level(level, player, 34)
+	await _shot("122_level34_victory")
+
+
 func _tap_action(action: String, hold := 0.1) -> void:
 	Input.action_press(action)
 	await _wait(hold)
@@ -2322,6 +2503,13 @@ func _wheel_for(level: Node, gap: Array) -> Dictionary:
 	return {}
 
 
+## v0.11: the tide of a wide gap that is a tidal bay (level 34), or {}.
+func _tide_for(level: Node, gap: Array) -> Dictionary:
+	if gap.is_empty() or not ("_tides" in level):
+		return {}
+	return level.tide_of((float(gap[0]) + float(gap[1])) / 2.0)
+
+
 func _mover_for(gap: Array) -> Node2D:
 	for m in get_tree().get_nodes_in_group("boats") + get_tree().get_nodes_in_group("carts"):
 		if m.global_position.x > gap[0] - 200.0 and m.global_position.x < gap[1] + 200.0:
@@ -2419,7 +2607,28 @@ func _bot_playthrough(n: int) -> void:
 		var gap := _wide_gap_near(level, x)
 		var mv: Node2D = _mover_for(gap) if not gap.is_empty() else null
 		var wh: Dictionary = _wheel_for(level, gap) if not gap.is_empty() else {}
-		if not wh.is_empty():
+		var tdz: Dictionary = _tide_for(level, gap)
+		if not tdz.is_empty() and not player.swimming:
+			# v0.11: a tidal bay: wait on the quay for low water, then run the sandbars, hopping the
+			# channels and the steps (swimming, if the flood catches it, is the swim logic below)
+			want = false
+			Input.action_release("move_left")
+			if player.is_on_floor() and x < gap[0]:
+				if x < gap[0] - 60.0:
+					Input.action_press("move_right")
+				elif level.tide_state(tdz) == "low" and level.tide_low_left(tdz) > float(tdz.period) * level.TIDE_LOW_HOLD - 1.5:
+					Input.action_press("move_right")
+					if not tdz.has("bot_go"):
+						tdz["bot_go"] = true
+						print("BOT tide bay ", int(gap[0]), ": low water, go (t=", snappedf(t, 0.1), ")")
+				else:
+					Input.action_release("move_right")
+					waiting = true
+			else:
+				Input.action_press("move_right")
+				if player.is_on_floor() and (level.tide_floor_y(x + 70.0) > player.global_position.y + 20.0 or x + 70.0 > gap[1] or player.is_on_wall()):
+					want = true
+		elif not wh.is_empty():
 			# v0.11: a river water wheel: wait on the bank, jump into a bucket climbing out of the
 			# water, ride still over the top, walk off on the far bank before it dips again
 			want = false
