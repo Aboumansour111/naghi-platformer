@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 0: _moves_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
 				await _shop_level_checks()
@@ -365,6 +365,8 @@ func _run() -> void:
 		await _level35_checks()
 	if Game.LEVEL_COUNT >= 36:
 		await _level36_checks()
+	if Game.LEVEL_COUNT >= 37:
+		await _level37_checks()
 	await _moves_checks()
 	await _brick_rule_check()
 
@@ -2049,6 +2051,101 @@ func _level36_checks() -> void:
 	await _shot("131_level36_victory")
 
 
+## v0.11 level 37 "ایستگاه فضایی": anti-gravity beams lift Naghi to their height and hold him there; he
+## walks (and jumps) in a beam and drops when he leaves it; beams carry him over the voids; timed beams
+## flicker before they switch off and lift nothing while off.
+func _level37_checks() -> void:
+	_check(Game.pos_of(37) == 35 and Game.next_id(36) == 37, "level 37 not slotted after level 36")
+	var level = await _load_level(37)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("132_level37_start")
+	_new_level_basics(level, 37, "hatch")
+	_check(level._beams.size() == level.ANTIGRAV.size() and level._beams.size() >= 6, "level 37: beams missing")
+	# the teaching beam is on safe ground and lifts to its ledge
+	var b0: Dictionary = level._beams[0]
+	_check(level._over_ground(float(b0.x0)) and level._over_ground(float(b0.x1)) and b0.period == 0.0, "level 37: the teaching beam is not on safe ground")
+	_place(player, Vector2((float(b0.x0) + float(b0.x1)) / 2.0, level.GY - 4.0))
+	player.invuln = 5.0
+	var t0: int = level.beam_ticks
+	await _wait(2.0)
+	print("LEVEL37 lifted to y=", int(player.global_position.y), " beam top ", int(b0.top))
+	_check(level.beam_ticks > t0 and absf(player.global_position.y - float(b0.top)) < 12.0, "level 37: the beam does not lift Naghi to its height (y=%d)" % int(player.global_position.y))
+	await _shot("133_level37_hover")
+	# a jump from the hover rises above it and comes back to the hover height
+	Input.action_press("jump")
+	var ymin := 99999.0
+	for k in 30:
+		await get_tree().physics_frame
+		ymin = minf(ymin, player.global_position.y)
+	Input.action_release("jump")
+	_check(float(b0.top) - ymin > 120.0, "level 37: cannot jump from the hover (rose %d px)" % int(float(b0.top) - ymin))
+	await _wait(2.0)
+	_check(absf(player.global_position.y - float(b0.top)) < 12.0, "level 37: did not settle back at the hover height (y=%d)" % int(player.global_position.y))
+	# walk right out of it onto the ledge
+	Input.action_press("move_right")
+	await _wait(0.8)
+	Input.action_release("move_right")
+	await _wait(0.4)
+	_check(player.is_on_floor() and absf(player.global_position.y - float(level.PLATFORMS[0][1])) < 4.0, "level 37: did not step from the beam onto the ledge (y=%d)" % int(player.global_position.y))
+	# every untimed beam over a void carries a walker across it (hold right from the near edge)
+	for bm in level._beams:
+		if float(bm.period) > 0.0 or level._over_ground((float(bm.x0) + float(bm.x1)) / 2.0):
+			continue
+		if not level._over_ground(float(bm.x0)):
+			continue
+		_place(player, Vector2(float(bm.x0) - 60.0, level.GY - 4.0))
+		player.invuln = 5.0
+		player.hearts = 3
+		await _wait(0.2)
+		var h0: int = player.hearts
+		Input.action_press("move_right")
+		var t := 0.0
+		while t < 9.0 and not (player.is_on_floor() and player.global_position.x > float(bm.x1) - 40.0):
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+			player.invuln = 5.0
+		Input.action_release("move_right")
+		print("LEVEL37 beam ", int(bm.x0), "-", int(bm.x1), " crossed to x=", int(player.global_position.x), " in ", snappedf(t, 0.1), " s")
+		_check(player.hearts == h0 and player.is_on_floor() and player.global_position.x > float(bm.x1) - 40.0, "level 37: the beam at %d does not carry Naghi over its void" % int(bm.x0))
+	# timed beams: on -> warn (flicker) -> off; off lifts nothing
+	var tb: Dictionary = {}
+	for bm in level._beams:
+		if float(bm.period) > 0.0 and tb.is_empty():
+			tb = bm
+	_check(not tb.is_empty(), "level 37: no timed beam")
+	var states: Array = []
+	for k in 200:
+		level.beam_clock = k / 200.0 * float(tb.period) - float(tb.phase)
+		var st: String = level.beam_state(tb)
+		if states.is_empty() or states[-1] != st:
+			states.append(st)
+	print("LEVEL37 timed beam states ", states)
+	_check(states == ["on", "warn", "off"], "level 37: timed beam states %s" % str(states))
+	level.beam_clock = float(tb.on) + 0.5 - float(tb.phase)   # off
+	await _wait(0.1)
+	_place(player, Vector2((float(tb.x0) + float(tb.x1)) / 2.0, float(tb.top)))
+	player.spawn_point = Vector2(level.CHECKPOINTS[2], level.GY - 5)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check(player.lift_y == INF, "level 37: a switched-off beam still lifts")
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	await _wait(1.5)
+	await _shot("134_level37_timed")
+	var sv: Node2D = level.find_child("Souvenir", true, false)
+	if sv != null:
+		_place(player, sv.global_position + Vector2(0, 60))
+		await _wait(0.3)
+		_check(level.souvenir_got and Game.souvenirs.has(37), "souvenir 37 not collected")
+	player.invuln = 0.0
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	await _finish_level(level, player, 37)
+	await _shot("135_level37_victory")
+
+
 func _tap_action(action: String, hold := 0.1) -> void:
 	Input.action_press(action)
 	await _wait(hold)
@@ -3057,6 +3154,14 @@ func _bot_playthrough(n: int) -> void:
 		else:
 			Input.action_release("move_left")
 			Input.action_press("move_right")
+		# v0.11 level 37: a timed anti-gravity beam ahead: wait on the edge until it has just come on
+		if player.is_on_floor() and "_beams" in level:
+			for bm in level._beams:
+				if float(bm.period) > 0.0 and float(bm.x0) - x > -10.0 and float(bm.x0) - x < 160.0 and not level._over_ground(float(bm.x0) + 120.0):
+					if level.beam_on_left(bm) < (float(bm.x1) - float(bm.x0)) / 390.0 + 1.0:
+						Input.action_release("move_right")
+						want = false
+						waiting = true
 		for bs in get_tree().get_nodes_in_group("boss"):
 			if is_instance_valid(bs) and not bs.dead and player.is_on_floor() and absf(bs.global_position.x - x) < 260.0:
 				want = true
