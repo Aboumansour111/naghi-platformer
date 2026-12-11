@@ -346,6 +346,13 @@ var _fog_a := 0.0
 var ALIEN_TEX := "res://assets/sprites/alien.png"
 var ALIEN_HOP := true
 var ALIEN_STOMP := true
+## v0.11 Kerman (level 38). MIRAGES = [[cx, top]]: a false platform hanging in the heat (no collision at
+## all). From afar it looks like a floating ledge (a little paler, a shimmer of hot air over it); within
+## MIRAGE_NEAR of Naghi it wavers and melts away, so a jump onto it drops straight through.
+var MIRAGES: Array = []
+const MIRAGE_NEAR := 320.0
+var _mirages: Array = []      # [{node, haze, cx, top, a, gone}]
+var mirage_fades := 0         # read by the smoke test (mirages that melted as Naghi came near)
 var FAR_BG := "res://assets/bg/bg_far.jpg"
 var MID_TINT := Color(0.92, 0.95, 1.0)
 var START_TOAST := "برو که رفتیم!"
@@ -578,6 +585,8 @@ func _ready() -> void:
 		_add_asteroid(ad)
 	for bd in ANTIGRAV:   # v0.11 level 37
 		_add_beam(bd)
+	for md in MIRAGES:   # v0.11 level 38
+		_add_mirage(float(md[0]), float(md[1]))
 	for ap in AIR_POCKETS:   # v0.11 level 35
 		_add_air_pocket(ap)
 	if FOG_GLOW or not GLOW_FISH.is_empty():
@@ -1301,6 +1310,8 @@ func _physics_process(_delta: float) -> void:
 		_tick_space(_delta)
 	if not _asteroids.is_empty() or not _beams.is_empty():
 		_tick_gravity_toys()
+	if not _mirages.is_empty():
+		_tick_mirages(_delta)
 	if not QUICKSAND.is_empty() or not FOG.is_empty() or _glow_layer != null:
 		_tick_desert(_delta)
 	if ammo > 0 and player.controls_enabled and Input.is_action_just_pressed("shoot"):
@@ -1978,6 +1989,8 @@ func _pipe_visual(x: float, top: float, h: float, flip := false) -> Node2D:
 		return _lenj_visual(x, top, h, flip)
 	if PIPE_STYLE == "hatch":
 		return _hatch_visual(x, top, h, flip)
+	if PIPE_STYLE == "qanat":
+		return _qanat_visual(x, top, h, flip)
 	# painted iron water main (teal-blue, a little rust), lip on top - an Iranian village pipe
 	var n := Node2D.new()
 	n.position = Vector2(x, top)
@@ -2249,7 +2262,7 @@ func _build_room(room: int, n_coins: int, back_x: float) -> void:
 	_add_solid(Vector2(rx - 40, GY - 400), Vector2(80, 1200))
 	_add_solid(Vector2(rx + w + 40, GY - 400), Vector2(80, 1200))
 	_add_solid(Vector2(rx + w / 2.0, -20), Vector2(w + 200, 80))
-	if PIPE_STYLE == "well" or PIPE_STYLE == "lenj" or PIPE_STYLE == "hatch":
+	if PIPE_STYLE in ["well", "lenj", "hatch", "qanat"]:
 		_pipe_visual(rx + 160, 170, 150.0, true)   # the well shaft / deck hatch opens in the ceiling
 	else:
 		_pipe_visual(rx + 160, 170, 150.0).rotation = PI   # entry pipe hangs from the ceiling
@@ -2335,7 +2348,7 @@ func enter_pipe(k: int) -> void:
 			player.camera.limit_left = int(rx - 40)
 			player.camera.limit_right = int(rx + 1560)
 			player.camera.limit_top = 0
-			hud.show_toast({"well": "آب‌انبار گنج!", "lenj": "انبار لنج پر از گنج!", "hatch": "انبار سفینه پر از گنج!"}.get(PIPE_STYLE, "زیرزمین گنج!"), Color(1.0, 0.85, 0.4))
+			hud.show_toast({"well": "آب‌انبار گنج!", "lenj": "انبار لنج پر از گنج!", "hatch": "انبار سفینه پر از گنج!", "qanat": "ته قنات پر از گنجه!"}.get(PIPE_STYLE, "زیرزمین گنج!"), Color(1.0, 0.85, 0.4))
 		player.reset_physics_interpolation()
 		player.snap_camera()
 		player.set_physics_process(true)
@@ -4636,3 +4649,125 @@ func _tick_gravity_toys() -> void:
 	player.lift_y = INF if bm.is_empty() else float(bm.top)
 	if not bm.is_empty():
 		beam_ticks += 1
+
+
+# ------------------------------------------------------------------ v0.11: Kerman mirages (level 38)
+
+## v0.11 Kerman: a qanat shaft mouth (a ring mound of dug-out earth around a dark hole, a wooden
+## tripod windlass with a leather bucket); the room is the qanat gallery under it. flip = the shaft in
+## the gallery's ceiling.
+func _qanat_visual(x: float, top: float, h: float, flip := false) -> Node2D:
+	var n := Node2D.new()
+	n.position = Vector2(x, top)
+	n.z_index = 6
+	var earth := Color(0.76, 0.56, 0.34)
+	var mound := Polygon2D.new()   # spoil mound, wider at the foot
+	mound.polygon = PackedVector2Array([Vector2(-58, 14), Vector2(-30, 0), Vector2(30, 0), Vector2(58, 14), Vector2(78, h), Vector2(-78, h)])
+	mound.vertex_colors = PackedColorArray([earth.lightened(0.12), earth.lightened(0.2), earth.lightened(0.1), earth.darkened(0.05), earth.darkened(0.3), earth.darkened(0.15)])
+	n.add_child(mound)
+	for k in 7:   # pebbles and clods on the mound
+		var c := Polygon2D.new()
+		var cx := -56.0 + k * 18.0
+		var cy := 40.0 + float((k * 37) % 5) * (h - 60.0) / 5.0
+		c.polygon = PackedVector2Array([Vector2(cx - 6, cy), Vector2(cx, cy - 5), Vector2(cx + 7, cy), Vector2(cx, cy + 4)])
+		c.color = earth.darkened(0.35)
+		n.add_child(c)
+	var lip := Polygon2D.new()   # rim of packed mud round the shaft
+	lip.polygon = PackedVector2Array([Vector2(-50, 4), Vector2(50, 4), Vector2(44, 22), Vector2(-44, 22)])
+	lip.vertex_colors = PackedColorArray([earth.lightened(0.3), earth.lightened(0.15), earth.darkened(0.2), earth.darkened(0.05)])
+	n.add_child(lip)
+	var hole := Polygon2D.new()
+	hole.polygon = PackedVector2Array([Vector2(-40, 6), Vector2(40, 6), Vector2(34, 14), Vector2(-34, 14)])
+	hole.color = Color(0.05, 0.03, 0.02)
+	n.add_child(hole)
+	if not flip:
+		var frame := Node2D.new()   # tripod windlass behind Naghi
+		frame.z_index = -5
+		n.add_child(frame)
+		var wood := Color(0.5, 0.33, 0.17)
+		for leg in [[-62.0, 10.0], [62.0, 10.0], [-14.0, 4.0]]:
+			var ln := Line2D.new()
+			ln.points = PackedVector2Array([Vector2(float(leg[0]), float(leg[1])), Vector2(0, -200)])
+			ln.width = 9.0
+			ln.default_color = wood
+			frame.add_child(ln)
+		var drum := Polygon2D.new()
+		drum.polygon = PackedVector2Array([Vector2(-26, -196), Vector2(26, -196), Vector2(26, -178), Vector2(-26, -178)])
+		drum.color = wood.darkened(0.25)
+		frame.add_child(drum)
+		var rope := Line2D.new()
+		rope.points = PackedVector2Array([Vector2(10, -178), Vector2(10, -110)])
+		rope.width = 3.0
+		rope.default_color = Color(0.78, 0.68, 0.48)
+		frame.add_child(rope)
+		var bag := Polygon2D.new()   # leather bucket (dalv)
+		bag.polygon = PackedVector2Array([Vector2(-6, -110), Vector2(26, -110), Vector2(22, -84), Vector2(-2, -84)])
+		bag.color = Color(0.42, 0.25, 0.14)
+		frame.add_child(bag)
+	if flip:
+		n.scale.y = -1.0
+	_world.add_child(n)
+	return n
+
+
+## A false ledge: the usual floating-platform sprite, a touch pale and sky-tinted, with wavy lines of
+## hot air rising over it. It has no body at all.
+func _add_mirage(cx: float, top: float) -> void:
+	var n := Node2D.new()
+	n.name = "Mirage"
+	n.add_to_group("mirages")
+	n.position = Vector2(cx, top)
+	n.z_index = 2
+	var spr := Sprite2D.new()
+	spr.texture = load("res://assets/sprites/platform_float.png")
+	spr.centered = false
+	spr.position = Vector2(-130, -18)
+	spr.modulate = Color(0.92, 0.95, 1.0, 0.9)
+	n.add_child(spr)
+	var haze := Node2D.new()   # the tell: shimmering hot air above it
+	n.add_child(haze)
+	for k in 3:
+		var ln := Line2D.new()
+		var pts := PackedVector2Array()
+		for i in 13:
+			pts.append(Vector2(-110 + i * 18.0, -34.0 - k * 22.0))
+		ln.points = pts
+		ln.width = 4.0
+		ln.default_color = Color(1.0, 0.97, 0.88, 0.35 - k * 0.08)
+		haze.add_child(ln)
+	_world.add_child(n)
+	_mirages.append({"node": n, "spr": spr, "haze": haze, "cx": cx, "top": top, "a": 1.0, "gone": false})
+
+
+func mirage_alpha(m: Dictionary) -> float:
+	return float(m.a)
+
+
+func _tick_mirages(delta: float) -> void:
+	var pp := player.global_position
+	var tt := Time.get_ticks_msec() / 1000.0
+	for m in _mirages:
+		var d := Vector2(float(m.cx), float(m.top)).distance_to(pp + Vector2(0, -60))
+		var want := clampf((d - MIRAGE_NEAR * 0.55) / (MIRAGE_NEAR * 0.45), 0.0, 1.0)
+		m.a = move_toward(float(m.a), want, delta * 2.5)
+		if float(m.a) < 0.1 and not m.gone:
+			m.gone = true
+			mirage_fades += 1
+			if not _hints_done.has("mirage"):
+				_hints_done["mirage"] = true
+				hud.show_toast("سراب بود! هوا که می‌لرزه، سکو الکیه", Color(1.0, 0.85, 0.5))
+		elif float(m.a) > 0.9:
+			m.gone = false
+		var nd: Node2D = m.node
+		var spr: Sprite2D = m.spr
+		spr.modulate.a = 0.9 * float(m.a)
+		spr.scale = Vector2(1.0 + (1.0 - float(m.a)) * 0.25, 1.0 - (1.0 - float(m.a)) * 0.6)
+		spr.position.x = -130.0 * spr.scale.x + sin(tt * 9.0 + float(m.cx)) * (2.0 + (1.0 - float(m.a)) * 14.0)
+		var hz: Node2D = m.haze
+		hz.modulate.a = 0.5 + 0.5 * float(m.a)
+		for k in hz.get_child_count():
+			var ln: Line2D = hz.get_child(k)
+			for i in ln.get_point_count():
+				var q: Vector2 = ln.get_point_position(i)
+				ln.set_point_position(i, Vector2(q.x, -34.0 - k * 22.0 + sin(tt * 5.0 + i * 0.9 + k) * 4.0))
+		nd.visible = float(m.a) > 0.01
