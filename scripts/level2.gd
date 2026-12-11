@@ -13,29 +13,35 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
-	LEVEL_END = 12100.0
+	LEVEL_END = 15700.0
 	FAR_BG = "res://assets/bg/bg_far_paddy.jpg"
 	MID_TINT = Color(0.8, 0.95, 0.82, 0.85)
 	START_TOAST = "مرحلهٔ ۲ — شالیزار"
-	GROUND = [[0, 1800], [2010, 3500], [3720, 5150], [5370, 7300], [7520, 9500], [9720, 12100]]
+	GROUND = [[0, 1800], [2010, 3500], [3720, 5150], [5370, 7300], [7520, 9500],
+		[9720, 10920], [11120, 12100], [12330, 13100],   # v0.11: the long paddy terraces
+		[13320, 15700]]
 	PLATFORMS = [[2350, 470], [2700, 400], [3050, 330], [3610, 470],
 		[4450, 215], [4780, 195], [5090, 215],   # sky path (sheep bounce from the pillar)
-		[8350, 430]]
+		[8350, 430], [10560, 430], [12215, 470]]
 	PILLARS = [[4150, true], [6800, false]]
 	CRATES = [[1100, 1], [5900, 1], [6150, 2], [6400, 1], [6650, 2],
-		[10900, 1], [10996, 2], [11092, 3], [11188, 4]]   # stair-step climb
+		[12450, 1], [12546, 2],   # terrace crates
+		[14500, 1], [14596, 2], [14692, 3], [14788, 4]]   # stair-step climb
 	BRICKS = [[8700, 519], [8810, 519], [8810, 438], [8920, 519]]
 	COIN_BRICKS = [[700, 360, 1], [810, 360, 3], [920, 360, 1],
 		[6980, 360, 1], [7090, 360, 5],
-		[10200, 360, 1], [10310, 360, 3], [10420, 360, 1]]
+		[13800, 360, 1], [13910, 360, 3], [14020, 360, 1]]
 	SECRETS = [[1500, 360, 5], [9200, 360, 8]]
-	MUD = [[2300, 2600], [4500, 4800], [8000, 8300], [10500, 10750]]
-	GEESE = [1350, 2850, 3200, 4000, 4650, 4950, 5700, 6275, 6525, 7750, 8450, 8580, 9100, 9300, 10100, 10650]
+	MUD = [[2300, 2600], [4500, 4800], [8000, 8300], [9900, 10250], [11650, 12000], [14100, 14350]]
+	GEESE = [1350, 2850, 3200, 4000, 4650, 4950, 5700, 6275, 6525, 7750, 8450, 8580, 9100, 9300, 10050, 10450, 11800, 11950, 13700, 14250]
 	TEA = [Vector2(8350, 370)]
-	CHECKPOINT_X = 5600.0
-	GOAL_X = 11650.0
-	HOUSES = [[420, 1], [3950, 2], [9950, 1], [12000, 2]]
-	BUSHES = [180, 1250, 2150, 3350, 4300, 5500, 6800, 7600, 8550, 9600, 10750, 11450]
+	CHECKPOINT_X = 2800.0
+	CHECKPOINTS = [2800.0, 5600.0, 8400.0, 11200.0, 13950.0]
+	PIPES = [[11420, 8]]   # secret: an old stone well among the terraces
+	PIPE_STYLE = "well"
+	GOAL_X = 15250.0
+	HOUSES = [[420, 1], [3950, 2], [10200, 2], [13550, 1], [15600, 2]]
+	BUSHES = [180, 1250, 2150, 3350, 4300, 5500, 6800, 7600, 8550, 9800, 11300, 12500, 14350, 15050]
 
 
 func _build_coins() -> void:
@@ -60,16 +66,21 @@ func _build_coins() -> void:
 	pts.append(Vector2(8700, 460))
 	pts.append(Vector2(8810, 380))
 	pts.append(Vector2(8920, 460))
-	_arc(pts, 9610, GY - 150, 3, 80.0)            # pit 5
-	for x in [10200, 10310, 10420]:
+	# v0.11 terraces: mud under geese, a well with a cellar, three more pits
+	_arc(pts, 9610, GY - 160, 2, 80.0)            # terrace pit A
+	_arc(pts, 11020, GY - 170, 2, 80.0)           # terrace pit B
+	_arc(pts, 12215, 410, 1, 70.0)                # terrace pit C, over the ledge
+	pts.append(Vector2(12546, GY - 96 * 2 - 60))   # on the crates
+	_arc(pts, 13210, GY - 150, 3, 80.0)            # pit 5
+	for x in [13800, 13910, 14020]:
 		pts.append(Vector2(x, 300))
 	for i in 4:                                   # stair-step climb
-		pts.append(Vector2(10900 + i * 96, GY - 96 * (i + 1) - 60))
-	pts.append(Vector2(11300, 160))               # jump off the top
-	pts.append(Vector2(11380, 220))
-	pts.append(Vector2(11460, 300))
+		pts.append(Vector2(14500 + i * 96, GY - 96 * (i + 1) - 60))
+	pts.append(Vector2(14900, 160))               # jump off the top
+	pts.append(Vector2(14980, 220))
+	pts.append(Vector2(15060, 300))
 	for i in 2:
-		pts.append(Vector2(11500 + i * 70, GY - 60))
+		pts.append(Vector2(15100 + i * 70, GY - 60))
 	for p in pts:
 		_add_coin(p)
 	total_coins = pts.size()
