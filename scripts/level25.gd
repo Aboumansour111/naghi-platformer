@@ -5,11 +5,13 @@ extends "res://scripts/level.gd"
 ##  2. test: METEORS - a red ring glows on the ground, then a meteor strikes there; aliens hop around
 ##     (stomp them like geese).
 ##  3. twist: meteors right at crater edges (wait, then jump); a high platform climb to the souvenir.
+##  v0.11 (~30% longer): the crater field - two more wide craters, a meteor pair around a hopping
+##     alien, ledges up past an old capsule half buried in the dust (secret hatch).
 ##  4. finale: two meteors in a row, the last crater, the camper parked on the moon.
 
 
 func _setup() -> void:
-	LEVEL_END = 12000.0
+	LEVEL_END = 15600.0
 	FAR_BG = "res://assets/bg/bg_far_moon.jpg"
 	FAR_Y = -60.0
 	MID_TINT = Color(1, 1, 1, 0)
@@ -21,25 +23,26 @@ func _setup() -> void:
 	HELMET = true
 	HINTS = [[450, "جاذبه کمه! پرش‌ها بلند و آرومه"], [2950, "دایرهٔ قرمز = شهاب‌سنگ! اونجا واینستا"],
 		[3300, "موجود فضایی رو مثل غاز له کن!"]]
-	GROUND = [[0, 2200], [2620, 4000], [4450, 5800], [6250, 7600], [8050, 9200], [9650, 10500], [10950, 12000]]
-	METEORS = [[3250, 3.2, 0.0], [5000, 3.0, 1.0], [5450, 3.0, 2.2], [7000, 2.6, 0.5], [7450, 2.6, 1.8],
-		[8700, 2.8, 1.4], [10200, 3.0, 0.3], [11300, 2.8, 1.2], [11550, 2.8, 2.6]]
-	ALIENS = [[3600, 3200, 3900], [5200, 4600, 5700], [6800, 6400, 7400], [10100, 9800, 10400], [11500, 11100, 11800]]
+	GROUND = [[0, 2200], [2620, 4000], [4450, 5800], [6250, 8200], [8640, 9800], [10250, 11200], [11650, 12800], [13250, 14100], [14550, 15600]]
+	METEORS = [[3250, 3.2, 0.0], [5000, 3.0, 1.0], [5450, 3.0, 2.2], [7000, 2.6, 0.5], [7450, 2.6, 1.8], [8000, 2.8, 0.6], [9200, 2.6, 1.0], [9500, 2.6, 2.2],
+		[12300, 2.8, 1.4], [13800, 3.0, 0.3], [14900, 2.8, 1.2], [15150, 2.8, 2.6]]
+	ALIENS = [[3600, 3200, 3900], [5200, 4600, 5700], [6800, 6400, 7400], [9150, 8800, 9600], [13700, 13400, 14000], [15100, 14700, 15400]]
 	GEESE = []
 	GULLS = []
 	PILLARS = []
-	PLATFORMS = [[1700, 380], [1980, 230], [5100, 330], [8500, 330], [8850, 190]]
+	PLATFORMS = [[1700, 380], [1980, 230], [5100, 330], [10700, 330], [10950, 190], [12100, 330], [12450, 190]]
 	CROWS = []
 	CRATE_TEX = "res://assets/sprites/stone_block.png"
 	CRATES = [[1200, 1], [6600, 1], [6696, 2]]
 	BRICKS = []
-	COIN_BRICKS = [[1400, 330, 3], [9900, 330, 3]]
-	SECRETS = [[4900, 330, 6], [11000, 330, 6]]
+	COIN_BRICKS = [[1400, 330, 3], [13500, 330, 3]]
+	SECRETS = [[4900, 330, 6], [14600, 330, 6]]
 	TEA = [Vector2(5100, 270)]
-	PIPES = []
-	SOUVENIR = [8850, 100, "res://assets/sprites/souvenir_moonrock.png", "سنگ ماه"]
-	CHECKPOINTS = [2720.0, 4550.0, 6350.0, 9750.0]
-	GOAL_X = 11650.0
+	PIPES = [[10500, 6]]
+	PIPE_STYLE = "hatch"   # v0.11: an old capsule half buried in the moon dust
+	SOUVENIR = [12450, 100, "res://assets/sprites/souvenir_moonrock.png", "سنگ ماه"]
+	CHECKPOINTS = [2720.0, 5300.0, 7900.0, 10400.0, 13350.0]
+	GOAL_X = 15250.0
 	HOUSES = []
 	BUSHES = []
 	ROCKS = []
@@ -69,12 +72,14 @@ func _build_coins() -> void:
 		pts.append(Vector2(5040 + i * 60, 270))
 	for i in 4:
 		pts.append(Vector2(6300 + i * 80, GY - 60))
+	for i in 3:                                   # v0.11 ledges past the capsule
+		pts.append(Vector2(10890 + i * 60, 130))
 	for i in 3:
-		pts.append(Vector2(8440 + i * 60, 270))
+		pts.append(Vector2(12040 + i * 60, 270))
 	for i in 4:
-		pts.append(Vector2(9700 + i * 90, GY - 60))
+		pts.append(Vector2(13300 + i * 90, GY - 60))
 	for i in 4:
-		pts.append(Vector2(11050 + i * 80, GY - 60))
+		pts.append(Vector2(14650 + i * 80, GY - 60))
 	for p in pts:
 		_add_coin(p)
 	total_coins = pts.size()
