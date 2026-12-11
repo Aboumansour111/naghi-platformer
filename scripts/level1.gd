@@ -2,21 +2,27 @@ extends "res://scripts/level.gd"
 ## Level 1 "روستا" (world 1: the Mazandaran village). v0.11: its data used to be the defaults of
 ## level.gd (which every other level inherits); it now lives here so level 1 can change on its own.
 ## The defaults in level.gd stay exactly as they were.
+## v0.11 (~30% longer): the village lanes - a pit, a sheep on a rock to bounce up to a coin line, a
+## crate step and a goose, another pit, a ledge, and the village well with a hidden cistern.
 
 
 func _setup() -> void:
-	LEVEL_END = 11700.0
-	GROUND = [[0, 1950], [2160, 3550], [3800, 5300], [5510, 7400], [7650, 9700], [9910, 11700]]
-	PLATFORMS = [[1720, 420], [3675, 470], [4020, 450], [4330, 330], [7525, 460], [9220, 430], [9480, 320]]
-	PILLARS = [[2520, true], [6820, false], [7120, true], [10700, false]]
-	CRATES = [[900, 1], [1150, 1], [1246, 2], [2370, 1], [5020, 1], [5116, 2], [10350, 1], [10446, 2], [10542, 3]]
+	LEVEL_END = 15200.0
+	GROUND = [[0, 1950], [2160, 3550], [3800, 5300], [5510, 7400], [7650, 9300], [9520, 10800], [11020, 13200], [13410, 15200]]
+	PLATFORMS = [[1720, 420], [3675, 470], [4020, 450], [4330, 330], [7525, 460], [11400, 430], [12720, 430], [12980, 320]]
+	PILLARS = [[2520, true], [6820, false], [7120, true], [9900, true], [14200, false]]
+	CRATES = [[900, 1], [1150, 1], [1246, 2], [2370, 1], [5020, 1], [5116, 2], [10350, 1], [10446, 2], [13850, 1], [13946, 2], [14042, 3]]
 	BRICKS = [[3000, 370], [3110, 370], [3220, 370], [8000, 519], [8110, 519], [8110, 438], [8220, 519], [8220, 438], [8220, 357], [8330, 519], [8330, 438], [8440, 519]]
-	GEESE = [1520, 2900, 3250, 4450, 4700, 4950, 6200, 6550, 8700, 8950, 9100, 10150, 10900]
+	GEESE = [1520, 2900, 3250, 4450, 4700, 4950, 6200, 6550, [10150, 10000, 10250], 12200, 12450, 12600, 13650, 14400]
 	TEA = [Vector2(4330, 270)]
 	CHECKPOINT_X = 5760.0
-	GOAL_X = 11250.0
-	HOUSES = [[600, 1], [3330, 2], [6080, 1], [8800, 2], [11560, 1]]
-	BUSHES = [180, 1380, 2350, 3480, 3950, 5020, 5650, 6450, 7800, 9050, 9990, 10820]
+	SECRETS = [[6400, 360, 4], [12900, 360, 4]]   # v0.11: two hidden blocks, like every level
+	CHECKPOINTS = [3000.0, 5760.0, 8500.0, 11200.0, 13900.0]
+	PIPES = [[11750, 6]]
+	PIPE_STYLE = "well"   # v0.11: the village well with a hidden cistern
+	GOAL_X = 14750.0
+	HOUSES = [[600, 1], [3330, 2], [6080, 1], [12300, 2], [15060, 1]]
+	BUSHES = [180, 1380, 2350, 3480, 3950, 5020, 5650, 6450, 7800, 12550, 13490, 14320]
 
 
 func _build_coins() -> void:
@@ -51,15 +57,23 @@ func _build_coins() -> void:
 	_arc(pts, 7525, 400, 3, 70.0)            # pit 4
 	for i in 3:
 		pts.append(Vector2(8110 + i * 110, 300 - i * 40))   # brick pyramid
-	for i in 3:
-		pts.append(Vector2(9160 + i * 60, 370))
-	for i in 3:
-		pts.append(Vector2(9420 + i * 60, 260))
-	_arc(pts, 9805, GY - 170, 4, 80.0)       # pit 5
-	for i in 6:
-		pts.append(Vector2(10500 + i * 70, 270 - (40 if i < 3 else 0)))
+	_arc(pts, 9410, GY - 170, 3, 80.0)       # v0.11 new pit a
 	for i in 4:
-		pts.append(Vector2(10950 + i * 70, GY - 60))
+		pts.append(Vector2(9800 + i * 90, 140))   # sheep bounce 3
+	for c in [[10350, 1], [10446, 2]]:
+		pts.append(Vector2(c[0], GY - 96 * c[1] - 60))
+	_arc(pts, 10910, GY - 170, 3, 80.0)      # new pit b
+	for i in 3:
+		pts.append(Vector2(11340 + i * 60, 370))
+	for i in 3:
+		pts.append(Vector2(12660 + i * 60, 370))
+	for i in 3:
+		pts.append(Vector2(12920 + i * 60, 260))
+	_arc(pts, 13305, GY - 170, 4, 80.0)       # pit 5
+	for i in 6:
+		pts.append(Vector2(14000 + i * 70, 270 - (40 if i < 3 else 0)))
+	for i in 4:
+		pts.append(Vector2(14450 + i * 70, GY - 60))
 	for p in pts:
 		_add_coin(p)
 	total_coins = pts.size()
