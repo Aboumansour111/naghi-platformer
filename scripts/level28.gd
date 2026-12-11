@@ -24,7 +24,8 @@ func _setup() -> void:
 	TUNNELS = [[4500, 8600]]
 	FOG = [[4500, 8600]]
 	FOG_COLOR = Color(0.02, 0.015, 0.01)
-	FOG_RADIUS = 280.0
+	FOG_RADIUS = 400.0   # v0.11.1: was 280 (a scorpion came into sight only ~1 s before you reached it)
+	FOG_GLOW_ALIENS = true   # v0.11.1: the scorpions glow warm through the dark
 	ALIEN_TEX = "res://assets/sprites/scorpion.png"
 	ALIEN_HOP = false
 	ALIEN_STOMP = false

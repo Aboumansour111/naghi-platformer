@@ -301,6 +301,9 @@ var _asteroids: Array = []    # [{cx, cy, r, pull, body}]
 var _beams: Array = []        # [{x0, x1, top, fx}]
 var _last_rock := -1          # the asteroid Naghi last stood on (it does not pull him back)
 var FOG_GLOW := false
+## v0.11.1 FOG_GLOW_ALIENS: aliens (level 28: scorpions) inside a FOG zone carry a small warm glow
+## drawn over the dark, so they are seen before they step into the clear circle.
+var FOG_GLOW_ALIENS := false
 var GLOW_FISH: Array = []
 var _glow_layer: CanvasLayer
 var _glows: Array = []        # [{node, src, kind}]
@@ -624,6 +627,8 @@ func _ready() -> void:
 		_add_meteor(m)
 	for al in ALIENS:
 		_add_alien(al)
+	if FOG_GLOW_ALIENS:
+		_add_alien_glows()
 	if HELMET:
 		_add_helmet()
 	for gl in GULLS:
@@ -4487,6 +4492,28 @@ func _add_glow_layer() -> void:
 		fish_target = 0
 
 
+## v0.11.1: a warm glow (and a copy of the sprite) over the dark for each alien inside a FOG zone.
+func _add_alien_glows() -> void:
+	if _glow_layer == null:
+		_add_glow_layer()
+	for a in _aliens:
+		var s: Sprite2D = a.node
+		if not _in_fog_x(s.position.x):
+			continue
+		var g := Sprite2D.new()
+		g.name = "AlienGlow"
+		g.texture = Effects.glow_texture(Color(1.0, 0.55, 0.25))
+		g.scale = Vector2(2.4, 2.4)
+		var c := Sprite2D.new()
+		c.texture = s.texture
+		c.modulate = Color(1.0, 0.8, 0.6, 0.9)
+		c.scale = Vector2(1.0 / 2.4, 1.0 / 2.4)
+		g.add_child(c)
+		g.position = s.position
+		_glow_layer.add_child(g)
+		_glows.append({"node": g, "src": s, "kind": "alien"})
+
+
 func _in_fog_x(x: float) -> bool:
 	for f in FOG:
 		if x >= float(f[0]) - 100.0 and x <= float(f[1]) + 100.0:
@@ -4506,6 +4533,10 @@ func _tick_glow(delta: float) -> void:
 		nd.modulate.a = a * (0.85 + 0.15 * sin(t * 4.0 + nd.position.x))
 		if gl.kind == "jelly":
 			nd.position = gl.src.position
+		elif gl.kind == "alien":
+			nd.visible = nd.visible and gl.src.visible
+			nd.position = gl.src.position
+			(nd.get_child(0) as Sprite2D).flip_h = gl.src.flip_h
 	if _fish != null:
 		var pp := player.global_position
 		# the next waypoint ahead of Naghi; the fish swims there and waits, wiggling

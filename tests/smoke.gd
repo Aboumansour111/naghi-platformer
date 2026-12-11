@@ -1189,6 +1189,26 @@ func _level28_checks() -> void:
 	_place(player, Vector2(6500, level.GY - 5))
 	await _wait(1.2)
 	_check(level._fog.modulate.a > 0.8, "level 28: qanat not dark")
+	# v0.11.1: a wider lit circle, and every scorpion in the qanat glows through the dark from afar
+	_check(level.FOG_RADIUS >= 380.0, "level 28: qanat sight circle %d, want >= 380" % int(level.FOG_RADIUS))
+	var in_fog := 0
+	var glows := 0
+	for al in level.ALIENS:
+		if float(al[0]) > float(level.FOG[0][0]) and float(al[0]) < float(level.FOG[0][1]):
+			in_fog += 1
+	var far_glow := false
+	_place(player, Vector2(float(level.ALIENS[2][0]) - 850.0, level.GY - 5))   # the third scorpion, 850 px ahead
+	player.invuln = 5.0
+	await _wait(0.3)
+	for gl in level._glows:
+		if gl.kind == "alien":
+			glows += 1
+			var gx: float = (gl.node as Node2D).position.x
+			if absf(gx - player.global_position.x) > level.FOG_RADIUS + 150.0 and absf(gx - player.global_position.x) < 1100.0 and gl.node.visible and gl.node.modulate.a > 0.5:
+				far_glow = true
+	print("LEVEL28 qanat radius=", int(level.FOG_RADIUS), " scorpions in the dark=", in_fog, " glows=", glows, " far glow seen=", far_glow)
+	_check(in_fog >= 3 and glows == in_fog, "level 28: %d scorpions in the qanat but %d glows" % [in_fog, glows])
+	_check(far_glow, "level 28: no scorpion glow visible beyond the lit circle")
 	await _shot("96_level28_qanat")
 	var sv: Node2D = level.find_child("Souvenir", true, false)
 	_check(sv != null, "souvenir missing in level 28")
