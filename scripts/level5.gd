@@ -18,7 +18,7 @@ func _setup() -> void:
 	START_TOAST = "مرحلهٔ ۵ — ساحل خزر"
 	PIT_WATER = true
 	GROUND = [[0, 2300], [2700, 4600], [4830, 6600], [7100, 9000], [9450, 11300],
-		[11750, 13100], [13550, 14900],   # v0.11: the fishing coves
+		[11520, 13100], [13320, 14900],   # v0.11: the fishing coves
 		[15130, 16900]]
 	WAVES = [[900, 1800, 4.0, 0.6],             # teach: slow, alone
 		[3000, 4300, 3.4, 0.0],                 # test: with geese
@@ -31,9 +31,7 @@ func _setup() -> void:
 	# Docking further up the sand (70-80 px, as in level 22) made it WORSE here (7-10 falls).
 	BOATS = [[2250, 2680, 596, 2.2],            # sea gap 1 (400 px)
 		[6550, 7080, 596, 2.8],                 # sea gap 3 (500 px) - under the risky pier
-		[8950, 9430, 596, 2.4],                 # sea gap 4 (450 px) - crow above
-		[11250, 11730, 596, 2.4],               # v0.11: cove gap 1
-		[13050, 13530, 596, 2.4]]               # v0.11: cove gap 2
+		[8950, 9430, 596, 2.4]]                 # sea gap 4 (450 px) - crow above
 	CRUMBLES = [[6690, 400], [6920, 400]]       # risky high pier over gap 3
 	PLATFORMS = [[6470, 470]]                   # step up to the risky pier
 	CROWS = [[5850, 400], [9200, 380], [10500, 400], [12100, 400]]
@@ -86,10 +84,8 @@ func _build_coins() -> void:
 		pts.append(Vector2(9600 + i * 70, GY - 60))
 	for c in [[10100, 1], [10196, 2]]:
 		pts.append(Vector2(c[0], GY - 96 * c[1] - 60))
-	for i in 2:                                   # v0.11: cove boats
-		pts.append(Vector2(11400 + i * 150, 470))
-	for i in 2:
-		pts.append(Vector2(13180 + i * 150, 470))
+	_arc(pts, 11410, GY - 170, 2, 80.0)           # v0.11: cove jump
+	_arc(pts, 13210, GY - 170, 2, 80.0)
 	_arc(pts, 15015, GY - 170, 3, 80.0)           # gap 5 (jump)
 	_arc(pts, 15700, GY - 200, 3, 70.0)
 	for i in 3:                                   # pier climb
