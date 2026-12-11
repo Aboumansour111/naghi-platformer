@@ -1679,6 +1679,13 @@ func _level34_checks() -> void:
 		if float(u.get_meta("base")) < level.SEA_BED - 100.0:
 			ur_on_bar += 1
 	_check(ur_on_bar >= 2, "level 34: urchins are not on the sandbars")
+	# the surface current pushes swimmers at high water but not walkers on a dry bar at low water
+	_set_tide(level, td2, 0.5)
+	_place(player, Vector2(10000, 875))
+	await _wait(0.3)
+	var xb: float = player.global_position.x
+	await _wait(0.6)
+	_check(player.is_on_floor() and absf(player.global_position.x - xb) < 5.0, "level 34: the current pushes a walker on a dry bar")
 	# souvenir
 	await _wait(1.8)
 	var sv: Node2D = level.find_child("Souvenir", true, false)
