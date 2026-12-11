@@ -2428,6 +2428,7 @@ func _level39_checks() -> void:
 		_place(player, sv.global_position + Vector2(0, 60))
 		await _wait(0.3)
 		_check(level.souvenir_got and Game.souvenirs.has(39), "souvenir 39 not collected")
+	await _skin_boss_checks(level, player, 39, "camel")
 	player.invuln = 0.0
 	player.hearts = 3
 	level.thirst = level.THIRST_MAX

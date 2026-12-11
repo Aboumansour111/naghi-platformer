@@ -8,11 +8,12 @@ extends "res://scripts/level.gd"
 ##  3. twist: a long dry stretch where the canteen sits on a ledge and scorpions hide in the shade:
 ##     go from shade to shade, or climb for the water.
 ##  4. finale: a spring, the qanat shaft (secret gallery), the climb to the souvenir (ghavoot) in the
-##     full sun, then the camper.
+##     full sun, then (v0.11.1) the world's boss in a yard - the cross caravan camel (boss_ram.gd skin
+##     "camel", three stomps on its hump, the gate drops; a spring before it, an awning in it) - and the camper.
 
 
 func _setup() -> void:
-	LEVEL_END = 16800.0
+	LEVEL_END = 19300.0   # v0.11.1: +2500 for the boss yard
 	FAR_BG = "res://assets/bg/bg_far_meymand.jpg"
 	FAR_Y = -60.0
 	MID_TINT = Color(1, 1, 1, 0)
@@ -24,10 +25,10 @@ func _setup() -> void:
 		[850, "چشمه! وایسا توش تا آب پر بشه"],
 		[1900, "زیر سایه آب دیرتر تموم میشه"],
 		[7300, "تا چشمهٔ بعدی راه زیاده! از سایه به سایه برو، یا قمقمهٔ اون بالا رو بگیر"]]
-	GROUND = [[0, 3000], [3240, 5600], [5840, 8400], [8640, 11000], [11240, 13600], [13840, 16800]]
-	SPRINGS = [900, 5000, 11700, 15300]
+	GROUND = [[0, 3000], [3240, 5600], [5840, 8400], [8640, 11000], [11240, 13600], [13840, 19300]]
+	SPRINGS = [900, 5000, 11700, 15300, 16250]   # v0.11.1: a spring right before the boss yard
 	CANTEENS = [[2600, 510], [4500, 380], [6450, 260], [9800, 260], [13050, 510]]
-	SHADES = [[2000, 2450], [3700, 4200], [6800, 7300], [8000, 8350], [8800, 9300], [10150, 10650], [12200, 12700], [14000, 14350]]
+	SHADES = [[2000, 2450], [3700, 4200], [6800, 7300], [8000, 8350], [8800, 9300], [10150, 10650], [12200, 12700], [14000, 14350], [17000, 17400]]
 	ALIEN_TEX = "res://assets/sprites/scorpion.png"
 	ALIEN_HOP = false
 	ALIEN_STOMP = false
@@ -48,7 +49,14 @@ func _setup() -> void:
 	TEA = [Vector2(8200, 300)]
 	SOUVENIR = [15000, 100, "res://assets/sprites/souvenir_ghavoot.png", "قاووت کرمونی"]
 	CHECKPOINTS = [2800.0, 5400.0, 8100.0, 10800.0, 13900.0]
-	GOAL_X = 16450.0
+	# v0.11.1 boss of the Kerman world: the cross caravan camel (boss_ram.gd, skin "camel": ambles,
+	# stamps and snorts 0.9 s, gallops across the yard; three stomps on its hump). A spring just before
+	# the yard and a reed awning in it keep the water bar up during the fight.
+	BOSS = [16500.0, 17900.0]
+	BOSS_SCRIPT = "res://scripts/boss_ram.gd"
+	BOSS_SKIN = "camel"
+	BOSS_GATE_TEX = "res://assets/sprites/stone_block.png"
+	GOAL_X = 18950.0
 	HOUSES = []
 	BUSHES = [300, 3300, 8700, 13950]
 	ROCKS = []
