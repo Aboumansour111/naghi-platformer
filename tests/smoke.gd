@@ -2650,6 +2650,7 @@ func _level10_checks() -> void:
 	var level = await _load_level(10)
 	if level == null:
 		return
+	_stretch_checks(level, 10, 17000.0)
 	var player: CharacterBody2D = level.player
 	await _shot("32_level10_start")
 	var lifts := get_tree().get_nodes_in_group("lifts")
