@@ -978,6 +978,33 @@ func _level24_checks() -> void:
 	_place(player, Vector2(3150, 1060))
 	await _wait(0.2)
 	_check(level.air > level.AIR_MAX - 0.5, "level 24: air bubble did not refill (%.2f)" % level.air)
+	# v0.11.1: under the back-current roof (8200-9800) the gaps between breaths are short, by the numbers
+	# (net speed 270 - 110 px/s; a bubble is caught within 80 px) and by swimming it against the current
+	var roof3: Array = level.HANG_WALLS[2]
+	var cur3: float = level.CURRENTS[1][4]
+	_check(float(roof3[0]) == 8200.0 and float(roof3[1]) == 9800.0 and cur3 < 0.0, "level 24: back-current roof moved")
+	var bx: Array = []
+	for b in level.AIR_BUBBLES:
+		if float(b[0]) > float(roof3[0]) and float(b[0]) < float(roof3[1]):
+			bx.append(float(b[0]))
+	bx.sort()
+	var gap_px := 0.0
+	var last := float(roof3[0])
+	for x in bx:
+		gap_px = maxf(gap_px, x - 80.0 - last)
+		last = x + 80.0
+	gap_px = maxf(gap_px, float(roof3[1]) - last)
+	var gap_s: float = gap_px / (270.0 + cur3)
+	print("LEVEL24 back roof: ", bx.size(), " bubbles, longest gap ", int(gap_px), " px = ", snappedf(gap_s, 0.01), " s")
+	_check(bx.size() >= 3 and gap_s < 5.0, "level 24: back-current roof has a %.1f s stretch without a bubble" % gap_s)
+	for bb in level._bubbles:
+		bb.cd = 0.0
+	var outs0: int = level.air_outs
+	var sw24: Array = await _swim_stretch(level, player, Vector2(8150, 1060), 9850.0)
+	print("LEVEL24 back roof swum in ", snappedf(sw24[0], 0.01), " s, air used at most ", snappedf(sw24[1], 0.01))
+	_check(player.global_position.x >= 9850.0, "level 24: could not swim the back-current roof (x=%d)" % int(player.global_position.x))
+	_check(level.air_outs == outs0 and sw24[1] < level.AIR_MAX - 2.0, "level 24: ran low on air under the back-current roof (used %.1f)" % sw24[1])
+	player.invuln = 5.0
 	# the back current pushes Naghi back when he does nothing
 	_place(player, Vector2(9720, 1150))
 	await _wait(0.6)

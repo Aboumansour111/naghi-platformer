@@ -4,7 +4,7 @@ extends "res://scripts/level.gd"
 ## breathing (air bar, 10 s).
 ##  1. teach: open water, one short roof with a bubble right in the middle.
 ##  2. test: a long roof (1800 px) with two bubbles, jellyfish in the corridor, a helping current.
-##  3. twist: a roof with a current pushing BACK and coral knolls to swim over.
+##  3. twist: a roof with a current pushing BACK and coral knolls to swim over (three bubbles under it).
 ##  v0.11 (~30% longer): roof 4, the coral arch - two bubbles under it, a knoll in the middle, then
 ##     a helping current out, and a beached lenj with a secret hold on the quay.
 ##  4. finale: open water with jellies, leap out at the quay; the souvenir pearl hides in a dip.
@@ -25,7 +25,9 @@ func _setup() -> void:
 	HANG_WALLS = [[2600, 3700, 560, 800], [5000, 6800, 560, 800], [8200, 9800, 560, 800],
 		[7300, 7600, 980, 1180], [8700, 8900, 1000, 1180], [9300, 9500, 1000, 1180],
 		[10600, 12000, 560, 800], [11200, 11400, 1000, 1180]]
-	AIR_BUBBLES = [[3150, 960], [5550, 960], [6300, 960], [8950, 900], [7450, 860], [10950, 960], [11650, 960]]
+	# v0.11.1: the back-current roof (8200-9800, ~10-11 s to cross against -110 px/s with one bubble)
+	# got two more bubbles, one each side of the middle one: no more than ~3.3 s between breaths there
+	AIR_BUBBLES = [[3150, 960], [5550, 960], [6300, 960], [8500, 960], [8950, 900], [9150, 980], [7450, 860], [10950, 960], [11650, 960]]
 	CURRENTS = [[4200, 5000, 640, 1180, 170.0], [8200, 9800, 800, 1180, -110.0], [12000, 13000, 640, 1180, 150.0]]
 	JELLIES = [[3300, 1040, 90, 2.8], [4700, 900, 180, 3.0], [5900, 1030, 110, 2.4],
 		[6600, 1000, 120, 2.9], [7900, 880, 200, 3.4], [9600, 960, 120, 2.6], [10400, 900, 160, 3.0], [12400, 1000, 140, 2.7], [13800, 880, 180, 3.0]]
