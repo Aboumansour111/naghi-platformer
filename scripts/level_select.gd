@@ -8,14 +8,14 @@ extends Control
 
 const WORLDS := [
 	{"name": "شمال و تهران", "from": 1, "to": 7, "bg": "res://assets/bg/bg_far.jpg"},
-	{"name": "جادهٔ سفر", "from": 8, "to": 10, "bg": "res://assets/bg/bg_far_haraz.jpg"},
-	{"name": "ترکیه", "from": 11, "to": 12, "bg": "res://assets/bg/bg_far_istanbul.jpg"},
-	{"name": "سوریه", "from": 13, "to": 14, "bg": "res://assets/bg/bg_far_syria.jpg"},
-	{"name": "آذربایجان ایران", "from": 15, "to": 18, "bg": "res://assets/bg/bg_far_sabalan.jpg"},
-	{"name": "خوزستان", "from": 19, "to": 22, "bg": "res://assets/bg/bg_far_arvand.jpg"},
-	{"name": "هرمزگان", "from": 23, "to": 24, "bg": "res://assets/bg/bg_far_hormuz.jpg"},
-	{"name": "فضا", "from": 25, "to": 26, "bg": "res://assets/bg/bg_far_moon.jpg"},
-	{"name": "کرمان", "from": 27, "to": 28, "bg": "res://assets/bg/bg_far_lut.jpg"},
+	{"name": "جادهٔ سفر", "from": 8, "to": 11, "bg": "res://assets/bg/bg_far_haraz.jpg"},
+	{"name": "ترکیه", "from": 12, "to": 13, "bg": "res://assets/bg/bg_far_istanbul.jpg"},
+	{"name": "سوریه", "from": 14, "to": 15, "bg": "res://assets/bg/bg_far_syria.jpg"},
+	{"name": "آذربایجان ایران", "from": 16, "to": 19, "bg": "res://assets/bg/bg_far_sabalan.jpg"},
+	{"name": "خوزستان", "from": 20, "to": 23, "bg": "res://assets/bg/bg_far_arvand.jpg"},
+	{"name": "هرمزگان", "from": 24, "to": 25, "bg": "res://assets/bg/bg_far_hormuz.jpg"},
+	{"name": "فضا", "from": 26, "to": 27, "bg": "res://assets/bg/bg_far_moon.jpg"},
+	{"name": "کرمان", "from": 28, "to": 29, "bg": "res://assets/bg/bg_far_lut.jpg"},
 ]
 
 const SWIPE_START := 25.0      # px of horizontal travel before a press becomes a swipe

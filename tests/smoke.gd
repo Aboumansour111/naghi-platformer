@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 0: _moves_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
 				await _shop_level_checks()
@@ -349,6 +349,8 @@ func _run() -> void:
 	if Game.LEVEL_COUNT >= 28:
 		await _level27_checks()
 		await _level28_checks()
+	if Game.LEVEL_COUNT >= 29:
+		await _level29_checks()
 	await _moves_checks()
 	await _brick_rule_check()
 
@@ -1178,6 +1180,93 @@ func _level28_checks() -> void:
 	player.invuln = 0.0
 	await _finish_level(level, player, 28)
 	await _shot("98_level28_victory")
+
+
+## v0.11 level 29 "منجیل" (road world, 4th): stoplights (green safe, amber warns >= 0.9 s, red hits on the
+## road but never on the footbridge), the parked truck (hidden, harmless) that chases after its trigger,
+## hurts, and parks for good at its stop line; souvenir; it sits between levels 10 and 11 in play order.
+func _level29_checks() -> void:
+	_check(Game.pos_of(29) == 11 and Game.next_id(10) == 29 and Game.next_id(29) == 11, "level 29 not slotted after level 10")
+	var level = await _load_level(29)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("99_level29_start")
+	_check(level._stoplights.size() == level.STOPLIGHTS.size(), "level 29: stoplights missing")
+	var sl: Dictionary = level._stoplights[0]
+	var mid := (float(sl.x0) + float(sl.x1)) / 2.0
+	_check(float(sl.green) >= 3.0, "level 29: the teaching crossing needs a long green")
+	# green: safe on the crossing
+	sl.t = 0.0
+	_place(player, Vector2(mid, level.GY - 5))
+	player.invuln = 0.0
+	var h0: int = player.hearts
+	await _wait(0.4)
+	_check(player.hearts == h0 and level.stop_state(sl) == "green", "level 29: green light hurt")
+	# amber warning length
+	sl.t = float(sl.green) - 0.05
+	await _wait(0.1)
+	_check(level.stop_state(sl) == "amber" and level.STOP_AMBER >= 0.9, "level 29: no amber warning")
+	await _shot("100_level29_amber")
+	# red: the stream hits Naghi on the road and knocks him back toward where he came from
+	sl.t = float(sl.green) + level.STOP_AMBER + 0.05
+	_place(player, Vector2(mid, level.GY - 5))
+	player.invuln = 0.0
+	await _wait(0.15)
+	_check(player.hearts == h0 - 1, "level 29: red light did not hurt")
+	await _shot("101_level29_red")
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	_place(player, Vector2(500, level.GY - 5))
+	await _wait(1.8)
+	# footbridge over a short-green crossing: safe in red
+	var sb: Dictionary = level._stoplights[3]
+	sb.t = float(sb.green) + level.STOP_AMBER + 0.05
+	_place(player, Vector2(9500, 360 - 5))
+	player.invuln = 0.0
+	h0 = player.hearts
+	await _wait(0.5)
+	_check(player.hearts == h0 and player.is_on_floor(), "level 29: footbridge not safe in red")
+	# every crossing has an amber + a footbridge or a long enough green to walk 300 px (run 390 px/s)
+	for k in level._stoplights.size():
+		var d: Dictionary = level._stoplights[k]
+		var bridged := false
+		for pl in level.PLATFORMS:
+			if absf(float(pl[0]) - (float(d.x0) + float(d.x1)) / 2.0) < 60.0 and float(pl[1]) < level.GY - level.STOP_SAFE_H:
+				bridged = true
+		_check(bridged or float(d.green) >= 2.4, "level 29: crossing %d has no footbridge and a short green" % k)
+	# the truck: parked and hidden before its trigger, harmless
+	var tr: Dictionary = level._chasers[0]
+	_check(tr.state == "parked" and not tr.node.visible, "level 29: truck not parked/hidden")
+	_place(player, Vector2(float(tr.trigger) - 300.0, level.GY - 5))
+	await _wait(0.5)
+	_check(tr.state == "parked", "level 29: truck started before its trigger")
+	_place(player, Vector2(float(tr.trigger) + 50.0, level.GY - 5))
+	await _wait(0.2)
+	_check(tr.state == "chase" and tr.node.visible, "level 29: truck did not start chasing")
+	var tx: float = tr.node.global_position.x
+	await _wait(0.5)
+	_check(tr.node.global_position.x > tx + 100.0, "level 29: truck does not move")
+	await _shot("102_level29_truck")
+	# it bumps Naghi when it reaches him (the footbridge test above drank the tea: no power now)
+	player.powered = 0.0
+	player.invuln = 0.0
+	h0 = player.hearts
+	tr.node.global_position.x = player.global_position.x - 30.0
+	await _wait(0.1)
+	_check(player.hearts == h0 - 1, "level 29: truck did not hit")
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	# past its stop line it parks for good
+	_place(player, Vector2(float(tr.stop) + 350.0, level.GY - 5))
+	await _wait(0.3)
+	var sx: float = tr.node.global_position.x
+	await _wait(0.5)
+	_check(tr.state == "done" and absf(tr.node.global_position.x - sx) < 1.0, "level 29: truck did not stop")
+	_check(level.SOUVENIR.size() == 4, "level 29: souvenir missing")
+	player.invuln = 0.0
+	await _finish_level(level, player, 29)
+	await _shot("103_level29_victory")
 
 
 func _tap_action(action: String, hold := 0.1) -> void:
