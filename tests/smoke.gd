@@ -466,7 +466,8 @@ func _level2_checks() -> void:
 	if player == null:
 		return
 	print("LEVEL2 coins total=", level.total_coins)
-	_check(level.total_coins >= 80, "level 2 too few coins: %d" % level.total_coins)
+	_check(level.total_coins >= 80 and level.total_coins <= 100, "level 2 coins %d not in 80..100" % level.total_coins)
+	_stretch_checks(level, 2, 15000.0)
 	await _shot("07_level2_start")
 	# golden coin brick pays out when bumped from below
 	_place(player, Vector2(810, level.GY - 5))
@@ -1886,6 +1887,19 @@ func _level35_checks() -> void:
 
 ## Common checks for a new v0.11 level: slot, backdrop, souvenir size, secrets + room entrance,
 ## coins 75-100, length, checkpoints every 2500-3500 px.
+## v0.11 lengthening round: an old level grew ~30%: long enough, checkpoints 2500..3500 apart
+## (start to first included), the goal after the last one, and the world's secret-room entrance.
+func _stretch_checks(level: Node, n: int, min_end: float) -> void:
+	_check(level.LEVEL_END >= min_end, "level %d not lengthened: %d" % [n, int(level.LEVEL_END)])
+	var prev := 0.0
+	for cx in level.CHECKPOINTS:
+		var gap := float(cx) - prev
+		_check(gap >= 2500.0 and gap <= 3500.0, "level %d checkpoint gap %d" % [n, int(gap)])
+		prev = float(cx)
+	_check(level.GOAL_X > prev, "level %d goal before last checkpoint" % n)
+	_check(not level.PIPES.is_empty() and level.PIPE_STYLE != "pipe", "level %d: no world-style secret entrance" % n)
+
+
 func _new_level_basics(level: Node, n: int, style: String) -> void:
 	var bg: Texture2D = load(level.FAR_BG)
 	_check(bg != null and bg.get_width() == 1787 and bg.get_height() == 860, "level %d: background is not 1787x860" % n)
