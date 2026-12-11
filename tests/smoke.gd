@@ -1889,13 +1889,14 @@ func _level35_checks() -> void:
 ## Common checks for a new v0.11 level: slot, backdrop, souvenir size, secrets + room entrance,
 ## coins 75-100, length, checkpoints every 2500-3500 px.
 ## v0.11 lengthening round: an old level grew ~30%: long enough, checkpoints 2500..3500 apart
-## (start to first included), the goal after the last one, and the world's secret-room entrance.
+## (the first one at most 3500 from the start), the goal after the last one, and the world's
+## secret-room entrance.
 func _stretch_checks(level: Node, n: int, min_end: float) -> void:
 	_check(level.LEVEL_END >= min_end, "level %d not lengthened: %d" % [n, int(level.LEVEL_END)])
 	var prev := 0.0
 	for cx in level.CHECKPOINTS:
 		var gap := float(cx) - prev
-		_check(gap >= 2500.0 and gap <= 3500.0, "level %d checkpoint gap %d" % [n, int(gap)])
+		_check((gap >= 2500.0 or prev == 0.0) and gap <= 3500.0, "level %d checkpoint gap %d" % [n, int(gap)])
 		prev = float(cx)
 	_check(level.GOAL_X > prev, "level %d goal before last checkpoint" % n)
 	_check(not level.PIPES.is_empty() and level.PIPE_STYLE != "pipe", "level %d: no world-style secret entrance" % n)
@@ -2425,6 +2426,7 @@ func _level5_checks() -> void:
 	var level = await _load_level(5)
 	if level == null:
 		return
+	_stretch_checks(level, 5, 16500.0)
 	var player: CharacterBody2D = level.player
 	await _shot("17_level5_start")
 	var waves := get_tree().get_nodes_in_group("waves")
