@@ -903,17 +903,24 @@ func _level23_checks() -> void:
 	player.hearts = 3
 	level.hud.set_hearts(3)
 	# leap out onto the far quay of the lagoon
-	_place(player, Vector2(4450, 700))
-	player.invuln = 5.0
-	Input.action_press("move_right")
+	# v0.11: flaky on a loaded CI machine, so up to four fresh tries from the same spot
 	var out := false
-	for k in 90:   # v0.11: 40 tries were flaky on a loaded machine (twice in the full run)
-		await _tap_action("jump", 0.05)
-		await _wait(0.05)
-		if player.is_on_floor() and player.global_position.x > 4600.0 and player.global_position.y < 620.0:
-			out = true
+	for attempt in 4:
+		_place(player, Vector2(4450, 700))
+		player.velocity = Vector2.ZERO
+		player.invuln = 5.0
+		await _wait(0.2)
+		Input.action_press("move_right")
+		for k in 60:
+			await _tap_action("jump", 0.05)
+			await _wait(0.05)
+			if player.is_on_floor() and player.global_position.x > 4600.0 and player.global_position.y < 620.0:
+				out = true
+				break
+		Input.action_release("move_right")
+		if out:
 			break
-	Input.action_release("move_right")
+		print("LEVEL23 quay leap retry ", attempt, " at ", player.global_position)
 	_check(out, "level 23: could not leap out of the lagoon onto the quay")
 	# jellyfish and urchins sting
 	var jl: Array = get_tree().get_nodes_in_group("jellies")
