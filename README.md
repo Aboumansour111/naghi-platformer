@@ -1,4 +1,4 @@
-# نقی معمولی — Naghi Mamooli (Godot 4 platformer)
+# معمولیِ دونده — Mamooli-ye Davandeh (Godot 4 platformer)
 
 v0.11.0 (versionCode 18) — a painted-style 2D platformer for Android with **39 levels** in nine worlds (۳۹ مرحله در ۹ دنیا), each
 unlocked by finishing the one before:

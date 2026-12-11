@@ -3,8 +3,8 @@ config_version=5
 
 [application]
 
-config/name="نقی معمولی"
-config/description="Naghi Mamooli - a 2D platformer through northern Iran to Tehran, on to Turkey and Syria, Azerbaijan, Khuzestan, Hormozgan, space and Kerman (39 levels in 9 worlds)"
+config/name="معمولیِ دونده"
+config/description="Mamooli-ye Davandeh - a 2D platformer through northern Iran to Tehran, on to Turkey and Syria, Azerbaijan, Khuzestan, Hormozgan, space and Kerman (39 levels in 9 worlds)"
 config/version="0.11.0"
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
