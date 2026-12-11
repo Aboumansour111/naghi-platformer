@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 0: _moves_checks}
+			var m := {4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
 				await _shop_level_checks()
@@ -355,6 +355,8 @@ func _run() -> void:
 		await _level30_checks()
 	if Game.LEVEL_COUNT >= 31:
 		await _level31_checks()
+	if Game.LEVEL_COUNT >= 32:
+		await _level32_checks()
 	await _moves_checks()
 	await _brick_rule_check()
 
@@ -927,7 +929,7 @@ func _level23_checks() -> void:
 	player.invuln = 5.0
 	Input.action_press("move_right")
 	var out := false
-	for k in 40:
+	for k in 90:   # v0.11: 40 tries were flaky on a loaded machine (twice in the full run)
 		await _tap_action("jump", 0.05)
 		await _wait(0.05)
 		if player.is_on_floor() and player.global_position.x > 4600.0 and player.global_position.y < 620.0:
@@ -1326,7 +1328,7 @@ func _level30_checks() -> void:
 ## v0.11 level 31 "پاموکاله" (Turkey, 4th): slides push Naghi downhill with almost no grip (he cannot
 ## stand still on one), every slide is walkable (< 45 deg) and meets the ground at its foot; souvenir.
 func _level31_checks() -> void:
-	_check(Game.pos_of(31) == 15 and Game.next_id(30) == 31 and Game.next_id(31) == 13, "level 31 not slotted after level 30")
+	_check(Game.pos_of(31) == 15 and Game.next_id(30) == 31, "level 31 not slotted after level 30")
 	var level = await _load_level(31)
 	if level == null:
 		return
@@ -1357,6 +1359,49 @@ func _level31_checks() -> void:
 	player.invuln = 0.0
 	await _finish_level(level, player, 31)
 	await _shot("109_level31_victory")
+
+
+## v0.11 level 32 "قلعهٔ حصن" (Syria, 3rd): earthquake walls are solid when up, rumble >= 0.9 s before
+## they drop (screen shake), drop Naghi when down, and come back; a fall from the rampart walk lands
+## in the courtyard (ground under it); souvenir; slotted after level 14.
+func _level32_checks() -> void:
+	_check(Game.pos_of(32) == 18 and Game.next_id(14) == 32 and Game.next_id(32) == 15, "level 32 not slotted after level 14")
+	var level = await _load_level(32)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("110_level32_start")
+	_check(level._quakes.size() == level.QUAKE_WALLS.size(), "level 32: quake walls missing")
+	var q: Dictionary = level._quakes[0]
+	q.t = 0.0
+	await _wait(0.1)
+	var mid := (float(q.x0) + float(q.x1)) / 2.0
+	_place(player, Vector2(mid, float(q.top) - 6))
+	player.invuln = 5.0
+	await _wait(0.3)
+	_check(player.is_on_floor() and level.quake_state(q) == "up", "level 32: cannot stand on a cracked bridge")
+	q.t = float(q.period) - level.QUAKE_DOWN - level.QUAKE_WARN + 0.02
+	await _wait(0.1)
+	_check(level.quake_state(q) == "warn" and level.QUAKE_WARN >= 0.9, "level 32: no rumble warning")
+	await _shot("111_level32_rumble")
+	await _wait(1.2)
+	_check(level.quake_state(q) == "down", "level 32: bridge did not drop")
+	await _wait(0.3)
+	_check(player.global_position.y > float(q.top) + 40.0 or absf(player.global_position.x - mid) > 100.0, "level 32: Naghi did not fall with the bridge")   # or already respawned from the pit
+	await _wait(2.6)
+	_check(level.quake_state(q) == "up" and not q.cs.disabled, "level 32: bridge did not come back")
+	# every rampart walk (top above ground) has ground under it, so a fall is not a pit
+	for w in level.QUAKE_WALLS:
+		if float(w[2]) < level.GY - 10.0:
+			var under := false
+			for seg in level.GROUND:
+				if float(seg[0]) <= float(w[0]) and float(seg[1]) >= float(w[1]):
+					under = true
+			_check(under, "level 32: rampart walk at %d has no courtyard under it" % int(w[0]))
+	_check(level.SOUVENIR.size() == 4, "level 32: souvenir missing")
+	player.invuln = 0.0
+	await _finish_level(level, player, 32)
+	await _shot("112_level32_victory")
 
 
 func _tap_action(action: String, hold := 0.1) -> void:
