@@ -88,289 +88,242 @@ func _run() -> void:
 		print("SMOKE PART ", part, " ", "OK" if _fail == "" else "FAIL: " + _fail)
 		get_tree().quit(0 if _fail == "" else 1)
 		return
-	var menu := get_tree().current_scene
-	_check(menu != null and menu.name == "MainMenu", "main menu not loaded")
-	_check(menu.find_child("PlayButton", true, false) != null, "play button missing")
-	await _shot("01_main_menu")
-	var lsb: Node = menu.find_child("LevelsButton", true, false)
-	_check(lsb != null, "levels button missing")
-	if lsb:
-		lsb.pressed.emit()
-		await _wait(0.4)
-		var ls: Control = menu.find_child("LevelSelect", true, false)
-		_check(ls != null, "level select did not open")
-		if ls:
-			ls.go_to_world(0, false)   # it opens on the world you are up to; start from world 1
+	# --part=checks:A-B = only the checks of level ids A..B (the menu, shop and moves checks run only
+	# when A <= 1); --part=checks = all of them. Splits the long check run under the sandbox time limit.
+	var lo := 1
+	var hi := 9999
+	if part.begins_with("checks:"):
+		var cr := part.substr(7).split("-")
+		lo = int(cr[0])
+		hi = int(cr[1]) if cr.size() > 1 else lo
+	if lo <= 1:
+		var menu := get_tree().current_scene
+		_check(menu != null and menu.name == "MainMenu", "main menu not loaded")
+		_check(menu.find_child("PlayButton", true, false) != null, "play button missing")
+		await _shot("01_main_menu")
+		var lsb: Node = menu.find_child("LevelsButton", true, false)
+		_check(lsb != null, "levels button missing")
+		if lsb:
+			lsb.pressed.emit()
+			await _wait(0.4)
+			var ls: Control = menu.find_child("LevelSelect", true, false)
+			_check(ls != null, "level select did not open")
+			if ls:
+				ls.go_to_world(0, false)   # it opens on the world you are up to; start from world 1
+				await get_tree().process_frame
+				_check(menu.find_child("Level1Button", true, false) != null, "level select: level 1 medallion missing")
+				_check(menu.find_child("PrevWorld", true, false) == null, "level select: previous-world chevron on the first world")
+				var nw0: Node = menu.find_child("NextWorld", true, false)
+				_check(nw0 != null and not (nw0 is TextureButton), "level select: next-world chevron missing (or still the big arrow)")
+				await _shot("01b_level_select")
+				await _level_select_layout_checks(ls)
+				await _level_select_swipe_checks(ls)
+				ls.go_to_world(0, false)
+				await get_tree().process_frame
+				var last_w: int = ls.WORLDS.size() - 1
+				for _i in last_w:
+					var nw: Node = menu.find_child("NextWorld", true, false)
+					if nw:
+						nw.pressed.emit()
+						await _wait(0.55)
+					if ls.world == 3:
+						await _shot("01c_level_select_syria")
+				_check(ls.world == last_w, "level select: chevron presses did not reach the last world (world=%d)" % ls.world)
+				var last_to: int = ls.WORLDS[last_w].to   # a new world's levels land before its page does
+				_check(last_to == Game.LEVEL_COUNT, "level select: levels %d..%d are on no world page" % [last_to + 1, Game.LEVEL_COUNT])
+				for wi in ls.WORLDS.size() - 1:
+					_check(int(ls.WORLDS[wi + 1].from) == int(ls.WORLDS[wi].to) + 1, "level select: world pages %d/%d leave a gap" % [wi + 1, wi + 2])
+				_check(menu.find_child("Level%dButton" % Game.id_at(last_to), true, false) != null, "level select: last world page missing level %d" % Game.id_at(last_to))
+				_check(menu.find_child("NextWorld", true, false) == null, "level select: next chevron shown on the last world")
+				await _shot("01d_level_select_last_world")
+				menu.find_child("LevelSelectClose", true, false).pressed.emit()
+				await _wait(0.3)
+		await _shop_checks()
+		# sound settings: toggles exist in the menu and are saved in user://progress.cfg
+		_check(menu.find_child("SoundToggles", true, false) != null, "sound toggles missing in menu")
+		_check(FileAccess.file_exists("res://assets/audio/LICENSE-music.txt"), "music license file missing")
+		var ab: Node = menu.find_child("AboutButton", true, false)
+		_check(ab != null, "about button missing")
+		if ab:
+			ab.pressed.emit()
 			await get_tree().process_frame
-			_check(menu.find_child("Level1Button", true, false) != null, "level select: level 1 medallion missing")
-			_check(menu.find_child("PrevWorld", true, false) == null, "level select: previous-world chevron on the first world")
-			var nw0: Node = menu.find_child("NextWorld", true, false)
-			_check(nw0 != null and not (nw0 is TextureButton), "level select: next-world chevron missing (or still the big arrow)")
-			await _shot("01b_level_select")
-			await _level_select_layout_checks(ls)
-			await _level_select_swipe_checks(ls)
-			ls.go_to_world(0, false)
+			_check(menu.find_child("AboutPanel", true, false) != null, "about panel did not open")
+			menu.find_child("AboutClose", true, false).pressed.emit()
 			await get_tree().process_frame
-			var last_w: int = ls.WORLDS.size() - 1
-			for _i in last_w:
-				var nw: Node = menu.find_child("NextWorld", true, false)
-				if nw:
-					nw.pressed.emit()
-					await _wait(0.55)
-				if ls.world == 3:
-					await _shot("01c_level_select_syria")
-			_check(ls.world == last_w, "level select: chevron presses did not reach the last world (world=%d)" % ls.world)
-			var last_to: int = ls.WORLDS[last_w].to   # a new world's levels land before its page does
-			_check(last_to == Game.LEVEL_COUNT, "level select: levels %d..%d are on no world page" % [last_to + 1, Game.LEVEL_COUNT])
-			for wi in ls.WORLDS.size() - 1:
-				_check(int(ls.WORLDS[wi + 1].from) == int(ls.WORLDS[wi].to) + 1, "level select: world pages %d/%d leave a gap" % [wi + 1, wi + 2])
-			_check(menu.find_child("Level%dButton" % Game.id_at(last_to), true, false) != null, "level select: last world page missing level %d" % Game.id_at(last_to))
-			_check(menu.find_child("NextWorld", true, false) == null, "level select: next chevron shown on the last world")
-			await _shot("01d_level_select_last_world")
-			menu.find_child("LevelSelectClose", true, false).pressed.emit()
-			await _wait(0.3)
-	await _shop_checks()
-	# sound settings: toggles exist in the menu and are saved in user://progress.cfg
-	_check(menu.find_child("SoundToggles", true, false) != null, "sound toggles missing in menu")
-	_check(FileAccess.file_exists("res://assets/audio/LICENSE-music.txt"), "music license file missing")
-	var ab: Node = menu.find_child("AboutButton", true, false)
-	_check(ab != null, "about button missing")
-	if ab:
-		ab.pressed.emit()
-		await get_tree().process_frame
-		_check(menu.find_child("AboutPanel", true, false) != null, "about panel did not open")
-		menu.find_child("AboutClose", true, false).pressed.emit()
-		await get_tree().process_frame
-	# daily challenge: button + panel in the menu, goal stable within a day, streak logic
-	var db: Node = menu.find_child("DailyButton", true, false)
-	_check(db != null, "daily button missing")
-	if db:
-		db.pressed.emit()
-		await get_tree().process_frame
-		var dg: Node = menu.find_child("DailyGoal", true, false)
-		_check(dg != null and str(dg.text) != "", "daily panel / goal missing")
-		menu.find_child("DailyClose", true, false).pressed.emit()
-		await get_tree().process_frame
-	var d_last := Game.daily_last
-	var d_streak := Game.daily_streak
-	Game.daily_last = ""
-	Game.daily_streak = 0
-	Game.daily_date_override = "2026-12-09"
-	var dc := Game.daily_challenge()
-	_check(dc == Game.daily_challenge(), "daily challenge not stable within a day")
-	_check(Game.open_ids.has(int(dc.level)), "daily level is not an open level")
-	var lvl0 := Game.current_level
-	for day in ["2026-12-09", "2026-12-10"]:
-		Game.daily_date_override = day
-		Game.current_level = int(Game.daily_challenge().level)
+		# daily challenge: button + panel in the menu, goal stable within a day, streak logic
+		var db: Node = menu.find_child("DailyButton", true, false)
+		_check(db != null, "daily button missing")
+		if db:
+			db.pressed.emit()
+			await get_tree().process_frame
+			var dg: Node = menu.find_child("DailyGoal", true, false)
+			_check(dg != null and str(dg.text) != "", "daily panel / goal missing")
+			menu.find_child("DailyClose", true, false).pressed.emit()
+			await get_tree().process_frame
+		var d_last := Game.daily_last
+		var d_streak := Game.daily_streak
+		Game.daily_last = ""
+		Game.daily_streak = 0
+		Game.daily_date_override = "2026-12-09"
+		var dc := Game.daily_challenge()
+		_check(dc == Game.daily_challenge(), "daily challenge not stable within a day")
+		_check(Game.open_ids.has(int(dc.level)), "daily level is not an open level")
+		var lvl0 := Game.current_level
+		for day in ["2026-12-09", "2026-12-10"]:
+			Game.daily_date_override = day
+			Game.current_level = int(Game.daily_challenge().level)
+			Game.daily_active = true
+			_check(Game.daily_check(100, 100, 1.0, true) == 1, "daily goal not accepted on " + day)
+		_check(Game.daily_streak == 2 and Game.current_streak() == 2, "streak not 2 after two days in a row")
 		Game.daily_active = true
-		_check(Game.daily_check(100, 100, 1.0, true) == 1, "daily goal not accepted on " + day)
-	_check(Game.daily_streak == 2 and Game.current_streak() == 2, "streak not 2 after two days in a row")
-	Game.daily_active = true
-	Game.current_level = int(Game.daily_challenge().level)
-	Game.daily_check(100, 100, 1.0, true)
-	_check(Game.daily_streak == 2, "streak counted twice on one day")
-	Game.daily_date_override = "2026-12-12"
-	_check(Game.current_streak() == 0, "streak not reset after a missed day")
-	Game.daily_date_override = ""
-	Game.daily_active = false
-	Game.current_level = lvl0
-	Game.daily_last = d_last
-	Game.daily_streak = d_streak
-	print("DAILY challenge/streak OK: ", dc.text)
-	var m0 := Game.music_on
-	var s0 := Game.sfx_on
-	Game.set_music_on(false)
-	Game.set_sfx_on(false)
-	var cfg := ConfigFile.new()
-	_check(cfg.load(Game.SAVE_PATH) == OK, "progress.cfg not written")
-	_check(cfg.get_value("settings", "music", true) == false and cfg.get_value("settings", "sfx", true) == false,
-		"sound settings not saved")
-	_check(not Game.music_player.playing, "music still playing after switching it off")
-	Game.set_music_on(m0)
-	Game.set_sfx_on(s0)
-	cfg = ConfigFile.new()
-	cfg.load(Game.SAVE_PATH)
-	_check(cfg.get_value("settings", "music", false) == m0 and cfg.get_value("settings", "sfx", false) == s0, "sound settings not restored")
-	print("SETTINGS saved/restored OK")
-	_check(Game.sfx.get("cork_pop") is AudioStream, "cork_pop sfx missing (v0.5.2 blaster sound)")
+		Game.current_level = int(Game.daily_challenge().level)
+		Game.daily_check(100, 100, 1.0, true)
+		_check(Game.daily_streak == 2, "streak counted twice on one day")
+		Game.daily_date_override = "2026-12-12"
+		_check(Game.current_streak() == 0, "streak not reset after a missed day")
+		Game.daily_date_override = ""
+		Game.daily_active = false
+		Game.current_level = lvl0
+		Game.daily_last = d_last
+		Game.daily_streak = d_streak
+		print("DAILY challenge/streak OK: ", dc.text)
+		var m0 := Game.music_on
+		var s0 := Game.sfx_on
+		Game.set_music_on(false)
+		Game.set_sfx_on(false)
+		var cfg := ConfigFile.new()
+		_check(cfg.load(Game.SAVE_PATH) == OK, "progress.cfg not written")
+		_check(cfg.get_value("settings", "music", true) == false and cfg.get_value("settings", "sfx", true) == false,
+			"sound settings not saved")
+		_check(not Game.music_player.playing, "music still playing after switching it off")
+		Game.set_music_on(m0)
+		Game.set_sfx_on(s0)
+		cfg = ConfigFile.new()
+		cfg.load(Game.SAVE_PATH)
+		_check(cfg.get_value("settings", "music", false) == m0 and cfg.get_value("settings", "sfx", false) == s0, "sound settings not restored")
+		print("SETTINGS saved/restored OK")
+		_check(Game.sfx.get("cork_pop") is AudioStream, "cork_pop sfx missing (v0.5.2 blaster sound)")
 
-	Game.goto_level(1)
-	await _wait(1.0)
-	var level := get_tree().current_scene
-	_check(level != null and level.name == "Level", "level not loaded")
-	var player: CharacterBody2D = level.get("player")
-	_check(player != null, "player missing")
-	_check(level.total_coins >= 60, "too few coins: %d" % level.total_coins)
-	var x0 := player.global_position.x
-	_check(player.is_on_floor(), "player not on floor at start")
-	_check(level.hud.find_child("SoundToggles", true, false) != null, "sound toggles missing in pause menu")
-	# geese must already be awake (walking) before they can scroll into view, far ones asleep
-	var near_awake := 0
-	var far_asleep := 0
-	for g in get_tree().get_nodes_in_group("geese"):
-		var gdx := absf(g.global_position.x - player.global_position.x)
-		if gdx <= 1400.0:
-			_check(g.is_awake(), "goose at dx=%d (could be on screen) is asleep" % int(gdx))
-			near_awake += 1
-		elif gdx > 2400.0 and not g.is_awake():
-			far_asleep += 1
-	print("GEESE near-awake ", near_awake, " far-asleep ", far_asleep)
-	_check(far_asleep > 0, "far geese never sleep")
-	_check(level.coins_animated < level._coin_x.size(), "coin loop animates every coin (%d)" % level.coins_animated)
-	print("COINS animated in window ", level.coins_animated, " of ", level._coin_x.size())
+		Game.goto_level(1)
+		await _wait(1.0)
+		var level := get_tree().current_scene
+		_check(level != null and level.name == "Level", "level not loaded")
+		var player: CharacterBody2D = level.get("player")
+		_check(player != null, "player missing")
+		_check(level.total_coins >= 60, "too few coins: %d" % level.total_coins)
+		var x0 := player.global_position.x
+		_check(player.is_on_floor(), "player not on floor at start")
+		_check(level.hud.find_child("SoundToggles", true, false) != null, "sound toggles missing in pause menu")
+		# geese must already be awake (walking) before they can scroll into view, far ones asleep
+		var near_awake := 0
+		var far_asleep := 0
+		for g in get_tree().get_nodes_in_group("geese"):
+			var gdx := absf(g.global_position.x - player.global_position.x)
+			if gdx <= 1400.0:
+				_check(g.is_awake(), "goose at dx=%d (could be on screen) is asleep" % int(gdx))
+				near_awake += 1
+			elif gdx > 2400.0 and not g.is_awake():
+				far_asleep += 1
+		print("GEESE near-awake ", near_awake, " far-asleep ", far_asleep)
+		_check(far_asleep > 0, "far geese never sleep")
+		_check(level.coins_animated < level._coin_x.size(), "coin loop animates every coin (%d)" % level.coins_animated)
+		print("COINS animated in window ", level.coins_animated, " of ", level._coin_x.size())
 
-	# run right and hop over the first obstacles
-	_check(player.sprite.sprite_frames.get_frame_count("run") == 8, "run anim should have 8 frames (v0.5.2)")
-	# v0.5.2: a flat run (first crate is at x=900) must step through all 8 painted frames
-	var run_seen := {}
-	Input.action_press("move_right")
-	var t_end := Time.get_ticks_msec() + 900
-	while Time.get_ticks_msec() < t_end and player.global_position.x < 760.0:
-		await get_tree().process_frame
-		if player.sprite.animation == "run":
-			run_seen[player.sprite.frame] = true
-	await _shot("02a_running")   # v0.5.2: mid-run, on flat ground
-	for i in 14:
-		await _wait(0.25)
-		if i % 3 == 0:
-			Input.action_press("jump")
-		elif i % 3 == 2:
-			Input.action_release("jump")
-		if i == 6:
-			await _shot("02_gameplay_start")
-	Input.action_release("jump")
-	Input.action_release("move_right")
-	var x1 := player.global_position.x
-	print("player moved from ", x0, " to ", x1, ", coins ", level.coins, ", hearts ", player.hearts, ", run frames seen ", run_seen.keys())
-	_check(run_seen.size() == 8, "run cycle did not show all 8 frames: %s" % [run_seen.keys()])
-	_check(x1 > x0 + 600.0, "player did not move right enough (%f -> %f)" % [x0, x1])
+		# run right and hop over the first obstacles
+		_check(player.sprite.sprite_frames.get_frame_count("run") == 8, "run anim should have 8 frames (v0.5.2)")
+		# v0.5.2: a flat run (first crate is at x=900) must step through all 8 painted frames
+		var run_seen := {}
+		Input.action_press("move_right")
+		var t_end := Time.get_ticks_msec() + 900
+		while Time.get_ticks_msec() < t_end and player.global_position.x < 760.0:
+			await get_tree().process_frame
+			if player.sprite.animation == "run":
+				run_seen[player.sprite.frame] = true
+		await _shot("02a_running")   # v0.5.2: mid-run, on flat ground
+		for i in 14:
+			await _wait(0.25)
+			if i % 3 == 0:
+				Input.action_press("jump")
+			elif i % 3 == 2:
+				Input.action_release("jump")
+			if i == 6:
+				await _shot("02_gameplay_start")
+		Input.action_release("jump")
+		Input.action_release("move_right")
+		var x1 := player.global_position.x
+		print("player moved from ", x0, " to ", x1, ", coins ", level.coins, ", hearts ", player.hearts, ", run frames seen ", run_seen.keys())
+		_check(run_seen.size() == 8, "run cycle did not show all 8 frames: %s" % [run_seen.keys()])
+		_check(x1 > x0 + 600.0, "player did not move right enough (%f -> %f)" % [x0, x1])
 
-	# pause / resume
-	level.hud.set_paused(true)
-	await _wait(0.3)
-	_check(get_tree().paused, "pause failed")
-	await _shot("03_pause")
-	level.hud.set_paused(false)
-	await _wait(0.2)
-	_check(not get_tree().paused, "resume failed")
+		# pause / resume
+		level.hud.set_paused(true)
+		await _wait(0.3)
+		_check(get_tree().paused, "pause failed")
+		await _shot("03_pause")
+		level.hud.set_paused(false)
+		await _wait(0.2)
+		_check(not get_tree().paused, "resume failed")
 
-	# tea power-up area for a screenshot
-	player.global_position = Vector2(4150, 400)
-	player.velocity = Vector2.ZERO
-	player.snap_camera()
-	await _wait(0.8)
-	player.power_up()
-	await _wait(0.4)
-	await _shot("04_tea_powerup")
+		# tea power-up area for a screenshot
+		player.global_position = Vector2(4150, 400)
+		player.velocity = Vector2.ZERO
+		player.snap_camera()
+		await _wait(0.8)
+		player.power_up()
+		await _wait(0.4)
+		await _shot("04_tea_powerup")
 
-	# sheep + geese area for a screenshot
-	player.global_position = Vector2(2250, level.GY - 10)
-	player.velocity = Vector2.ZERO
-	player.snap_camera()
-	await _wait(0.6)
-	await _shot("06_sheep_geese")
+		# sheep + geese area for a screenshot
+		player.global_position = Vector2(2250, level.GY - 10)
+		player.velocity = Vector2.ZERO
+		player.snap_camera()
+		await _wait(0.6)
+		await _shot("06_sheep_geese")
 
-	# goal
-	player.global_position = Vector2(level.GOAL_X - 300, level.GY - 20)
-	player.velocity = Vector2.ZERO
-	player.snap_camera()
-	Input.action_press("move_right")
-	await _wait(2.0)
-	Input.action_release("move_right")
-	_check(level.finished, "victory not triggered")
-	await _wait(2.4)
-	_check(Game.last_result.has("stars"), "no level result")
-	await _shot("05_victory")
-	_check(level.hud.find_child("NextButton", true, false) != null, "next-level button missing after level 1")
-	_check(Game.unlocked >= 2, "level 2 not unlocked")
-	_check(Game.best.has(1) and level.hud.find_child("BestLabel", true, false) != null, "best result not saved/shown")
-	print("BEST L1 ", Game.best_text(1))
-	# stomp combo: two geese in a row without landing pays bonus coins
-	var c_before: int = level.coins
-	var b_before: int = level.bonus_coins
-	level.on_goose_stomped(player.global_position)
-	level.on_goose_stomped(player.global_position)
-	await _wait(0.5)
-	print("COMBO coins ", c_before, " -> ", level.coins, " bonus ", b_before, " -> ", level.bonus_coins, " total ", level.total_coins)
-	_check(level.bonus_coins == b_before + 2, "stomp combo bonus missing")
-	_check(level.coins == c_before, "combo bonus counted toward collected coins")
-	_check(level.coins <= level.total_coins, "collected coins exceed total")
-	# a full combo spree can never push collected coins over the total / the star threshold
-	for k in 6:
+		# goal
+		player.global_position = Vector2(level.GOAL_X - 300, level.GY - 20)
+		player.velocity = Vector2.ZERO
+		player.snap_camera()
+		Input.action_press("move_right")
+		await _wait(2.0)
+		Input.action_release("move_right")
+		_check(level.finished, "victory not triggered")
+		await _wait(2.4)
+		_check(Game.last_result.has("stars"), "no level result")
+		await _shot("05_victory")
+		_check(level.hud.find_child("NextButton", true, false) != null, "next-level button missing after level 1")
+		_check(Game.unlocked >= 2, "level 2 not unlocked")
+		_check(Game.best.has(1) and level.hud.find_child("BestLabel", true, false) != null, "best result not saved/shown")
+		print("BEST L1 ", Game.best_text(1))
+		# stomp combo: two geese in a row without landing pays bonus coins
+		var c_before: int = level.coins
+		var b_before: int = level.bonus_coins
 		level.on_goose_stomped(player.global_position)
-	await _wait(0.8)
-	_check(level.coins == c_before and level.coins <= level.total_coins, "combo spree changed collected coins")
+		level.on_goose_stomped(player.global_position)
+		await _wait(0.5)
+		print("COMBO coins ", c_before, " -> ", level.coins, " bonus ", b_before, " -> ", level.bonus_coins, " total ", level.total_coins)
+		_check(level.bonus_coins == b_before + 2, "stomp combo bonus missing")
+		_check(level.coins == c_before, "combo bonus counted toward collected coins")
+		_check(level.coins <= level.total_coins, "collected coins exceed total")
+		# a full combo spree can never push collected coins over the total / the star threshold
+		for k in 6:
+			level.on_goose_stomped(player.global_position)
+		await _wait(0.8)
+		_check(level.coins == c_before and level.coins <= level.total_coins, "combo spree changed collected coins")
 
-	await _goose_edge_check()
-	await _level2_checks()
-	await _shop_level_checks()
-	await _level3_checks()
-	if Game.LEVEL_COUNT >= 4:
-		await _level4_checks()
-	if Game.LEVEL_COUNT >= 5:
-		await _level5_checks()
-	if Game.LEVEL_COUNT >= 6:
-		await _level6_checks()
-	if Game.LEVEL_COUNT >= 7:
-		await _level7_checks()
-	if Game.LEVEL_COUNT >= 10:
-		await _level8_checks()
-		await _level9_checks()
-		await _level10_checks()
-	if Game.LEVEL_COUNT >= 12:
-		await _level11_checks()
-		await _level12_checks()
-	if Game.LEVEL_COUNT >= 14:
-		await _level13_checks()
-		await _level14_checks()
-	if Game.LEVEL_COUNT >= 15:
-		await _level15_checks()
-	if Game.LEVEL_COUNT >= 16:
-		await _level16_checks()
-	if Game.LEVEL_COUNT >= 17:
-		await _level17_checks()
-	if Game.LEVEL_COUNT >= 18:
-		await _level18_checks()
-	if Game.LEVEL_COUNT >= 19:
-		await _level19_checks()
-	if Game.LEVEL_COUNT >= 20:
-		await _level20_checks()
-	if Game.LEVEL_COUNT >= 21:
-		await _level21_checks()
-	if Game.LEVEL_COUNT >= 22:
-		await _level22_checks()
-	if Game.LEVEL_COUNT >= 24:
-		await _level23_checks()
-		await _level24_checks()
-	if Game.LEVEL_COUNT >= 26:
-		await _level25_checks()
-		await _level26_checks()
-	if Game.LEVEL_COUNT >= 28:
-		await _level27_checks()
-		await _level28_checks()
-	if Game.LEVEL_COUNT >= 29:
-		await _level29_checks()
-	if Game.LEVEL_COUNT >= 30:
-		await _level30_checks()
-	if Game.LEVEL_COUNT >= 31:
-		await _level31_checks()
-	if Game.LEVEL_COUNT >= 32:
-		await _level32_checks()
-	if Game.LEVEL_COUNT >= 33:
-		await _level33_checks()
-	if Game.LEVEL_COUNT >= 34:
-		await _level34_checks()
-	if Game.LEVEL_COUNT >= 35:
-		await _level35_checks()
-	if Game.LEVEL_COUNT >= 36:
-		await _level36_checks()
-	if Game.LEVEL_COUNT >= 37:
-		await _level37_checks()
-	await _moves_checks()
-	await _brick_rule_check()
+	if lo <= 1:
+		await _goose_edge_check()
+	var level_checks := {2: _level2_checks, 3: _level3_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks}
+	for n in range(maxi(lo, 2), mini(hi, Game.LEVEL_COUNT) + 1):
+		if level_checks.has(n):
+			await level_checks[n].call()
+		if n == 2:
+			await _shop_level_checks()
+	if lo <= 1:
+		await _moves_checks()
+		await _brick_rule_check()
 
-	if shots_dir == "" and part != "checks":
+	if shots_dir == "" and not part.begins_with("checks"):
 		for p in range(1, Game.LEVEL_COUNT + 1):
 			await _bot_playthrough(Game.id_at(p))
 		print("BOT SUMMARY ", bot_stats)
