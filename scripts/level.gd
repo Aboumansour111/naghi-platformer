@@ -3281,7 +3281,7 @@ func _tick_sea(delta: float) -> void:
 	if not CURRENTS.is_empty():
 		var w := 0.0
 		for c in CURRENTS:
-			if pp.x >= float(c[0]) and pp.x <= float(c[1]) and pp.y - 90.0 >= float(c[2]) and pp.y - 90.0 <= float(c[3]):
+			if wet and pp.x >= float(c[0]) and pp.x <= float(c[1]) and pp.y - 90.0 >= float(c[2]) and pp.y - 90.0 <= float(c[3]):   # v0.11: only in the water (a low tide leaves bars dry)
 				w = float(c[4])
 		player.wind = w
 
