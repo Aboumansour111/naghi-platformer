@@ -861,9 +861,10 @@ func _level23_checks() -> void:
 	var level = await _load_level(23)
 	if level == null:
 		return
+	_stretch_checks(level, 23, 16000.0)
 	var player: CharacterBody2D = level.player
 	await _shot("75_level23_start")
-	_check(level.SEA.size() == 2 and level.player.pit_y > 1200.0, "level 23: sea setup wrong")
+	_check(level.SEA.size() == 3 and level.player.pit_y > 1200.0, "level 23: sea setup wrong")
 	# drop into the lagoon: Naghi swims, sinks slowly, a stroke lifts him
 	_place(player, Vector2(3900, 700))
 	await _wait(0.5)
@@ -908,7 +909,7 @@ func _level23_checks() -> void:
 	_check(out, "level 23: could not leap out of the lagoon onto the quay")
 	# jellyfish and urchins sting
 	var jl: Array = get_tree().get_nodes_in_group("jellies")
-	_check(jl.size() == 3, "level 23: jellyfish missing")
+	_check(jl.size() == level.JELLIES.size() and jl.size() >= 3, "level 23: jellyfish missing")
 	if jl.size() > 0:
 		player.invuln = 0.0
 		h0 = player.hearts
