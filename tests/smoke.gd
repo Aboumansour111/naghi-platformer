@@ -1466,7 +1466,7 @@ func _level33_checks() -> void:
 	var player: CharacterBody2D = level.player
 	await _shot("113_level33_start")
 	_check(level._wheels.size() == level.WHEELS.size() and get_tree().get_nodes_in_group("wheel_buckets").size() == 6 * level.WHEELS.size(), "level 33: wheels / buckets missing")
-	var bg: Texture2D = load(level.FAR_BG)
+	var bg: Texture2D = level.BgTex.load_tex(level.FAR_BG)
 	_check(bg != null and bg.get_width() == 1787 and bg.get_height() == 860, "level 33: background is not 1787x860")
 	_check(level.SOUVENIR.size() == 4 and level.find_child("Souvenir", true, false) != null, "level 33: souvenir missing")
 	_check(level.SECRETS.size() == 2 and level.PIPES.size() == 1 and level.PIPE_STYLE == "well", "level 33: two secrets + the cistern well expected")
@@ -1602,7 +1602,7 @@ func _level34_checks() -> void:
 		return
 	var player: CharacterBody2D = level.player
 	await _shot("117_level34_start")
-	var bg: Texture2D = load(level.FAR_BG)
+	var bg: Texture2D = level.BgTex.load_tex(level.FAR_BG)
 	_check(bg != null and bg.get_width() == 1787 and bg.get_height() == 860, "level 34: background is not 1787x860")
 	_check(level.SOUVENIR.size() == 4 and level.find_child("Souvenir", true, false) != null, "level 34: souvenir missing")
 	_check(level.SECRETS.size() == 2 and level.PIPES.size() == 1 and level.PIPE_STYLE == "lenj", "level 34: two secrets + the lenj hatch expected")
@@ -2124,7 +2124,7 @@ func _level35_checks() -> void:
 		return
 	var player: CharacterBody2D = level.player
 	await _shot("123_level35_start")
-	var bg: Texture2D = load(level.FAR_BG)
+	var bg: Texture2D = level.BgTex.load_tex(level.FAR_BG)
 	_check(bg != null and bg.get_width() == 1787 and bg.get_height() == 860, "level 35: background is not 1787x860")
 	_check(level.SOUVENIR.size() == 4 and level.find_child("Souvenir", true, false) != null, "level 35: souvenir missing")
 	var sv_tex: Texture2D = load(level.SOUVENIR[2])
@@ -2386,7 +2386,7 @@ func _stretch_checks(level: Node, n: int, min_end: float) -> void:
 
 
 func _new_level_basics(level: Node, n: int, style: String) -> void:
-	var bg: Texture2D = load(level.FAR_BG)
+	var bg: Texture2D = level.BgTex.load_tex(level.FAR_BG)
 	_check(bg != null and bg.get_width() == 1787 and bg.get_height() == 860, "level %d: background is not 1787x860" % n)
 	_check(level.SOUVENIR.size() == 4 and level.find_child("Souvenir", true, false) != null, "level %d: souvenir missing" % n)
 	var sv_tex: Texture2D = load(level.SOUVENIR[2])

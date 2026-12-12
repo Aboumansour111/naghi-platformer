@@ -1,6 +1,8 @@
 extends Control
 ## Main menu: painted village backdrop, hero, Persian title and a play button.
 
+const BgTex = preload("res://scripts/bg_tex.gd")
+
 var _hero: TextureRect
 var _truck: TextureRect
 var _play_btn: Control
@@ -10,7 +12,7 @@ var _t := 0.0
 func _ready() -> void:
 	Game.full(self)
 	var far := TextureRect.new()
-	far.texture = load("res://assets/bg/bg_far.jpg")
+	far.texture = BgTex.load_tex("res://assets/bg/bg_far.jpg")
 	far.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	far.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	Game.full(far)

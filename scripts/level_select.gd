@@ -6,6 +6,8 @@ extends Control
 ## edge instead of the big arrow buttons, and a layout computed from the viewport size with
 ## safe margins (see layout_rects(), checked by tests/smoke.gd at several aspect ratios).
 
+const BgTex = preload("res://scripts/bg_tex.gd")
+
 const WORLDS := [
 	{"name": "شمال و تهران", "from": 1, "to": 7, "bg": "res://assets/bg/bg_far.jpg"},
 	{"name": "جادهٔ سفر", "from": 8, "to": 11, "bg": "res://assets/bg/bg_far_haraz.jpg"},
@@ -250,7 +252,7 @@ func _make_page(wi: int, live: bool) -> Control:
 		"back": Rect2(), "screen": Rect2(Vector2.ZERO, vs)}
 
 	var bg := TextureRect.new()
-	bg.texture = load(w.bg)
+	bg.texture = BgTex.load_tex(w.bg)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg.size = vs

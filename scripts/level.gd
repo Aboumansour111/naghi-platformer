@@ -4,6 +4,7 @@ extends Node2D
 ## _setup() (see level2.gd); the tables are vars for that reason.
 
 const Effects = preload("res://scripts/effects.gd")
+const BgTex = preload("res://scripts/bg_tex.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const GooseScript = preload("res://scripts/goose.gd")
 const HudScript = preload("res://scripts/hud.gd")
@@ -827,7 +828,7 @@ func _animate_coins() -> void:
 # ------------------------------------------------------------------ build
 
 func _build_parallax() -> void:
-	var far_tex: Texture2D = load(FAR_BG)
+	var far_tex: Texture2D = BgTex.load_tex(FAR_BG)
 	var far := Parallax2D.new()
 	far.scroll_scale = Vector2(0.12, 1.0)
 	var k := 860.0 / far_tex.get_height()
@@ -861,7 +862,7 @@ func _build_parallax() -> void:
 	add_child(far)
 
 	if not FAR_BG2.is_empty():
-		var t2: Texture2D = load(FAR_BG2[1])
+		var t2: Texture2D = BgTex.load_tex(FAR_BG2[1])
 		_far2 = Parallax2D.new()
 		_far2.scroll_scale = Vector2(0.12, 1.0)
 		var k2 := 860.0 / t2.get_height()
@@ -3677,7 +3678,7 @@ func _add_sea(x0: float, x1: float) -> void:
 	var h := SEA_BED + 60.0 - SEA_SURFACE
 	var back := Sprite2D.new()   # the underwater painting behind everything in the gap
 	back.name = "SeaBack"
-	back.texture = load(SEA_BG)
+	back.texture = BgTex.load_tex(SEA_BG)
 	back.centered = false
 	var sc := h / back.texture.get_height()
 	back.scale = Vector2(sc, sc)
