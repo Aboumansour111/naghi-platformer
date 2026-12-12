@@ -18,7 +18,7 @@ const WORLDS := [
 	{"name": "کرمان", "from": 36, "to": 39, "bg": "res://assets/bg/bg_far_lut.jpg"},
 	{"name": "اصفهان", "from": 40, "to": 43, "bg": "res://assets/bg/bg_far_sioseh.jpg"},
 	{"name": "فارس", "from": 44, "to": 47, "bg": "res://assets/bg/bg_far_persepolis.jpg"},
-	{"name": "گلستان", "from": 48, "to": 49, "bg": "res://assets/bg/bg_far_golestan.jpg"},
+	{"name": "گلستان", "from": 48, "to": 51, "bg": "res://assets/bg/bg_far_golestan.jpg"},
 ]
 
 const SWIPE_START := 25.0      # px of horizontal travel before a press becomes a swipe
