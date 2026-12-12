@@ -60,6 +60,17 @@ const PIGEON_HOLD := 1.2
 const PIGEON_BACK := 2.4
 const FLOCK_W := 240.0         # width of the perch
 var _flocks: Array = []       # [{body, cs, birds, x0, y0, x1, y1, secs, arc, state}]
+## v0.12 level 44 (Fars, Persepolis gardens): COLUMNS = [[x0, x1]]: an old stone column standing on the
+## near bank (its base at x0) leans, wobbles for COLUMN_WOBBLE s and topples across the gap when Naghi
+## comes near on foot; it lies flat with its top at GY from x0 to x1 and stays down as a bridge.
+## Upright it is only scenery (no wall to climb).
+var COLUMNS: Array = []
+const COLUMN_WOBBLE := 0.7
+const COLUMN_FALL := 0.55
+const COLUMN_NEAR := 300.0     # how close (px before the base) Naghi wakes it
+const COLUMN_THICK := 64.0
+var _columns: Array = []      # [{x0, x1, pivot, body, cs, state}] state: up / wobble / fall / down
+var column_falls := 0
 var flock_rides := 0          # read by the smoke test
 # --- v0.2 (levels 4-7) ---------------------------------------------------------------
 ## crows [x, y] or [x, y, patrol_half_width, dives(bool)]
@@ -527,6 +538,8 @@ func _ready() -> void:
 		_add_crumble(cr[0], cr[1])
 	for fl in PIGEON_FLOCKS:
 		_add_flock(float(fl[0]), float(fl[1]), float(fl[2]), float(fl[3]), float(fl[4]), float(fl[5]) if fl.size() > 5 else 0.0)
+	for co in COLUMNS:
+		_add_column(float(co[0]), float(co[1]))
 	for c in CARTS:
 		_add_cart(c[0], c[1], c[2], c[3])
 	for b in BOATS:
@@ -1163,6 +1176,107 @@ func _fly_flock(f: Dictionary) -> void:
 		f.state = "rest")
 
 
+## v0.12 level 44: an old sandstone column (see COLUMNS), drawn with polygons around its base pivot.
+func _add_column(x0: float, x1: float) -> void:
+	var length := x1 - x0
+	var h := COLUMN_THICK / 2.0
+	var pivot := Node2D.new()
+	pivot.position = Vector2(x0, GY + h)
+	pivot.z_index = -1
+	var stone := Color(0.86, 0.72, 0.52)
+	var shade := Color(0.72, 0.57, 0.39)
+	var shaft := Polygon2D.new()
+	shaft.polygon = PackedVector2Array([Vector2(-h, 0), Vector2(h, 0), Vector2(h - 6, -length + 46), Vector2(-h + 6, -length + 46)])
+	shaft.color = stone
+	pivot.add_child(shaft)
+	for k in 3:   # flutes
+		var fx := -16.0 + 16.0 * k
+		var fl := Polygon2D.new()
+		fl.polygon = PackedVector2Array([Vector2(fx - 3, -8), Vector2(fx + 3, -8), Vector2(fx + 3, -length + 52), Vector2(fx - 3, -length + 52)])
+		fl.color = shade
+		pivot.add_child(fl)
+	var base := Polygon2D.new()
+	base.polygon = PackedVector2Array([Vector2(-h - 12, 0), Vector2(h + 12, 0), Vector2(h + 6, -26), Vector2(-h - 6, -26)])
+	base.color = shade
+	pivot.add_child(base)
+	var cap := Polygon2D.new()
+	cap.polygon = PackedVector2Array([Vector2(-h - 22, -length + 46), Vector2(h + 22, -length + 46), Vector2(h + 30, -length + 6), Vector2(h + 30, -length), Vector2(-h - 30, -length), Vector2(-h - 30, -length + 6)])
+	cap.color = stone.darkened(0.08)
+	pivot.add_child(cap)
+	for sx in [-1.0, 1.0]:   # cartoon scrolls on the capital
+		var sc := Polygon2D.new()
+		var pts := PackedVector2Array()
+		for k in 12:
+			var a := k * TAU / 12.0
+			pts.append(Vector2(sx * (h + 18) + cos(a) * 13.0, -length + 26 + sin(a) * 13.0))
+		sc.polygon = pts
+		sc.color = shade
+		pivot.add_child(sc)
+	var crack := Line2D.new()   # cracks low on the shaft: this one is going to fall
+	crack.points = PackedVector2Array([Vector2(-h + 4, -70), Vector2(-6, -90), Vector2(4, -78), Vector2(h - 6, -104)])
+	crack.width = 3.0
+	crack.default_color = Color(0.4, 0.28, 0.18)
+	pivot.add_child(crack)
+	_world.add_child(pivot)
+	var body := StaticBody2D.new()
+	body.add_to_group("column_bridges")
+	body.position = Vector2(x0, GY)
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(length, COLUMN_THICK)
+	cs.shape = r
+	cs.position = Vector2(length / 2.0, h)
+	cs.disabled = true
+	body.add_child(cs)
+	_world.add_child(body)
+	_columns.append({"x0": x0, "x1": x1, "pivot": pivot, "body": body, "cs": cs, "state": "up"})
+
+
+## v0.12: the column of a gap (spans it from its near bank), or {} (the bot and the smoke test read it).
+func column_for(gx0: float, gx1: float) -> Dictionary:
+	for c in _columns:
+		if float(c.x0) <= gx0 + 1.0 and float(c.x0) > gx0 - 200.0 and float(c.x1) >= gx1:
+			return c
+	return {}
+
+
+## v0.12: true when a fallen column lies under x.
+func on_column(x: float) -> bool:
+	for c in _columns:
+		if c.state == "down" and x >= float(c.x0) and x <= float(c.x1):
+			return true
+	return false
+
+
+func _tick_columns() -> void:
+	var x := player.global_position.x
+	for c in _columns:
+		if c.state == "up" and x >= float(c.x0) - COLUMN_NEAR and x <= float(c.x0) + 40.0:
+			topple_column(c)
+
+
+func topple_column(c: Dictionary) -> void:
+	if c.state != "up":
+		return
+	c.state = "wobble"
+	var pv: Node2D = c.pivot
+	var tw := pv.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	for i in 4:   # creak and wobble
+		tw.tween_property(pv, "rotation", 0.05 if i % 2 == 0 else -0.02, COLUMN_WOBBLE / 4.0)
+	tw.tween_callback(func():
+		c.state = "fall"
+		Game.play_sfx("hurt", 0.2, -14.0))
+	tw.tween_property(pv, "rotation", PI / 2.0, COLUMN_FALL).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		c.state = "down"
+		c.cs.set_deferred("disabled", false)
+		column_falls += 1
+		Game.play_sfx("stomp", 0.0, -2.0)
+		shake(10.0))
+	tw.tween_property(pv, "rotation", PI / 2.0 - 0.03, 0.08)
+	tw.tween_property(pv, "rotation", PI / 2.0, 0.1)
+
+
 func _add_pillar(cx: float, with_sheep: bool) -> void:
 	var tex: Texture2D = load("res://assets/sprites/pillar.png")
 	var top := GY - tex.get_height() + 16 + 20
@@ -1478,6 +1592,8 @@ func _physics_process(_delta: float) -> void:
 		_tick_quakes(_delta)
 	if not _wheels.is_empty():
 		_tick_wheels(_delta)
+	if not _columns.is_empty():
+		_tick_columns()
 	for hi in HINTS.size():
 		if not _hints_done.has(hi) and player.global_position.x >= float(HINTS[hi][0]):
 			_hints_done[hi] = true

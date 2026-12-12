@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {1: _level1_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 42: _level42_checks, 43: _level43_checks, 0: _moves_checks}
+			var m := {1: _level1_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 42: _level42_checks, 43: _level43_checks, 44: _level44_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
 				await _shop_level_checks()
@@ -313,7 +313,7 @@ func _run() -> void:
 
 	if lo <= 1:
 		await _goose_edge_check()
-	var level_checks := {1: _level1_checks, 2: _level2_checks, 3: _level3_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 42: _level42_checks, 43: _level43_checks}
+	var level_checks := {1: _level1_checks, 2: _level2_checks, 3: _level3_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 42: _level42_checks, 43: _level43_checks, 44: _level44_checks}
 	for n in range(maxi(lo, 1), mini(hi, Game.LEVEL_COUNT) + 1):
 		if level_checks.has(n):
 			await level_checks[n].call()
@@ -3633,6 +3633,8 @@ func _bot_playthrough(n: int) -> void:
 			for seg in level.GROUND:
 				if ahead >= seg[0] and ahead <= seg[1]:
 					over_pit = false
+			if "_columns" in level and level.on_column(ahead):
+				over_pit = false   # v0.12: a fallen column is a bridge
 			if over_pit or player.is_on_wall():
 				want = true
 			for g in get_tree().get_nodes_in_group("geese"):
@@ -3751,6 +3753,13 @@ func _bot_playthrough(n: int) -> void:
 		else:
 			Input.action_release("move_left")
 			Input.action_press("move_right")
+		# v0.12 level 44: a toppling column: wait at the edge until it lies across the gap
+		if mv == null and not gap.is_empty() and "_columns" in level and player.is_on_floor() and x < gap[0] and x > gap[0] - 110.0:
+			var col: Dictionary = level.column_for(float(gap[0]), float(gap[1]))
+			if not col.is_empty() and col.state != "down":
+				Input.action_release("move_right")
+				want = false
+				waiting = true
 		# v0.11 level 37: a timed anti-gravity beam ahead: wait on the edge until it has just come on
 		if player.is_on_floor() and "_beams" in level:
 			for bm in level._beams:
@@ -4224,3 +4233,74 @@ func _level43_checks() -> void:
 	level.hud.set_hearts(3)
 	await _finish_level(level, player, 43)
 	await _shot("173_level43_victory")
+
+
+## v0.12 level 44 "ستون‌های تخت جمشید": an old column on the near bank wobbles and falls across the gap
+## when Naghi comes near; lying flat it is a bridge that stays down. Upright it is scenery, not a wall.
+func _level44_checks() -> void:
+	_check(Game.pos_of(44) == 44 and Game.next_id(43) == 44, "level 44 not slotted after level 43")
+	var level = await _load_level(44)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("174_level44_start")
+	_new_level_basics(level, 44, "well")
+	_walls_jumpable(level, 44)
+	_check(level._columns.size() == level.COLUMNS.size() and level._columns.size() >= 5, "level 44: columns missing")
+	# every gap has its column, standing on the near bank and long enough to reach the far bank
+	var wide := 0
+	for i in range(level.GROUND.size() - 1):
+		var a: float = float(level.GROUND[i][1])
+		var b: float = float(level.GROUND[i + 1][0])
+		var col: Dictionary = level.column_for(a, b)
+		_check(not col.is_empty() and float(col.x1) >= b + 60.0 and level._over_ground(float(col.x0) - 40.0), "level 44: the gap at %d has no column that reaches across" % int(a))
+		if b - a > 300.0:
+			wide += 1
+	_check(wide >= 5, "level 44: %d wide gaps, want 5+" % wide)
+	var last: Dictionary = level._columns[level._columns.size() - 1]
+	_check(last.state == "up" and last.cs.disabled, "level 44: an upright column must not be solid")
+	# walk up to the first wide gap: the column wakes, wobbles, falls; then walk across it
+	var g: Array = _wide_gap_near(level, 4800.0)
+	var c: Dictionary = level.column_for(float(g[0]), float(g[1]))
+	_place(player, Vector2(float(c.x0) - level.COLUMN_NEAR - 200.0, level.GY - 5))
+	player.invuln = 5.0
+	await _wait(0.3)
+	_check(c.state == "up", "level 44: the column fell before Naghi came near")
+	var h0: int = player.hearts
+	var f0: int = level.column_falls
+	Input.action_press("move_right")
+	var t := 0.0
+	while t < 3.0 and c.state != "down":
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		if player.global_position.x > float(g[0]) - 70.0:
+			Input.action_release("move_right")
+	print("LEVEL44 column ", int(c.x0), ": down after ", snappedf(t, 0.01), " s, Naghi at x=", int(player.global_position.x))
+	_check(c.state == "down" and level.column_falls == f0 + 1 and t > level.COLUMN_WOBBLE, "level 44: the column did not fall")
+	await _shot("175_level44_column")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check(not c.cs.disabled, "level 44: the fallen column is not solid")
+	Input.action_press("move_right")
+	t = 0.0
+	while t < 3.0 and player.global_position.x < float(g[1]) + 80.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+	Input.action_release("move_right")
+	await _wait(0.2)
+	_check(player.hearts == h0 and player.global_position.x > float(g[1]) and player.global_position.y <= level.GY + 2.0, "level 44: walking over the fallen column did not reach the far bank")
+	# it stays down
+	await _wait(3.0)
+	_check(c.state == "down" and not c.cs.disabled, "level 44: the column did not stay down")
+	# the souvenir ledge is a plain hop from the ground
+	_place(player, Vector2(16180.0, level.GY - 5))
+	await _wait(0.3)
+	var land: Array = await _hop_right(player)
+	print("LEVEL44 souvenir ledge hop: x=", int(land[0]), " y=", int(land[1]))
+	await _wait(0.3)
+	_check(level.souvenir_got and Game.souvenirs.has(44), "souvenir 44 not collected")
+	player.invuln = 0.0
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	await _finish_level(level, player, 44)
+	await _shot("176_level44_victory")
