@@ -71,6 +71,16 @@ const COLUMN_NEAR := 300.0     # how close (px before the base) Naghi wakes it
 const COLUMN_THICK := 64.0
 var _columns: Array = []      # [{x0, x1, pivot, body, cs, state}] state: up / wobble / fall / down
 var column_falls := 0
+## v0.12 level 46 (Shiraz, Eram garden): SWINGS = [[a, b, period(, phase)]]: a big garden swing hangs from a
+## wooden frame over the wide gap a..b and swings on its own. At each end of its swing its seat hangs
+## just past the bank, a little above the ground: jump on at the near end, ride, step off at the far
+## end. A ridden seat never drops you; missing it is an ordinary fall into the gap.
+var SWINGS: Array = []
+const SWING_L := 360.0         # rope length (pivot to seat top)
+const SWING_SEAT_W := 180.0
+const SWING_LOW := 30.0        # seat top this far above GY at the bottom of the swing
+var _swings: Array = []       # [{a, b, cx, py, amp, period, phase, body, ropes}]
+var swing_clock := 0.0
 var flock_rides := 0          # read by the smoke test
 # --- v0.2 (levels 4-7) ---------------------------------------------------------------
 ## crows [x, y] or [x, y, patrol_half_width, dives(bool)]
@@ -540,6 +550,8 @@ func _ready() -> void:
 		_add_flock(float(fl[0]), float(fl[1]), float(fl[2]), float(fl[3]), float(fl[4]), float(fl[5]) if fl.size() > 5 else 0.0)
 	for co in COLUMNS:
 		_add_column(float(co[0]), float(co[1]))
+	for sw in SWINGS:
+		_add_swing(float(sw[0]), float(sw[1]), float(sw[2]), float(sw[3]) if sw.size() > 3 else 0.0)
 	for c in CARTS:
 		_add_cart(c[0], c[1], c[2], c[3])
 	for b in BOATS:
@@ -1248,6 +1260,104 @@ func on_column(x: float) -> bool:
 	return false
 
 
+## v0.12 level 46: a garden swing over a wide gap (see SWINGS).
+func _add_swing(a: float, b: float, period: float, phase: float) -> void:
+	var cx := (a + b) / 2.0
+	var py := GY - SWING_LOW - SWING_L
+	var reach := (b - a) / 2.0 - 20.0   # the seat centre at either end, 20 px past the bank edge
+	var amp := asin(clampf(reach / SWING_L, 0.0, 0.98))
+	var wood := Color(0.55, 0.33, 0.17)
+	var frame := Node2D.new()   # scenery only: a wooden frame with a tiled-looking top beam
+	frame.z_index = -1
+	for sx in [-1.0, 1.0]:
+		var leg := Polygon2D.new()
+		leg.polygon = PackedVector2Array([Vector2(cx + sx * 40.0 - 9.0, py - 10.0), Vector2(cx + sx * 40.0 + 9.0, py - 10.0), Vector2(cx + sx * 150.0 + 9.0, GY + 300.0), Vector2(cx + sx * 150.0 - 9.0, GY + 300.0)])
+		leg.color = wood.darkened(0.15)
+		frame.add_child(leg)
+	var beam := Polygon2D.new()
+	beam.polygon = PackedVector2Array([Vector2(cx - 90, py - 26), Vector2(cx + 90, py - 26), Vector2(cx + 90, py + 4), Vector2(cx - 90, py + 4)])
+	beam.color = wood
+	frame.add_child(beam)
+	for k in 5:   # little turquoise tiles along the beam
+		var tl := Polygon2D.new()
+		var tx := cx - 72.0 + 36.0 * k
+		tl.polygon = PackedVector2Array([Vector2(tx - 9, py - 20), Vector2(tx + 9, py - 20), Vector2(tx + 9, py - 4), Vector2(tx - 9, py - 4)])
+		tl.color = Color(0.2, 0.65, 0.7) if k % 2 == 0 else Color(0.95, 0.8, 0.35)
+		frame.add_child(tl)
+	_world.add_child(frame)
+	var ropes := Line2D.new()
+	ropes.width = 4.0
+	ropes.default_color = Color(0.85, 0.75, 0.55)
+	ropes.z_index = 1
+	_world.add_child(ropes)
+	var body := AnimatableBody2D.new()
+	body.sync_to_physics = true
+	body.add_to_group("swings")
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(SWING_SEAT_W, 20)
+	cs.shape = r
+	cs.position = Vector2(0, 10)
+	cs.one_way_collision = true
+	body.add_child(cs)
+	var hw := SWING_SEAT_W / 2.0
+	var seat := Polygon2D.new()
+	seat.polygon = PackedVector2Array([Vector2(-hw, 0), Vector2(hw, 0), Vector2(hw - 8, 22), Vector2(-hw + 8, 22)])
+	seat.color = wood
+	body.add_child(seat)
+	var rug := Polygon2D.new()   # a small red rug on the seat
+	rug.polygon = PackedVector2Array([Vector2(-hw + 16, -4), Vector2(hw - 16, -4), Vector2(hw - 16, 6), Vector2(-hw + 16, 6)])
+	rug.color = Color(0.75, 0.15, 0.18)
+	body.add_child(rug)
+	var sw := {"a": a, "b": b, "cx": cx, "py": py, "amp": amp, "period": period, "phase": phase, "body": body, "ropes": ropes}
+	body.position = swing_seat(sw)
+	_world.add_child(body)
+	_swings.append(sw)
+	_place_swing(sw)
+
+
+## v0.12: the swing angle (0 = hanging straight down, - = toward the near bank) `ahead` s from now.
+func swing_angle(sw: Dictionary, ahead := 0.0) -> float:
+	return float(sw.amp) * sin(TAU * (swing_clock + ahead) / float(sw.period) + float(sw.phase))
+
+
+## v0.12: the seat top centre `ahead` s from now.
+func swing_seat(sw: Dictionary, ahead := 0.0) -> Vector2:
+	var th := swing_angle(sw, ahead)
+	return Vector2(float(sw.cx) + SWING_L * sin(th), float(sw.py) + SWING_L * cos(th))
+
+
+## v0.12: seconds until the seat next reaches its near (left) end.
+func swing_to_near(sw: Dictionary) -> float:
+	var w := TAU / float(sw.period)
+	var ph := fposmod(w * swing_clock + float(sw.phase), TAU)
+	return fposmod(1.5 * PI - ph, TAU) / w
+
+
+## v0.12: the swing over a gap, or {}.
+func swing_for(gx0: float, gx1: float) -> Dictionary:
+	for sw in _swings:
+		if absf(float(sw.a) - gx0) < 2.0 and absf(float(sw.b) - gx1) < 2.0:
+			return sw
+	return {}
+
+
+func _place_swing(sw: Dictionary) -> void:
+	var p := swing_seat(sw)
+	var body: AnimatableBody2D = sw.body
+	body.position = p
+	var hw := SWING_SEAT_W / 2.0 - 10.0
+	var piv := Vector2(float(sw.cx), float(sw.py))
+	var ropes: Line2D = sw.ropes
+	ropes.points = PackedVector2Array([p + Vector2(-hw, 0), piv + Vector2(-12, 0), piv + Vector2(12, 0), p + Vector2(hw, 0)])
+
+
+func _tick_swings(delta: float) -> void:
+	swing_clock += delta
+	for sw in _swings:
+		_place_swing(sw)
+
+
 func _tick_columns() -> void:
 	var x := player.global_position.x
 	for c in _columns:
@@ -1594,6 +1704,8 @@ func _physics_process(_delta: float) -> void:
 		_tick_wheels(_delta)
 	if not _columns.is_empty():
 		_tick_columns()
+	if not _swings.is_empty():
+		_tick_swings(_delta)
 	for hi in HINTS.size():
 		if not _hints_done.has(hi) and player.global_position.x >= float(HINTS[hi][0]):
 			_hints_done[hi] = true
