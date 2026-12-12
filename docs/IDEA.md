@@ -629,3 +629,8 @@ must bring a challenge that plays differently, not just new scenery.
 - Level 43 «بازار مسگرها» (built, world boss): the grumpy giant copper pot (boss_ram.gd skin "pot"),
   three stomps and the gate drops; two flock crossings before it. Souvenir: minakari vase.
 - World 10 Isfahan is complete (levels 40-43). Next: world 11 Fars (44-47).
+- World 11 Fars (levels 44-47, built): 44 «ستون‌های تخت جمشید» COLUMNS - a cracked column topples into a
+  bridge as Naghi nears (souvenir khatam box); 45 the motorbike on the Marvdasht road with toppling
+  columns (orange-blossom water); 46 «تاب‌های باغ ارم» SWINGS - a big garden swing over a wide gap, ride it
+  from bank to bank (Shirazi faloodeh); 47 boss: the grumpy old sandstone lion (skin "lion"), a swing
+  and a column before it (gabbeh rug). Next: world 12 from level 48.
