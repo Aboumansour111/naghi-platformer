@@ -51,6 +51,16 @@ var CARTS: Array = []
 var CRUMBLES: Array = []
 const CRUMBLE_DELAY := 0.8
 const CRUMBLE_BACK := 2.6
+## v0.12 level 42 (Isfahan pigeon towers): PIGEON_FLOCKS = [[x0, top0, x1, top1, secs(, arc)]]: a flock
+## of pigeons hovering in a tight bunch is a one-way perch. Land on it and it flies Naghi from
+## (x0, top0) to (x1, top1) in `secs` (bowing up by `arc` px mid-flight), flaps hard for PIGEON_HOLD s
+## at the far end (step off!), scatters, and gathers again at the start after PIGEON_BACK s.
+var PIGEON_FLOCKS: Array = []
+const PIGEON_HOLD := 1.2
+const PIGEON_BACK := 2.4
+const FLOCK_W := 240.0         # width of the perch
+var _flocks: Array = []       # [{body, cs, birds, x0, y0, x1, y1, secs, arc, state}]
+var flock_rides := 0          # read by the smoke test
 # --- v0.2 (levels 4-7) ---------------------------------------------------------------
 ## crows [x, y] or [x, y, patrol_half_width, dives(bool)]
 var CROWS: Array = []
@@ -515,6 +525,8 @@ func _ready() -> void:
 		_add_awning(a[0], a[1])
 	for cr in CRUMBLES:
 		_add_crumble(cr[0], cr[1])
+	for fl in PIGEON_FLOCKS:
+		_add_flock(float(fl[0]), float(fl[1]), float(fl[2]), float(fl[3]), float(fl[4]), float(fl[5]) if fl.size() > 5 else 0.0)
 	for c in CARTS:
 		_add_cart(c[0], c[1], c[2], c[3])
 	for b in BOATS:
@@ -1025,6 +1037,130 @@ func _add_crumble(cx: float, top: float) -> void:
 			cs.set_deferred("disabled", false)
 			state.busy = false)
 		tw.tween_property(spr, "modulate:a", 1.0, 0.3))
+
+
+## v0.12: one cartoon pigeon (grey-blue body, white wing, pink-orange beak) drawn with polygons.
+func _make_pigeon(scale_k: float) -> Node2D:
+	var p := Node2D.new()
+	var body := Polygon2D.new()
+	var pts := PackedVector2Array()
+	for k in 16:
+		var a := k * TAU / 16.0
+		pts.append(Vector2(cos(a) * 22.0, sin(a) * 13.0))
+	body.polygon = pts
+	body.color = Color(0.62, 0.66, 0.75)
+	p.add_child(body)
+	var head := Polygon2D.new()
+	var hp := PackedVector2Array()
+	for k in 12:
+		var a := k * TAU / 12.0
+		hp.append(Vector2(20.0 + cos(a) * 9.0, -9.0 + sin(a) * 9.0))
+	head.polygon = hp
+	head.color = Color(0.45, 0.55, 0.62)
+	p.add_child(head)
+	var beak := Polygon2D.new()
+	beak.polygon = PackedVector2Array([Vector2(28, -11), Vector2(36, -8), Vector2(28, -6)])
+	beak.color = Color(0.95, 0.6, 0.45)
+	p.add_child(beak)
+	var eye := Polygon2D.new()
+	eye.polygon = PackedVector2Array([Vector2(22, -12), Vector2(25, -12), Vector2(25, -9), Vector2(22, -9)])
+	eye.color = Color(0.1, 0.1, 0.1)
+	p.add_child(eye)
+	var tail := Polygon2D.new()
+	tail.polygon = PackedVector2Array([Vector2(-18, -3), Vector2(-34, -8), Vector2(-34, 6), Vector2(-18, 4)])
+	tail.color = Color(0.4, 0.44, 0.52)
+	p.add_child(tail)
+	var wing := Polygon2D.new()
+	wing.name = "Wing"
+	wing.polygon = PackedVector2Array([Vector2(-8, -2), Vector2(10, -2), Vector2(-2, -26), Vector2(-16, -20)])
+	wing.color = Color(0.95, 0.96, 1.0)
+	p.add_child(wing)
+	p.scale = Vector2(scale_k, scale_k)
+	return p
+
+
+## v0.12 level 42: a pigeon flock perch that carries Naghi (see PIGEON_FLOCKS).
+func _add_flock(x0: float, y0: float, x1: float, y1: float, secs: float, arc: float) -> void:
+	var body := AnimatableBody2D.new()
+	body.sync_to_physics = true
+	body.position = Vector2(x0, y0)
+	body.add_to_group("flocks")
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(FLOCK_W, 20)
+	cs.shape = r
+	cs.position = Vector2(0, 10)
+	cs.one_way_collision = true
+	body.add_child(cs)
+	var birds := Node2D.new()
+	birds.name = "Birds"
+	body.add_child(birds)
+	var spots := [Vector2(-90, 22), Vector2(-30, 26), Vector2(30, 22), Vector2(90, 26), Vector2(-60, 44), Vector2(0, 46), Vector2(60, 44)]
+	for i in spots.size():
+		var pg := _make_pigeon(1.0 if i < 4 else 0.85)
+		pg.position = spots[i]
+		if i % 2 == 1:
+			pg.scale.x = -pg.scale.x
+		birds.add_child(pg)
+		var wing: Polygon2D = pg.get_node("Wing")
+		var wt := wing.create_tween().set_loops()
+		wt.tween_property(wing, "scale:y", -0.6, 0.12 + 0.02 * i)
+		wt.tween_property(wing, "scale:y", 1.0, 0.12 + 0.02 * i)
+	_world.add_child(body)
+	var f := {"body": body, "cs": cs, "birds": birds, "x0": x0, "y0": y0, "x1": x1, "y1": y1, "secs": secs, "arc": arc, "state": "rest"}
+	_flocks.append(f)
+	var sense := Area2D.new()
+	sense.collision_layer = 0
+	sense.collision_mask = 2
+	var ss := CollisionShape2D.new()
+	var sr := RectangleShape2D.new()
+	sr.size = Vector2(FLOCK_W - 10.0, 16)
+	ss.shape = sr
+	ss.position = Vector2(0, -8)
+	sense.add_child(ss)
+	body.add_child(sense)
+	sense.body_entered.connect(func(b):
+		if b != player or f.state != "rest" or player.velocity.y < -10.0:
+			return
+		_fly_flock(f))
+
+
+## v0.12: the flock data of a flock body, or {} (the bot and the smoke test read it).
+func flock_of(body: Node) -> Dictionary:
+	for f in _flocks:
+		if f.body == body:
+			return f
+	return {}
+
+
+func _fly_flock(f: Dictionary) -> void:
+	f.state = "fly"
+	flock_rides += 1
+	Game.play_sfx("powerup", 0.2, -10.0)
+	var body: AnimatableBody2D = f.body
+	var birds: Node2D = f.birds
+	var tw := body.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tw.tween_method(func(t: float):
+		body.position = Vector2(lerpf(f.x0, f.x1, t), lerpf(f.y0, f.y1, t) - sin(PI * t) * float(f.arc)),
+		0.0, 1.0, float(f.secs)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(func(): f.state = "hold")
+	for i in 6:   # flapping hard: step off now
+		tw.tween_property(birds, "position:y", -8.0 if i % 2 == 0 else 0.0, PIGEON_HOLD / 6.0)
+	tw.tween_callback(func():
+		f.state = "gone"
+		f.cs.set_deferred("disabled", true)
+		Game.play_sfx("stomp", 0.3, -12.0))
+	tw.tween_property(birds, "position:y", -320.0, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(birds, "modulate:a", 0.0, 0.6)
+	tw.tween_interval(PIGEON_BACK)
+	tw.tween_callback(func():
+		body.position = Vector2(f.x0, f.y0)
+		birds.position = Vector2(0, -120))
+	tw.tween_property(birds, "position:y", 0.0, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(birds, "modulate:a", 1.0, 0.5)
+	tw.tween_callback(func():
+		f.cs.set_deferred("disabled", false)
+		f.state = "rest")
 
 
 func _add_pillar(cx: float, with_sheep: bool) -> void:
