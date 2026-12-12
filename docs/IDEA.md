@@ -623,3 +623,9 @@ must bring a challenge that plays differently, not just new scenery.
   and far over river gaps and a crate stack. Souvenir: pulaki.
 - Still to build: level 42 (pigeon towers + copper bazaar, one new mechanic) and level 43 (the world
   boss with a boss_ram.gd skin, its own image and short cartoon lines, three stomps, the gate drops).
+- Level 42 «کبوترخانه‌ها» (built): PIGEON_FLOCKS - a flock hovering out over a gap is a one-way perch;
+  land on it and it flies Naghi to the far bank or up to a ledge, flaps 1.2 s, scatters, gathers again
+  after 2.4 s. Souvenir: engraved copper plate.
+- Level 43 «بازار مسگرها» (built, world boss): the grumpy giant copper pot (boss_ram.gd skin "pot"),
+  three stomps and the gate drops; two flock crossings before it. Souvenir: minakari vase.
+- World 10 Isfahan is complete (levels 40-43). Next: world 11 Fars (44-47).
