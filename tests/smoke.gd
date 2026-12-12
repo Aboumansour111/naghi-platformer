@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {1: _level1_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 42: _level42_checks, 43: _level43_checks, 44: _level44_checks, 0: _moves_checks}
+			var m := {1: _level1_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 42: _level42_checks, 43: _level43_checks, 44: _level44_checks, 45: _level45_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
 				await _shop_level_checks()
@@ -313,7 +313,7 @@ func _run() -> void:
 
 	if lo <= 1:
 		await _goose_edge_check()
-	var level_checks := {1: _level1_checks, 2: _level2_checks, 3: _level3_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 42: _level42_checks, 43: _level43_checks, 44: _level44_checks}
+	var level_checks := {1: _level1_checks, 2: _level2_checks, 3: _level3_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 42: _level42_checks, 43: _level43_checks, 44: _level44_checks, 45: _level45_checks}
 	for n in range(maxi(lo, 1), mini(hi, Game.LEVEL_COUNT) + 1):
 		if level_checks.has(n):
 			await level_checks[n].call()
@@ -3754,12 +3754,14 @@ func _bot_playthrough(n: int) -> void:
 			Input.action_release("move_left")
 			Input.action_press("move_right")
 		# v0.12 level 44: a toppling column: wait at the edge until it lies across the gap
-		if mv == null and not gap.is_empty() and "_columns" in level and player.is_on_floor() and x < gap[0] and x > gap[0] - 110.0:
+		if mv == null and not gap.is_empty() and "_columns" in level and player.is_on_floor() and x < gap[0] and x > gap[0] - (300.0 if player.bike else 110.0):
 			var col: Dictionary = level.column_for(float(gap[0]), float(gap[1]))
 			if not col.is_empty() and col.state != "down":
 				Input.action_release("move_right")
 				want = false
 				waiting = true
+				if player.bike:
+					Input.action_press("move_left")   # the bike rolls on by itself: brake
 		# v0.11 level 37: a timed anti-gravity beam ahead: wait on the edge until it has just come on
 		if player.is_on_floor() and "_beams" in level:
 			for bm in level._beams:
@@ -4304,3 +4306,91 @@ func _level44_checks() -> void:
 	level.hud.set_hearts(3)
 	await _finish_level(level, player, 44)
 	await _shot("176_level44_victory")
+
+
+## v0.12 level 45 "موتور در جادهٔ تخت جمشید": the motorbike (level 41) and the toppling columns
+## (level 44) together: full throttle reaches the edge before the column is down, so brake, let it
+## fall, then ride over it; the ramps still carry a fast bike over the river gaps and the crate stack.
+func _level45_checks() -> void:
+	_check(Game.pos_of(45) == 45 and Game.next_id(44) == 45, "level 45 not slotted after level 44")
+	var level = await _load_level(45)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("177_level45_start")
+	_new_level_basics(level, 45, "well")
+	_walls_jumpable(level, 45)
+	_check(player.bike and player.mount != null and player.mount.visible, "level 45: not riding the motorbike")
+	_check(level._columns.size() == 3, "level 45: three columns expected")
+	for c in level._columns:
+		var g: Array = _wide_gap_near(level, float(c.x0))
+		_check(not g.is_empty() and level.column_for(float(g[0]), float(g[1])) == c and float(c.x1) >= float(g[1]) + 60.0, "level 45: the column at %d does not span its gap" % int(c.x0))
+	# full throttle into the first column gap without braking: the column is not down yet, Naghi falls
+	var c0: Dictionary = level._columns[0]
+	var g0: Array = _wide_gap_near(level, float(c0.x0))
+	var fell := [false]
+	var cb := func(_h): fell[0] = true
+	player.hurt.connect(cb)
+	await _bike_ride(player, Vector2(float(c0.x0) - 900.0, level.GY - 5), float(g0[1]) + 100.0, 2.5)
+	print("LEVEL45 no brake: column ", c0.state, " fell=", fell[0])
+	_check(fell[0] and c0.state != "up", "level 45: riding flat out did not reach the edge before the column fell")
+	await _wait(1.5)
+	# second column: full throttle, brake from 300 px before the edge, wait, ride over
+	var c1: Dictionary = level._columns[1]
+	var g1: Array = _wide_gap_near(level, float(c1.x0))
+	fell[0] = false
+	player.hearts = 3
+	await _bike_ride(player, Vector2(float(g1[0]) - 650.0, level.GY - 5), float(g1[0]) - 300.0, 3.0)   # past the crate stack
+	Input.action_press("move_left")
+	var t := 0.0
+	while t < 3.0 and c1.state != "down":
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		player.invuln = 5.0
+	Input.action_release("move_left")
+	var stop_x: float = player.global_position.x
+	print("LEVEL45 braked at x=", int(stop_x), " edge=", int(g1[0]), " column down after ", snappedf(t, 0.01), " s")
+	_check(c1.state == "down" and stop_x < float(g1[0]) and not fell[0], "level 45: braking did not stop the bike before the edge")
+	await _shot("178_level45_column")
+	Input.action_press("move_right")
+	t = 0.0
+	while t < 3.0 and player.global_position.x < float(g1[1]) + 100.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+	Input.action_release("move_right")
+	_check(not fell[0] and player.global_position.x > float(g1[1]) and player.global_position.y <= level.GY + 2.0, "level 45: riding over the fallen column did not reach the far bank")
+	player.hurt.disconnect(cb)
+	# every ramp at a pit edge or before the crate stack carries a fast bike over
+	for rp in level.RAMPS:
+		var tx: float = float(rp[0]) + float(rp[1])
+		var far := -1.0
+		for k in level.GROUND.size() - 1:
+			if absf(float(level.GROUND[k][1]) - tx) < 2.0:
+				far = float(level.GROUND[k + 1][0]) + 60.0
+		for c in level.CRATES:
+			if float(c[0]) > tx and float(c[0]) < tx + 450.0 and int(c[1]) >= 3:
+				far = float(c[0]) + 160.0
+		if far < 0.0:
+			continue
+		var f2 := [false]
+		var cb2 := func(_h): f2[0] = true
+		player.hurt.connect(cb2)
+		var sx: float = float(rp[0]) - 450.0
+		for seg in level.GROUND:
+			if float(rp[0]) >= float(seg[0]) and float(rp[0]) <= float(seg[1]):
+				sx = maxf(sx, float(seg[0]) + 30.0)
+		await _bike_ride(player, Vector2(sx, level.GY - 5), far, 4.0)
+		player.hurt.disconnect(cb2)
+		print("LEVEL45 ramp ", int(rp[0]), " -> x=", int(player.global_position.x), " fell=", f2[0])
+		_check(not f2[0] and player.global_position.x >= far - 1.0, "level 45: the ramp at %d does not carry a fast bike over" % int(rp[0]))
+	# the souvenir ramp reaches the high ledge
+	var r_last: Array = level.RAMPS[level.RAMPS.size() - 1]
+	await _bike_ride(player, Vector2(float(r_last[0]) - 450.0, level.GY - 5), float(r_last[0]) + 900.0, 4.0)
+	await _wait(0.3)
+	print("LEVEL45 souvenir ramp: x=", int(player.global_position.x), " got=", level.souvenir_got)
+	_check(level.souvenir_got and Game.souvenirs.has(45), "souvenir 45 not collected")
+	player.invuln = 0.0
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	await _finish_level(level, player, 45)
+	await _shot("179_level45_victory")
