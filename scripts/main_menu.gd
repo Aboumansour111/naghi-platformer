@@ -7,6 +7,8 @@ var _hero: TextureRect
 var _truck: TextureRect
 var _play_btn: Control
 var _t := 0.0
+var _title: Control
+var _shadow: TextureRect
 
 
 func _ready() -> void:
@@ -38,6 +40,10 @@ func _ready() -> void:
 	add_child(truck)
 	_truck = truck
 
+	# v0.11 menu polish: soft shadow under the hero's feet
+	_shadow = _make_shadow()
+	add_child(_shadow)
+
 	_hero = TextureRect.new()
 	_hero.texture = load("res://assets/sprites/hero_victory.png")
 	_hero.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -56,7 +62,12 @@ func _ready() -> void:
 	var title := Game.make_label(Game.title(), 88 if Game.LEVEL_COUNT > 4 else 104, Color(1.0, 0.86, 0.35), 18)
 	title.name = "Title"
 	title.pivot_offset = Vector2(300, 60)
+	title.add_theme_constant_override("outline_size", 22)
+	title.add_theme_constant_override("shadow_offset_y", 7)
+	title.add_theme_constant_override("shadow_offset_x", 3)
+	title.add_theme_color_override("font_shadow_color", Color(0.15, 0.06, 0.0, 0.55))
 	box.add_child(title)
+	_title = title
 	var sub := Game.make_label("پلنگ مازندران راهی سفر شده!", 34, Color(1, 0.98, 0.9), 10)
 	sub.name = "Subtitle"
 	box.add_child(sub)
@@ -64,8 +75,11 @@ func _ready() -> void:
 	spacer.custom_minimum_size = Vector2(0, 8)
 	box.add_child(spacer)
 	var cont := Game.continue_id()
-	var play := Game.make_button("بزن بریم!" if cont == 1 else "ادامه: مرحلهٔ %s" % Game.fa(Game.pos_of(cont)), Vector2(380, 94) if Game.LEVEL_COUNT > 4 else Vector2(400, 110))
+	var play := Game.make_button("بزن بریم!" if cont == 1 else "ادامه: مرحلهٔ %s" % Game.fa(Game.pos_of(cont)), Vector2(420, 104) if Game.LEVEL_COUNT > 4 else Vector2(400, 110))
 	play.name = "PlayButton"
+	play.texture_normal = load("res://assets/ui/button_play.png")   # v0.11: warm orange = the main action
+	(play.get_child(0) as Label).add_theme_color_override("font_color", Color.WHITE)
+	(play.get_child(0) as Label).add_theme_color_override("font_outline_color", Color(0.42, 0.14, 0.02))
 	play.pressed.connect(func(): Game.goto_level(cont))
 	box.add_child(play)
 	_play_btn = play
@@ -74,12 +88,18 @@ func _ready() -> void:
 	box.add_child(spacer2)
 
 	# v0.5.1: levels live on their own painted world pages (scripts/level_select.gd)
-	var levels := Game.make_button("مراحل", Vector2(300, 80))
+	var levels := Game.make_button("مراحل", Vector2(280, 74))
 	levels.name = "LevelsButton"
 	levels.pressed.connect(open_level_select)
 	box.add_child(levels)
 
 	var hint := Game.make_label("سکه جمع کن، روی غازها بپر، چای بخور و به ماشین آخر مرحله برس!" + ("  ·  سوغاتی: %s از %s" % [Game.fa(Game.souvenirs.size()), Game.fa(Game.SOUVENIR_TOTAL)] if Game.unlocked >= 11 or Game.UNLOCK_ALL_FOR_TESTING else ""), 26, Color(1, 1, 1, 0.95), 7)
+	var ribbon := ColorRect.new()   # v0.11: dark ribbon so the hint reads on any ground
+	ribbon.name = "HintRibbon"
+	ribbon.color = Color(0.1, 0.05, 0.0, 0.42)
+	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Game.place(ribbon, [0, 1, 1, 1], [0, -64, 0, -10])
+	add_child(ribbon)
 	Game.place(hint, [0, 1, 1, 1], [0, -60, 0, -14])
 	add_child(hint)
 
@@ -87,51 +107,91 @@ func _ready() -> void:
 	ver.position = Vector2(16, 10)
 	add_child(ver)
 
-	var snd := Game.make_sound_toggles(Vector2(200, 64))
+	var snd := Game.make_sound_toggles(Vector2(190, 60))
 	snd.name = "SoundToggles"
-	Game.place(snd, [0, 0, 0, 0], [12, 40, 436, 104])  # top-left, under the version (clear of the title)
+	Game.place(snd, [0, 0, 0, 0], [16, 40, 410, 100])  # top-left, under the version (clear of the title)
 	add_child(snd)
 
-	var about := Game.make_button("درباره", Vector2(170, 64))
+	var about := Game.make_button("درباره", Vector2(210, 60))
 	about.name = "AboutButton"
-	Game.place(about, [1, 0, 1, 0], [-186, 12, -16, 76])
+	Game.place(about, [1, 0, 1, 0], [-226, 40, -16, 100])
 	about.pressed.connect(_show_about)
 	add_child(about)
 
-	var shop := Game.make_button("فروشگاه", Vector2(220, 64))   # v0.8: in-game coins only
+	var shop := Game.make_button("فروشگاه", Vector2(210, 60))   # v0.8: in-game coins only
 	shop.name = "ShopButton"
-	Game.place(shop, [1, 0, 1, 0], [-236, 86, -16, 150])
+	Game.place(shop, [1, 0, 1, 0], [-226, 110, -16, 170])
 	shop.pressed.connect(open_shop)
 	add_child(shop)
 
 	var streak := Game.current_streak()
 	var dtext := "چالش روزانه" + ("  ·  %s روز" % Game.fa(streak) if streak > 0 else "")
-	var daily := Game.make_button(dtext, Vector2(300, 64))
+	var daily := Game.make_button(dtext, Vector2(394, 60))
 	daily.name = "DailyButton"
-	Game.place(daily, [0, 0, 0, 0], [12, 114, 312, 178])  # top-left, under the sound toggles (clear of title + hero)
+	Game.place(daily, [0, 0, 0, 0], [16, 110, 410, 170])  # top-left, under the sound toggles (clear of title + hero)
 	daily.pressed.connect(_show_daily)
 	add_child(daily)
 	if not Game.daily_done_today():
 		var tw := daily.create_tween().set_loops()
-		daily.pivot_offset = Vector2(150, 32)
+		daily.pivot_offset = Vector2(197, 30)
 		tw.tween_property(daily, "scale", Vector2(1.05, 1.05), 0.6).set_trans(Tween.TRANS_SINE)
 		tw.tween_property(daily, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_SINE)
 
 	Game.play_music(true)
 	resized.connect(_layout)
 	_layout()
+	_intro([title, sub, play, levels, snd, daily, about, shop])
+
+
+## v0.11 menu polish: a short staggered fade/pop-in (visual only; buttons work from the first frame).
+func _intro(nodes: Array) -> void:
+	var i := 0
+	for n in nodes:
+		var c: Control = n
+		c.modulate.a = 0.0
+		var tw := c.create_tween()
+		tw.tween_interval(0.05 * i)
+		tw.tween_property(c, "modulate:a", 1.0, 0.35).set_trans(Tween.TRANS_SINE)
+		i += 1
+	_title.scale = Vector2(0.7, 0.7)
+	_title.create_tween().tween_property(_title, "scale", Vector2.ONE, 0.55) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _make_shadow() -> TextureRect:
+	var g := Gradient.new()
+	g.set_color(0, Color(0, 0, 0, 0.45))
+	g.set_color(1, Color(0, 0, 0, 0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(0.5, 0.0)
+	gt.width = 128
+	gt.height = 128
+	var t := TextureRect.new()
+	t.name = "HeroShadow"
+	t.texture = gt
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_SCALE
+	t.size = Vector2(240, 44)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
 
 
 func _layout() -> void:
 	var s := size
 	var ground_y := s.y - 150 + 26
 	_hero.position = Vector2(s.x * 0.2 - 127, ground_y - 300)
+	_shadow.position = Vector2(s.x * 0.2 - 120, ground_y - 26)
 	_truck.position = Vector2(maxf(-60.0, s.x * 0.2 - 380), ground_y - _truck.texture.get_height() + 14)
 
 
 func _process(delta: float) -> void:
 	_t += delta
 	_hero.scale = Vector2(1.0 + sin(_t * 3.0) * 0.015, 1.0 - sin(_t * 3.0) * 0.015)
+	if _title and _t > 0.6:   # slow, small sway of the title after its pop-in
+		_title.rotation = sin(_t * 1.3) * 0.015
 	if _play_btn and not _play_btn.is_pressed():   # gentle "press me" pulse
 		var k := 1.0 + 0.035 * sin(_t * 4.0)
 		_play_btn.scale = Vector2(k, k)

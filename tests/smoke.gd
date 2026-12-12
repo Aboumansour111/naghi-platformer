@@ -100,6 +100,8 @@ func _run() -> void:
 		var menu := get_tree().current_scene
 		_check(menu != null and menu.name == "MainMenu", "main menu not loaded")
 		_check(menu.find_child("PlayButton", true, false) != null, "play button missing")
+		if shots_dir != "":
+			await _wait(0.9)   # v0.11 menu: let the short intro fade-in finish before the picture
 		await _shot("01_main_menu")
 		var lsb: Node = menu.find_child("LevelsButton", true, false)
 		_check(lsb != null, "levels button missing")
