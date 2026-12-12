@@ -1993,6 +1993,51 @@ func _level41_checks() -> void:
 		player.hurt.disconnect(cb)
 		print("LEVEL41 ramp ", int(rp[0]), " edge=", at_edge, " stack=", stack, " -> x=", int(player.global_position.x), " fell=", fell[0])
 		_check(not fell[0] and player.global_position.x >= far - 1.0, "level 41: the ramp at %d does not carry a fast bike over" % int(rp[0]))
+	# v0.13 fix (owner's bug report): the bike in the secret cistern. It used to roll on by itself past
+	# the exit well to the end wall and could never come back. Now it stops without throttle, and left
+	# backs it up, so from behind the exit well Naghi reverses, hops onto the well and leaves.
+	var ent: Dictionary = level._pipes[0]
+	_place(player, Vector2(float(ent.x), float(ent.top) - 5.0))
+	await _wait(0.2)
+	level.enter_pipe(0)
+	await _wait(0.9)
+	_check(level.in_room == 0, "level 41: the bike did not go down the well")
+	var ex: Dictionary = {}
+	for pp in level._pipes:
+		if pp.exit and int(pp.room) == 0:
+			ex = pp
+	var rx0: float = float(level._rooms_x[0])
+	_place(player, Vector2(rx0 + 700.0, level.GY - 5))
+	await _wait(0.8)
+	var x_idle := player.global_position.x
+	print("LEVEL41 room bike idle x ", int(rx0 + 700.0), " -> ", int(x_idle))
+	_check(absf(x_idle - (rx0 + 700.0)) < 40.0, "level 41: the bike rolls on by itself in the secret room")
+	# behind the exit well, against the end wall (where the owner got stuck)
+	_place(player, Vector2(float(ex.x) + 110.0, level.GY - 5))
+	await _wait(0.3)
+	Input.action_press("move_left")
+	var tt := 0.0
+	while tt < 2.0 and player.global_position.x > float(ex.x) - 160.0:
+		await get_tree().physics_frame
+		tt += get_physics_process_delta_time()
+		if tt > 0.3 and player.is_on_floor() and absf(player.velocity.x) < 30.0:   # backed into the well: hop over it
+			Input.action_press("jump")
+			await _wait(0.3)
+			Input.action_release("jump")
+	Input.action_release("move_left")
+	print("LEVEL41 room bike reversed to x=", int(player.global_position.x), " exit x=", int(ex.x))
+	_check(player.global_position.x < float(ex.x) - 100.0, "level 41: the bike cannot back away from the end wall of the secret room")
+	# beside the exit well (either side) on the bike, down takes Naghi back up
+	_place(player, Vector2(float(ex.x) + 110.0, level.GY - 5))
+	await _wait(0.3)
+	_check(level.hud != null, "hud")
+	Input.action_press("move_down")
+	await _wait(1.0)
+	Input.action_release("move_down")
+	print("LEVEL41 room bike exit: in_room=", level.in_room, " x=", int(player.global_position.x))
+	_check(level.in_room == -1 and player.global_position.x < level.LEVEL_END, "level 41: the bike could not leave the secret room by the exit well")
+	player.controls_enabled = true
+	player.set_physics_process(true)
 	# souvenir
 	var sv: Node2D = level.find_child("Souvenir", true, false)
 	if sv != null:

@@ -49,6 +49,7 @@ const BIKE_FAST := 620.0
 const BIKE_CRUISE := 280.0
 const BIKE_ACCEL := 900.0     # throttle: 0 -> 620 in ~0.7 s
 const BIKE_BRAKE := 1500.0
+const BIKE_REVERSE := 260.0  # v0.13: left in a secret room backs the bike up (only there)
 const BIKE_RAMP_MIN := 480.0  # slower than this a ramp just rolls you off its end
 const BIKE_RAMP_VY := -1400.0 # ~384 px up (a jump is ~259)
 const BIKE_POS := Vector2(0, -49)
@@ -314,13 +315,20 @@ func _physics_process(delta: float) -> void:
 	var g_mul := grip if on_floor else 1.0
 	if bike:
 		var want_v := BIKE_CRUISE
+		# v0.13 fix: in a secret room the bike does not roll on by itself and left reverses, so it
+		# can never get stuck behind the exit well (it used to roll past it to the end wall)
+		var in_room: bool = level != null and "in_room" in level and int(level.in_room) >= 0
+		if in_room:
+			want_v = 0.0
 		if dir > 0.0:
 			want_v = BIKE_FAST * speed_mul
+		elif dir < 0.0 and in_room:
+			want_v = -BIKE_REVERSE
 		elif dir < 0.0 or (controls_enabled and Input.is_action_pressed("move_down")):
 			want_v = 0.0
 		if _hurt_lock > 0.0 or not controls_enabled:
 			want_v = 0.0 if not controls_enabled else BIKE_CRUISE * 0.5
-		velocity.x = move_toward(velocity.x, want_v + wind, (BIKE_ACCEL if want_v > velocity.x else BIKE_BRAKE) * delta)
+		velocity.x = move_toward(velocity.x, want_v + wind, (BIKE_ACCEL if absf(want_v) > absf(velocity.x) else BIKE_BRAKE) * delta)
 		sprite.flip_h = false
 	elif _fling_t > 0.0 and not on_floor and (dir == 0.0 or signf(dir) == signf(velocity.x)):
 		if dir != 0.0:

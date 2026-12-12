@@ -2479,6 +2479,10 @@ func _tick_v03() -> void:
 			var pp: Dictionary = _pipes[k]
 			if absf(player.global_position.x - pp.x) < 46.0 and absf(player.global_position.y - pp.top) < 10.0:
 				on_pipe = k
+			# v0.13 fix: on the bike the exit well also works from the floor right beside it (landing a
+			# bike on its narrow top is fiddly; the owner got stuck behind it)
+			elif player.bike and pp.exit and in_room == int(pp.room) and absf(player.global_position.x - pp.x) < 170.0 and player.global_position.y > GY - 40.0:
+				on_pipe = k
 	hud.set_down_visible(on_pipe >= 0)
 	if on_pipe >= 0 and Input.is_action_pressed("move_down"):
 		enter_pipe(on_pipe)
