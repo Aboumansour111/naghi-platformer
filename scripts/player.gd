@@ -82,6 +82,24 @@ const SWIM_STROKE := -560.0   # one tap = one breast stroke up
 const SWIM_LEAP := -1150.0    # a stroke with the head at the surface leaps out (onto a quay)
 const SWIM_STROKE_CD := 0.16
 var can_wall_jump := false
+## v0.13 world 12 (Golestan): a vine / rope Naghi grabs in the air (level ROPES). While he hangs he
+## swings as a pendulum around the rope's branch; holding a direction pumps the swing; jump lets go
+## with the swing's momentum (plus a small hop) and keeps that speed for a moment (FLING_TIME).
+var rope: Dictionary = {}     # the level's rope dict while hanging, else {}
+var rope_r := 0.0             # pivot -> hands distance while hanging
+var rope_th := 0.0            # angle from straight down (+ = to the right of the pivot)
+var rope_w := 0.0             # angular speed (rad/s, + = swinging right)
+var rope_grabs := 0           # read by the smoke test
+var _rope_cd := 0.0
+var _rope_last: Dictionary = {}   # the rope just let go of (its cooldown only blocks that one)
+var _fling_t := 0.0
+const ROPE_HAND := 74.0
+const GRIP_FLOOR_Y := 600.0 - 74.0 - 40.0   # hanging feet stay 40 px over the ground line       # hands this far above the feet (global_position)
+const ROPE_G := 3000.0
+const ROPE_PUMP := 2.2        # rad/s^2 while holding a direction
+const ROPE_MIN_W := 1.9       # a grab always swings at least this fast the way you face
+const ROPE_LET_GO_VY := -430.0
+const FLING_TIME := 0.55
 var dash_t := 0.0             # > 0 while dashing
 var dashes := 0               # read by the smoke test
 var wall_jumps := 0           # read by the smoke test
@@ -280,6 +298,16 @@ func _physics_process(delta: float) -> void:
 	if swimming:
 		_swim_tick(delta, dir)
 		return
+	_rope_cd = maxf(_rope_cd - delta, 0.0)
+	_fling_t = maxf(_fling_t - delta, 0.0)
+	if not rope.is_empty():
+		_rope_tick(delta, dir)
+		return
+	if not on_floor and level and "_ropes" in level and not level._ropes.is_empty():
+		var rg: Dictionary = level.rope_near(global_position + Vector2(0, -ROPE_HAND))
+		if not rg.is_empty() and (_rope_cd <= 0.0 or rg != _rope_last):
+			_grab_rope(rg, dir)
+			return
 
 	# horizontal
 	var speed := RUN_SPEED * (1.3 if powered > 0.0 else 1.0) * speed_mul
@@ -294,6 +322,9 @@ func _physics_process(delta: float) -> void:
 			want_v = 0.0 if not controls_enabled else BIKE_CRUISE * 0.5
 		velocity.x = move_toward(velocity.x, want_v + wind, (BIKE_ACCEL if want_v > velocity.x else BIKE_BRAKE) * delta)
 		sprite.flip_h = false
+	elif _fling_t > 0.0 and not on_floor and (dir == 0.0 or signf(dir) == signf(velocity.x)):
+		if dir != 0.0:
+			sprite.flip_h = dir < 0.0   # a fling off a rope keeps its speed for a moment
 	elif dir != 0.0:
 		var acc := ACCEL_GROUND if on_floor else ACCEL_AIR
 		velocity.x = move_toward(velocity.x, dir * speed + wind, acc * g_mul * delta)
@@ -526,6 +557,73 @@ func _wall_jump() -> void:
 		level.spawn_puff(global_position + Vector2(wall_dir * 22.0, -40), 0.7)
 
 
+## v0.13: take hold of a rope (see `rope`).
+func _grab_rope(rg: Dictionary, dir: float) -> void:
+	rope = rg
+	var piv: Vector2 = rg.pivot
+	var hand := global_position + Vector2(0, -ROPE_HAND)
+	rope_r = clampf(hand.distance_to(piv), float(rg.length) * 0.75, float(rg.length))   # hands slide down to a good grip
+	rope_th = atan2(hand.x - piv.x, hand.y - piv.y)
+	rope_r = minf(rope_r, (GRIP_FLOOR_Y - piv.y) if level and "GY" in level else rope_r)
+	var tang := Vector2(cos(rope_th), -sin(rope_th))
+	rope_w = velocity.dot(tang) / rope_r
+	var face := (-1.0 if sprite.flip_h else 1.0) if dir == 0.0 else signf(dir)
+	if rope_w * face < ROPE_MIN_W:
+		rope_w = ROPE_MIN_W * face
+	velocity = Vector2.ZERO
+	_fling_t = 0.0
+	dash_t = 0.0
+	rope_grabs += 1
+	_squash(Vector2(0.85, 1.15))
+	Game.play_sfx("jump", 0.05, -8.0, 0.8)
+	_place_on_rope()
+
+
+func _place_on_rope() -> void:
+	var piv: Vector2 = rope.pivot
+	var hand := piv + Vector2(sin(rope_th), cos(rope_th)) * rope_r
+	global_position = hand + Vector2(0, ROPE_HAND)
+	_phys_prev = _phys_cur
+	_phys_cur = global_position
+
+
+func _rope_tick(delta: float, dir: float) -> void:
+	rope_w += (-ROPE_G / rope_r * sin(rope_th) + dir * ROPE_PUMP) * delta
+	rope_w *= 1.0 - 0.08 * delta
+	rope_th += rope_w * delta
+	if absf(rope_th) > 1.25:   # never over the branch
+		rope_th = clampf(rope_th, -1.25, 1.25)
+		rope_w = 0.0
+	_place_on_rope()
+	if dir != 0.0:
+		sprite.flip_h = dir < 0.0
+	sprite.play("jump" if rope_w * (-1.0 if sprite.flip_h else 1.0) > 0.0 else "fall")
+	_update_flash()
+	var let_go := controls_enabled and (_buffer > 0.0 or Input.is_action_just_pressed("move_down"))
+	if not controls_enabled and _hurt_lock <= 0.0:
+		let_go = false
+	if let_go:
+		var tang := Vector2(cos(rope_th), -sin(rope_th))
+		velocity = tang * rope_w * rope_r
+		if _buffer > 0.0:
+			velocity.y = minf(velocity.y, 0.0) + ROPE_LET_GO_VY
+		_buffer = 0.0
+		_coyote = 0.0
+		_rope_last = rope
+		rope = {}
+		_rope_cd = 0.35
+		_fling_t = FLING_TIME
+		_squash(Vector2(0.8, 1.2))
+		Game.play_sfx("jump", 0.05, -4.0, 1.15)
+
+
+## v0.13: let go of the rope (hurt, respawn).
+func drop_rope() -> void:
+	if not rope.is_empty():
+		rope = {}
+		_rope_cd = 0.5
+
+
 func _do_jump(v: float) -> void:
 	velocity.y = v * jump_mul
 	_buffer = 0.0
@@ -717,6 +815,7 @@ func _end_power() -> void:
 func take_hit(from_x: float) -> void:
 	if is_invincible() or _victory or _dead:
 		return
+	drop_rope()
 	hearts -= 1
 	last_hurt = "hit"
 	Game.play_sfx("hurt")
@@ -734,6 +833,7 @@ func take_hit(from_x: float) -> void:
 func fell_in_pit() -> void:
 	if _dead or _victory:
 		return
+	drop_rope()
 	dash_t = 0.0
 	hearts -= 1
 	last_hurt = "pit"

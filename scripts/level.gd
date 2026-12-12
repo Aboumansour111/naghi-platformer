@@ -81,6 +81,11 @@ const SWING_SEAT_W := 180.0
 const SWING_LOW := 30.0        # seat top this far above GY at the bottom of the swing
 var _swings: Array = []       # [{a, b, cx, py, amp, period, phase, body, ropes}]
 var swing_clock := 0.0
+## v0.13 world 12 (Golestan): ROPES = [[x, top_y, length]]: a vine hangs from a branch at (x, top_y).
+## Naghi grabs it by touching it in the air (player.gd rope), swings, and jumps off with the swing.
+var ROPES: Array = []
+const ROPE_GRAB := 34.0       # hands within this many px of the vine grab it
+var _ropes: Array = []        # [{pivot, length, line, leaf}]
 var flock_rides := 0          # read by the smoke test
 # --- v0.2 (levels 4-7) ---------------------------------------------------------------
 ## crows [x, y] or [x, y, patrol_half_width, dives(bool)]
@@ -550,6 +555,8 @@ func _ready() -> void:
 		_add_flock(float(fl[0]), float(fl[1]), float(fl[2]), float(fl[3]), float(fl[4]), float(fl[5]) if fl.size() > 5 else 0.0)
 	for co in COLUMNS:
 		_add_column(float(co[0]), float(co[1]))
+	for rp in ROPES:
+		_add_rope(float(rp[0]), float(rp[1]), float(rp[2]))
 	for sw in SWINGS:
 		_add_swing(float(sw[0]), float(sw[1]), float(sw[2]), float(sw[3]) if sw.size() > 3 else 0.0)
 	for c in CARTS:
@@ -1260,6 +1267,79 @@ func on_column(x: float) -> bool:
 	return false
 
 
+## v0.13: a forest vine hanging from a branch (see ROPES).
+func _add_rope(x: float, top_y: float, length: float) -> void:
+	var branch := Polygon2D.new()   # a mossy branch the vine hangs from
+	branch.polygon = PackedVector2Array([Vector2(x - 150, top_y - 22), Vector2(x + 90, top_y - 14), Vector2(x + 110, top_y + 2), Vector2(x - 150, top_y - 2)])
+	branch.color = Color(0.36, 0.24, 0.14)
+	branch.z_index = 1
+	_world.add_child(branch)
+	for k in 3:
+		var lf := Polygon2D.new()
+		var lx := x - 120.0 + 80.0 * k
+		lf.polygon = PackedVector2Array([Vector2(lx - 30, top_y - 16), Vector2(lx, top_y - 46), Vector2(lx + 32, top_y - 18), Vector2(lx, top_y - 6)])
+		lf.color = Color(0.2, 0.55, 0.22) if k % 2 == 0 else Color(0.28, 0.65, 0.25)
+		lf.z_index = 1
+		_world.add_child(lf)
+	var line := Line2D.new()
+	line.width = 7.0
+	line.default_color = Color(0.3, 0.5, 0.18)
+	line.z_index = 1
+	_world.add_child(line)
+	var leaf := Polygon2D.new()   # a leafy tuft at the vine's end
+	leaf.polygon = PackedVector2Array([Vector2(-16, 0), Vector2(0, -10), Vector2(16, 0), Vector2(0, 22)])
+	leaf.color = Color(0.25, 0.62, 0.22)
+	leaf.z_index = 1
+	_world.add_child(leaf)
+	var rp := {"pivot": Vector2(x, top_y), "length": length, "line": line, "leaf": leaf, "phase": x * 0.01}
+	_ropes.append(rp)
+	_draw_rope(rp, 0.0)
+
+
+## v0.13: the vine whose line passes within ROPE_GRAB of `hand`, or {}.
+func rope_near(hand: Vector2) -> Dictionary:
+	for rp in _ropes:
+		var piv: Vector2 = rp.pivot
+		var d := hand - piv
+		if d.y < 60.0 or d.y > float(rp.length) + 10.0:
+			continue
+		if absf(d.x) < ROPE_GRAB:
+			return rp
+	return {}
+
+
+## v0.13: the vine nearest after x (its pivot x), or {}.
+func rope_after(x: float) -> Dictionary:
+	var best := {}
+	for rp in _ropes:
+		if rp.pivot.x > x and (best.is_empty() or rp.pivot.x < best.pivot.x):
+			best = rp
+	return best
+
+
+func _draw_rope(rp: Dictionary, th: float) -> void:
+	var piv: Vector2 = rp.pivot
+	var end := piv + Vector2(sin(th), cos(th)) * float(rp.length)
+	var mid := (piv + end) / 2.0 + Vector2(cos(th), -sin(th)) * 10.0
+	var line: Line2D = rp.line
+	line.points = PackedVector2Array([piv, mid, end])
+	var leaf: Polygon2D = rp.leaf
+	leaf.position = end
+	leaf.rotation = -th
+
+
+func _tick_ropes() -> void:
+	var t := Time.get_ticks_msec() / 1000.0
+	for rp in _ropes:
+		if player and player.rope == rp:
+			var hand: Vector2 = player.global_position + Vector2(0, -player.ROPE_HAND)
+			var piv: Vector2 = rp.pivot
+			var th := atan2(hand.x - piv.x, hand.y - piv.y)
+			_draw_rope(rp, th)
+		else:
+			_draw_rope(rp, 0.05 * sin(t * 1.3 + float(rp.phase)))
+
+
 ## v0.12 level 46: a garden swing over a wide gap (see SWINGS).
 func _add_swing(a: float, b: float, period: float, phase: float) -> void:
 	var cx := (a + b) / 2.0
@@ -1706,6 +1786,8 @@ func _physics_process(_delta: float) -> void:
 		_tick_columns()
 	if not _swings.is_empty():
 		_tick_swings(_delta)
+	if not _ropes.is_empty():
+		_tick_ropes()
 	for hi in HINTS.size():
 		if not _hints_done.has(hi) and player.global_position.x >= float(HINTS[hi][0]):
 			_hints_done[hi] = true
