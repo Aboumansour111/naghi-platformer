@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {1: _level1_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 42: _level42_checks, 43: _level43_checks, 44: _level44_checks, 45: _level45_checks, 46: _level46_checks, 47: _level47_checks, 0: _moves_checks}
+			var m := {1: _level1_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 42: _level42_checks, 43: _level43_checks, 44: _level44_checks, 45: _level45_checks, 46: _level46_checks, 47: _level47_checks, 48: _level48_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
 				await _shop_level_checks()
@@ -313,7 +313,7 @@ func _run() -> void:
 
 	if lo <= 1:
 		await _goose_edge_check()
-	var level_checks := {1: _level1_checks, 2: _level2_checks, 3: _level3_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 42: _level42_checks, 43: _level43_checks, 44: _level44_checks, 45: _level45_checks, 46: _level46_checks, 47: _level47_checks}
+	var level_checks := {1: _level1_checks, 2: _level2_checks, 3: _level3_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 42: _level42_checks, 43: _level43_checks, 44: _level44_checks, 45: _level45_checks, 46: _level46_checks, 47: _level47_checks, 48: _level48_checks}
 	for n in range(maxi(lo, 1), mini(hi, Game.LEVEL_COUNT) + 1):
 		if level_checks.has(n):
 			await level_checks[n].call()
@@ -3762,6 +3762,23 @@ func _bot_playthrough(n: int) -> void:
 				waiting = true
 				if player.bike:
 					Input.action_press("move_left")   # the bike rolls on by itself: brake
+		# v0.13 world 12: vines. Hanging: hold right (pump) and let go with a jump once swung forward;
+		# at a vine gap: run to the edge and jump at it, holding right.
+		if "_ropes" in level and not level._ropes.is_empty():
+			if not player.rope.is_empty():
+				want = false
+				Input.action_release("move_left")
+				Input.action_press("move_right")
+				var nxt: Dictionary = level.rope_after(float(player.rope.pivot.x))
+				var chain: bool = not nxt.is_empty() and float(nxt.pivot.x) - float(player.rope.pivot.x) < 400.0
+				if player.rope_th >= (0.3 if chain else 0.45) and player.rope_w > 0.0:
+					want = true
+			elif not gap.is_empty() and player.is_on_floor() and x < float(gap[0]) and x > float(gap[0]) - 140.0:
+				var rnear: Dictionary = level.rope_after(float(gap[0]) - 10.0)
+				if not rnear.is_empty() and float(rnear.pivot.x) < float(gap[1]):
+					Input.action_release("move_left")
+					Input.action_press("move_right")
+					want = x > float(gap[0]) - 28.0
 		# v0.12 level 46: a garden swing: wait on the bank edge, jump as the seat comes to its near end,
 		# ride still, walk off onto the far bank at its far end
 		var swg: Dictionary = level.swing_for(float(gap[0]), float(gap[1])) if not gap.is_empty() and "_swings" in level else {}
@@ -4547,3 +4564,99 @@ func _level47_checks() -> void:
 	level.hud.set_hearts(3)
 	await _finish_level(level, player, 47)
 	await _shot("184_level47_victory")
+
+
+## v0.13 level 48 "طناب‌های جنگل گلستان": vines (ROPES). A vine is grabbed by touching it in the air;
+## the hanging swing is a pendulum; a jump lets go with its momentum. Each wide gap has its vine(s),
+## reachable from a jump at the edge, and a release carries Naghi on to the next vine or the far bank.
+func _level48_checks() -> void:
+	_check(Game.pos_of(48) == 48 and Game.next_id(47) == 48, "level 48 not slotted after level 47")
+	var level = await _load_level(48)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("185_level48_start")
+	_new_level_basics(level, 48, "well")
+	_walls_jumpable(level, 48)
+	_check(level._ropes.size() == level.ROPES.size() and level._ropes.size() >= 8, "level 48: vines missing")
+	# every gap wider than a plain jump has a vine in it
+	for i in range(level.GROUND.size() - 1):
+		var a: float = float(level.GROUND[i][1])
+		var b: float = float(level.GROUND[i + 1][0])
+		if b - a <= 320.0:
+			continue
+		var rp: Dictionary = level.rope_after(a - 10.0)
+		_check(not rp.is_empty() and float(rp.pivot.x) < b, "level 48: the wide gap at %d has no vine" % int(a))
+	# the teaching vine over safe ground: jump, grab, let go, land on the ground
+	var g0: int = player.rope_grabs
+	_place(player, Vector2(1980.0, level.GY - 5))
+	player.invuln = 5.0
+	await _wait(0.3)
+	var res: Array = await _vine_run(level, player, 3000.0, 4.0)
+	_check(player.rope_grabs > g0 and res[0], "level 48: the teaching vine was not grabbed or let go")
+	await _shot("186_level48_vine")
+	# a single-vine gap, the two-vine chain and the three-vine chain, from the bank edge
+	var h0: int = player.hearts
+	var fell := [false]
+	var cb := func(_h): fell[0] = true
+	player.hurt.connect(cb)
+	for edge in [5000.0, 9200.0, 14400.0]:
+		var far: float = 0.0
+		for gi in range(level.GROUND.size()):
+			if float(level.GROUND[gi][0]) > edge:
+				far = float(level.GROUND[gi][0])
+				break
+		player.drop_rope()
+		_place(player, Vector2(edge - 60.0, level.GY - 5))
+		player.invuln = 5.0
+		await _wait(0.3)
+		var g1: int = player.rope_grabs
+		res = await _vine_run(level, player, far + 200.0, 6.0)
+		print("LEVEL48 vine gap ", int(edge), ": grabs=", player.rope_grabs - g1, " landed x=", int(player.global_position.x), " far=", int(far))
+		_check(not fell[0] and res[0] and player.global_position.x > far and player.is_on_floor(), "level 48: the vines over the gap at %d did not carry Naghi across" % int(edge))
+	player.hurt.disconnect(cb)
+	_check(player.hearts == h0, "level 48: hurt on the vines")
+	# the souvenir ledge is a plain hop from the ground
+	player.drop_rope()
+	_place(player, Vector2(16180.0, level.GY - 5))
+	await _wait(0.3)
+	await _hop_right(player)
+	await _wait(0.3)
+	_check(level.souvenir_got and Game.souvenirs.has(48), "souvenir 48 not collected")
+	player.invuln = 0.0
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	await _finish_level(level, player, 48)
+	await _shot("187_level48_victory")
+
+
+## v0.13: run right, jump at the next edge/vine, let go of each vine once swung forward, until x >= to
+## on the ground. Returns [reached].
+func _vine_run(level: Node, player: CharacterBody2D, to: float, max_t: float) -> Array:
+	Input.action_press("move_right")
+	Input.action_press("jump")
+	var t := 0.0
+	var held := true
+	var ok := false
+	while t < max_t:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		if not player.rope.is_empty():
+			var nxt: Dictionary = level.rope_after(float(player.rope.pivot.x))
+			var chain: bool = not nxt.is_empty() and float(nxt.pivot.x) - float(player.rope.pivot.x) < 400.0
+			if player.rope_th >= (0.3 if chain else 0.45) and player.rope_w > 0.0 and not held:
+				Input.action_press("jump")
+				held = true
+			elif held and player.rope_th < 0.2:
+				Input.action_release("jump")
+				held = false
+		elif held and t > 0.3:
+			Input.action_release("jump")
+			held = false
+		if player.is_on_floor() and player.global_position.x >= to - 200.0 and t > 0.5 and player.rope_grabs > 0:
+			ok = true
+			if player.global_position.x >= to:
+				break
+	Input.action_release("jump")
+	Input.action_release("move_right")
+	return [ok]
