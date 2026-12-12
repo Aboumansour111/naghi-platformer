@@ -415,6 +415,10 @@ func _make_page(wi: int, live: bool) -> Control:
 			node.disabled = true
 			node.modulate = Color(0.5, 0.5, 0.5, 0.9)
 
+	# --- Phase B: a locked world shows a sign over its road: open it with tickets, or get tickets
+	if not Game.world_unlocked(wi):
+		_lock_sign(page, wi, vs, live)
+
 	# --- page dots (round, tappable)
 	var dots := Control.new()
 	dots.name = "PageDots"
@@ -525,6 +529,63 @@ func _chevron(page: Control, nm: String, r: Rect2, dir: int) -> Button:
 		if not _dragging:
 			go_to_world(world + dir))
 	return b
+
+
+func _lock_sign(page: Control, wi: int, vs: Vector2, live: bool) -> void:
+	var board := Game.make_panel(Vector2(640, 300))
+	board.name = "WorldLock" if live else "WorldLockPreview"
+	board.position = Vector2((vs.x - 640.0) / 2.0, (vs.y - 300.0) / 2.0 + 20.0)
+	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_child(board)
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 10)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Game.place(box, [0, 0, 1, 1], [30, 22, -30, -22])
+	board.add_child(box)
+	box.add_child(Game.make_label("این دنیا قفله", 40, Color(1.0, 0.86, 0.35), 10))
+	var have := Game.make_label("بلیت‌های تو: %s" % Game.fa(Game.tickets), 28, Color.WHITE, 7)
+	have.name = "LockTickets"
+	box.add_child(have)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(row)
+	var open_b := Game.make_button("باز کن با %s بلیت" % Game.fa(Game.WORLD_TICKET_COST), Vector2(300, 80))
+	open_b.name = "UnlockWorldButton"
+	open_b.texture_normal = load("res://assets/ui/button_play.png")
+	row.add_child(open_b)
+	var get_b := Game.make_button("گرفتن بلیت", Vector2(240, 80))
+	get_b.name = "GetTicketsButton"
+	row.add_child(get_b)
+	if not live:
+		open_b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		get_b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return
+	open_b.pressed.connect(func(): try_unlock(wi))
+	get_b.pressed.connect(func():
+		var m := get_parent()
+		if m and m.has_method("open_shop"):
+			m.open_shop()
+			var sp: Node = m.find_child("ShopPanel", false, false)
+			if sp:   # back from the shop: show the new ticket count on this page
+				sp.tree_exited.connect(func():
+					if is_inside_tree():
+						_rebuild()))
+
+
+## Phase B: opens world wi with tickets. Returns Game.unlock_world's answer and redraws the page.
+func try_unlock(wi: int) -> String:
+	var r := Game.unlock_world(wi)
+	if r == "":
+		Game.play_sfx("powerup")
+		_rebuild()
+	elif r == "tickets":
+		var l: Label = find_child("LockTickets", true, false)
+		if l:
+			l.text = "بلیت کافی نداری (%s از %s)" % [Game.fa(Game.tickets), Game.fa(Game.WORLD_TICKET_COST)]
+	return r
 
 
 func _on_medal(n: int) -> void:
