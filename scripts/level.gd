@@ -3474,14 +3474,14 @@ func flare_state(f: Dictionary) -> String:
 func _add_chaser(x: float, kind: String) -> void:
 	var c := Sprite2D.new()
 	c.name = "Chaser"
-	c.texture = load("res://assets/sprites/goose_walk1.png" if kind == "goose" else ("res://assets/sprites/truck.png" if kind == "truck" else "res://assets/sprites/ram_walk.png"))
+	c.texture = load("res://assets/sprites/goose_walk1.png" if kind == "goose" else ("res://assets/sprites/truck.png" if kind == "truck" else ("res://assets/sprites/boar_walk.png" if kind == "boar" else "res://assets/sprites/ram_walk.png")))
 	c.scale = Vector2(0.9, 0.9) if kind == "goose" else (Vector2(1.0, 1.0) if kind == "truck" else Vector2(0.8, 0.8))
 	c.flip_h = kind == "goose" or kind == "truck"   # truck.png faces left like the traffic cars
 	c.position = Vector2(x, GY - c.texture.get_height() * c.scale.y * 0.5)
 	c.z_index = 2
 	c.add_to_group("chasers")
 	_world.add_child(c)
-	_chasers.append({"node": c, "off": randf() * 6.0})
+	_chasers.append({"node": c, "off": randf() * 6.0, "kind": kind})
 
 
 func _tick_v07(delta: float) -> void:
@@ -3510,7 +3510,7 @@ func _tick_v07(delta: float) -> void:
 				n.global_position.x = minf(n.global_position.x, pp.x - CHASER_GAP)
 				Game.play_sfx("hurt")   # the horn (no new sound file yet)
 				if hud:
-					hud.show_toast("کامیون! فرار کن!", Color(1.0, 0.5, 0.3))
+					hud.show_toast("گراز وحشی! برو رو طناب‌ها!" if str(c.get("kind", "")) == "boar" else "کامیون! فرار کن!", Color(1.0, 0.5, 0.3))
 			if c.state == "done":
 				continue
 			if n.global_position.x >= float(c.stop) or pp.x >= float(c.stop) + 300.0:
