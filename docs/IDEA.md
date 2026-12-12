@@ -634,3 +634,5 @@ must bring a challenge that plays differently, not just new scenery.
   columns (orange-blossom water); 46 «تاب‌های باغ ارم» SWINGS - a big garden swing over a wide gap, ride it
   from bank to bank (Shirazi faloodeh); 47 boss: the grumpy old sandstone lion (skin "lion"), a swing
   and a column before it (gabbeh rug). Next: world 12 from level 48.
+
+- (۲۰۲۶-۱۲-۱۲) گلستان: ۴۸ جنگل با طناب و ۴۹ قایق در خلیج گرگان ساخته شد. ایده‌های بعدی: ۵۰ تعقیب در جنگل روی طناب‌ها، ۵۱ غول (شاید گراز یا خرس جنگل)، بعدها پرش از طناب روی قایق در حال حرکت.
