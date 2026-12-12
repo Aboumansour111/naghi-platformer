@@ -22,7 +22,28 @@ var open_ids: Dictionary = {1: true}
 var play_order: Array[int] = PLAY_ORDER.duplicate()
 var unlocked := 1
 ## TESTING: every level open in the menu (progress/save logic unchanged). Set to false before store release.
+## Phase B: it only ever works in a DEBUG build (see unlock_all()); a release build ignores it.
 const UNLOCK_ALL_FOR_TESTING := true
+var testing_gate := false   # tests: switch unlock_all() off to check the ticket gate in a debug build
+
+# --- Phase B economy (numbers approved by the owner 2026-12-13). Worlds 1..FREE_WORLDS are free;
+# every later world opens with WORLD_TICKET_COST tickets, or all of them with the full version.
+const FREE_WORLDS := 3
+const WORLD_TICKET_COST := 3
+const DAILY_GIFT_TICKETS := 1
+const AD_TICKETS := 1
+const AD_MAX_PER_DAY := 2
+const FULL_PRICE_TOMAN := 49000
+const FULL_SKU := "full_version"
+var tickets := 0
+var pending_world := -1              # menu opens the level select on this world (locked "next level")
+var worlds_bought: Dictionary = {}   # world index -> true
+var full_version := false
+var gift_last := ""                  # "YYYY-MM-DD" of the last daily gift
+var ad_day := ""
+var ad_count := 0                    # rewarded ads watched on ad_day
+var store = preload("res://scripts/store/fake_store.gd").new()
+var ads = preload("res://scripts/store/fake_ads.gd").new()
 ## v0.4 souvenirs: one hidden keepsake per level of the Turkey world, kept forever (collection)
 var souvenirs: Dictionary = {}  # level -> true
 ## how many levels hide a souvenir (Turkey 11-12, then one per Azerbaijan level as they are built)
@@ -101,6 +122,7 @@ func reload_progress() -> void:
 				souvenirs[int(v)] = true
 		var migrated := _load_open(cfg)
 		_load_wallet(cfg)
+		_load_economy(cfg)
 		daily_last = str(cfg.get_value("daily", "last", ""))
 		daily_streak = int(cfg.get_value("daily", "streak", 0))
 		music_on = bool(cfg.get_value("settings", "music", true))
@@ -181,7 +203,110 @@ func next_id(id: int) -> int:
 
 
 func is_open(id: int) -> bool:
-	return UNLOCK_ALL_FOR_TESTING or open_ids.has(id)
+	return unlock_all() or (open_ids.has(id) and world_unlocked(world_of_id(id)))
+
+
+## Phase B: UNLOCK_ALL_FOR_TESTING counts only in a debug build.
+func unlock_all() -> bool:
+	return UNLOCK_ALL_FOR_TESTING and OS.is_debug_build() and not testing_gate
+
+
+## World index (0-based, as in level_select.gd WORLDS) of a level id; -1 if in none.
+func world_of_id(id: int) -> int:
+	var p := pos_of(id)
+	var worlds: Array = preload("res://scripts/level_select.gd").WORLDS
+	for i in worlds.size():
+		if p >= int(worlds[i].from) and p <= int(worlds[i].to):
+			return i
+	return -1
+
+
+func world_unlocked(wi: int) -> bool:
+	return wi < FREE_WORLDS or full_version or worlds_bought.has(wi) or unlock_all()
+
+
+## Opens a world with tickets. Returns "" (opened), "open" (already open) or "tickets" (not enough).
+func unlock_world(wi: int) -> String:
+	if world_unlocked(wi):
+		return "open"
+	if tickets < WORLD_TICKET_COST:
+		return "tickets"
+	tickets -= WORLD_TICKET_COST
+	worlds_bought[wi] = true
+	_save()
+	return ""
+
+
+func gift_ready() -> bool:
+	return gift_last != today_key()
+
+
+## The daily gift: DAILY_GIFT_TICKETS once per calendar day. Returns true when given.
+func claim_daily_gift() -> bool:
+	if not gift_ready():
+		return false
+	gift_last = today_key()
+	tickets += DAILY_GIFT_TICKETS
+	_save()
+	return true
+
+
+func ads_left_today() -> int:
+	return AD_MAX_PER_DAY - (ad_count if ad_day == today_key() else 0)
+
+
+## Shows a rewarded ad; done.call(result): "" (+AD_TICKETS), "limit", "unavailable" or "skipped".
+func watch_ad(done: Callable) -> void:
+	if ads_left_today() <= 0:
+		done.call("limit")
+		return
+	ads.show_rewarded(func(r: String):
+		if r == "":
+			if ad_day != today_key():
+				ad_day = today_key()
+				ad_count = 0
+			ad_count += 1
+			tickets += AD_TICKETS
+			_save()
+		done.call(r))
+
+
+## Buys the full version through the store driver; done.call(result): "" / "owned" / driver's answer.
+func buy_full_version(done: Callable) -> void:
+	if full_version:
+		done.call("owned")
+		return
+	store.purchase(FULL_SKU, func(r: String):
+		if r == "":
+			full_version = true
+			_save()
+		done.call(r))
+
+
+func _load_economy(cfg: ConfigFile) -> void:
+	tickets = int(cfg.get_value("economy", "tickets", 0))
+	var wb = cfg.get_value("economy", "worlds", [])
+	worlds_bought = {}
+	if wb is Array:
+		for v in wb:
+			worlds_bought[int(v)] = true
+	full_version = bool(cfg.get_value("economy", "full", false))
+	gift_last = str(cfg.get_value("economy", "gift_last", ""))
+	ad_day = str(cfg.get_value("economy", "ad_day", ""))
+	ad_count = int(cfg.get_value("economy", "ad_count", 0))
+	if not cfg.has_section_key("economy", "tickets"):
+		# saves from before Phase B: never lose progress - a world already played in stays open
+		for id in open_ids:
+			var wi := world_of_id(int(id))
+			if wi >= FREE_WORLDS:
+				worlds_bought[wi] = true
+
+
+## Re-reads the ticket economy from disk (the smoke test checks save + load with it).
+func reload_economy() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) == OK:
+		_load_economy(cfg)
 
 
 ## The first open level (in play order) that has no record yet, or 0 when every open level is cleared.
@@ -202,7 +327,7 @@ func continue_id() -> int:
 func open_in_order() -> Array[int]:
 	var out: Array[int] = []
 	for id in play_order:
-		if open_ids.has(id):
+		if open_ids.has(id) and world_unlocked(world_of_id(id)):
 			out.append(id)
 	return out
 
@@ -359,6 +484,15 @@ func goto_menu() -> void:
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
 
 
+## Phase B: plays a level, or - when its world is still locked - goes to that world's page instead.
+func play_or_gate(id: int) -> void:
+	if is_open(id):
+		goto_level(id)
+		return
+	pending_world = world_of_id(id)
+	goto_menu()
+
+
 ## n = 0 restarts the current level.
 func goto_level(n := 0) -> void:
 	if n > 0:
@@ -489,6 +623,14 @@ func _save() -> void:
 	cfg.set_value("shop", "outfit", outfit)
 	cfg.set_value("daily", "last", daily_last)
 	cfg.set_value("daily", "streak", daily_streak)
+	cfg.set_value("economy", "tickets", tickets)
+	var wb := worlds_bought.keys()
+	wb.sort()
+	cfg.set_value("economy", "worlds", wb)
+	cfg.set_value("economy", "full", full_version)
+	cfg.set_value("economy", "gift_last", gift_last)
+	cfg.set_value("economy", "ad_day", ad_day)
+	cfg.set_value("economy", "ad_count", ad_count)
 	cfg.save(SAVE_PATH)
 
 

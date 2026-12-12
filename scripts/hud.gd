@@ -359,7 +359,7 @@ func show_victory(coins: int, total: int, time_s: float, stars: int, record := f
 		var nxt := Game.make_button("مرحلهٔ بعد", Vector2(340, 90))
 		nxt.name = "NextButton"
 		nxt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		nxt.pressed.connect(func(): Game.goto_level(Game.next_id(Game.current_level)))
+		nxt.pressed.connect(func(): Game.play_or_gate(Game.next_id(Game.current_level)))
 		box.add_child(nxt)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER

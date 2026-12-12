@@ -80,7 +80,7 @@ func _ready() -> void:
 	play.texture_normal = load("res://assets/ui/button_play.png")   # v0.11: warm orange = the main action
 	(play.get_child(0) as Label).add_theme_color_override("font_color", Color.WHITE)
 	(play.get_child(0) as Label).add_theme_color_override("font_outline_color", Color(0.42, 0.14, 0.02))
-	play.pressed.connect(func(): Game.goto_level(cont))
+	play.pressed.connect(func(): Game.play_or_gate(cont))
 	box.add_child(play)
 	_play_btn = play
 	var spacer2 := Control.new()
@@ -137,6 +137,8 @@ func _ready() -> void:
 		tw.tween_property(daily, "scale", Vector2(1.05, 1.05), 0.6).set_trans(Tween.TRANS_SINE)
 		tw.tween_property(daily, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_SINE)
 
+	if Game.pending_world >= 0:   # Phase B: a "next level" in a locked world lands on that world's page
+		call_deferred("open_level_select")
 	Game.play_music(true)
 	resized.connect(_layout)
 	_layout()
@@ -209,6 +211,9 @@ func open_level_select() -> void:
 	var ls: Control = preload("res://scripts/level_select.gd").new()
 	var cont := Game.continue_id()
 	ls.world = ls.world_of(cont)
+	if Game.pending_world >= 0:
+		ls.world = Game.pending_world
+		Game.pending_world = -1
 	add_child(ls)
 
 
