@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {1: _level1_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 42: _level42_checks, 0: _moves_checks}
+			var m := {1: _level1_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 42: _level42_checks, 43: _level43_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
 				await _shop_level_checks()
@@ -313,7 +313,7 @@ func _run() -> void:
 
 	if lo <= 1:
 		await _goose_edge_check()
-	var level_checks := {1: _level1_checks, 2: _level2_checks, 3: _level3_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 42: _level42_checks}
+	var level_checks := {1: _level1_checks, 2: _level2_checks, 3: _level3_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 42: _level42_checks, 43: _level43_checks}
 	for n in range(maxi(lo, 1), mini(hi, Game.LEVEL_COUNT) + 1):
 		if level_checks.has(n):
 			await level_checks[n].call()
@@ -3711,7 +3711,10 @@ func _bot_playthrough(n: int) -> void:
 			want = false
 			var py := player.global_position.y
 			var riding: bool = x >= gap[0] + 5.0 and absf(py - mv.global_position.y) < 14.0 and absf(mv.global_position.x - x) < 115.0 and absf(player.velocity.y) < 200.0
+			if mv.is_in_group("flocks") and player.is_on_floor() and absf(py - mv.global_position.y) < 30.0 and absf(mv.global_position.x - x) < level.FLOCK_W / 2.0 + 5.0:
+				riding = true   # v0.12: a flock bowing up on its flight leaves the feet a frame behind
 			if riding:
+				Input.action_release("move_left")   # v0.12: let go of the air steering once on the deck
 				if mv.global_position.x + 100.0 >= gap[1] + 20.0 or x > gap[1] - 30.0:   # deck reaches the far shore
 					Input.action_press("move_right")
 				else:
@@ -4184,3 +4187,40 @@ func _level42_checks() -> void:
 	level.hud.set_hearts(3)
 	await _finish_level(level, player, 42)
 	await _shot("171_level42_victory")
+
+
+## v0.12 level 43 "بازار مسگرها": the Isfahan world's boss level - two flock crossings and a flock up
+## to the souvenir, then the grumpy giant copper pot (boss_ram.gd skin "pot") in a flat yard.
+func _level43_checks() -> void:
+	_check(Game.pos_of(43) == 43 and Game.next_id(42) == 43, "level 43 not slotted after level 42")
+	var level = await _load_level(43)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("172_level43_start")
+	_new_level_basics(level, 43, "well")
+	_walls_jumpable(level, 43)
+	_check(level.LEVEL_END <= 19300.0 and level.BOSS.size() == 2 and level.BOSS[0] > level.CHECKPOINTS[level.CHECKPOINTS.size() - 1], "level 43: boss yard missing or before the last checkpoint")
+	_check(level._flocks.size() == level.PIGEON_FLOCKS.size() and level._flocks.size() >= 2, "level 43: pigeon flocks missing")
+	for f in level._flocks:
+		if absf(float(f.y0) - float(f.y1)) > 1.0:
+			continue
+		var gp: Array = _wide_gap_near(level, float(f.x0))
+		_check(not gp.is_empty() and float(f.x0) - level.FLOCK_W / 2.0 <= float(gp[0]) + 20.0 and float(f.x1) + 100.0 >= float(gp[1]) + 20.0, "level 43: the flock at %d does not span its gap" % int(f.x0))
+	# the souvenir flock lifts Naghi to the ledge
+	var fl: Dictionary = level._flocks[level._flocks.size() - 1]
+	_place(player, Vector2(float(fl.x0), float(fl.y0) - 4.0))
+	player.invuln = 5.0
+	await _wait(float(fl.secs) + 0.3)
+	Input.action_press("move_right")
+	await _wait(0.5)
+	Input.action_release("move_right")
+	await _wait(0.3)
+	_check(level.souvenir_got and Game.souvenirs.has(43), "souvenir 43 not collected")
+	var lines: Array = level.boss.LINES.get("pot", [])
+	_check(lines.size() == 4, "level 43: the pot boss needs four lines")
+	await _skin_boss_checks(level, player, 43, "pot")
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	await _finish_level(level, player, 43)
+	await _shot("173_level43_victory")
