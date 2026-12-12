@@ -4174,11 +4174,109 @@ func _shop_checks() -> void:
 			await _shot("01e_shop")
 			menu.find_child("ShopClose", true, false).pressed.emit()
 			await _wait(0.2)
+	await _economy_checks(menu)
 	Game.best = keep_best
 	Game.wallet = keep_wallet
 	Game.owned = keep_owned
 	Game.outfit = keep_outfit
 	Game._save()
+
+
+## Phase B: tickets, world gate, daily gift, ad cap, full version, save/load, old-save migration, screens.
+func _economy_checks(menu: Node) -> void:
+	var keep := [Game.tickets, Game.worlds_bought.duplicate(), Game.full_version, Game.gift_last, Game.ad_day, Game.ad_count, Game.open_ids.duplicate()]
+	_check(Game.unlock_all() == OS.is_debug_build(), "economy: UNLOCK_ALL must count only in a debug build")
+	Game.testing_gate = true
+	Game.tickets = 0
+	Game.worlds_bought = {}
+	Game.full_version = false
+	Game.gift_last = ""
+	Game.ad_day = ""
+	Game.ad_count = 0
+	var free_last: int = Game.id_at(int(preload("res://scripts/level_select.gd").WORLDS[Game.FREE_WORLDS - 1].to))
+	var w4_first: int = Game.id_at(int(preload("res://scripts/level_select.gd").WORLDS[Game.FREE_WORLDS].from))
+	Game.open_ids[free_last] = true
+	Game.open_ids[w4_first] = true
+	_check(Game.world_unlocked(0) and Game.world_unlocked(Game.FREE_WORLDS - 1), "economy: first %d worlds must be free" % Game.FREE_WORLDS)
+	_check(Game.is_open(free_last), "economy: last level of a free world closed")
+	_check(not Game.is_open(w4_first), "economy: world %d open without tickets" % (Game.FREE_WORLDS + 1))
+	_check(not Game.open_in_order().has(w4_first), "economy: daily challenge could pick a locked world")
+	_check(Game.unlock_world(Game.FREE_WORLDS) == "tickets" and Game.tickets == 0, "economy: world opened with 0 tickets")
+	_check(Game.claim_daily_gift() and Game.tickets == Game.DAILY_GIFT_TICKETS, "economy: daily gift not given")
+	_check(not Game.claim_daily_gift() and Game.tickets == Game.DAILY_GIFT_TICKETS, "economy: daily gift given twice in one day")
+	var res := []
+	for k in Game.AD_MAX_PER_DAY + 1:
+		Game.watch_ad(func(r): res.append(r))
+	_check(res.size() == Game.AD_MAX_PER_DAY + 1 and res[-1] == "limit" and Game.ads_left_today() == 0, "economy: ad cap broken %s" % str(res))
+	_check(Game.tickets == Game.DAILY_GIFT_TICKETS + Game.AD_MAX_PER_DAY * Game.AD_TICKETS, "economy: ad tickets wrong (%d)" % Game.tickets)
+	Game.daily_date_override = "2099-01-02"
+	_check(Game.gift_ready() and Game.ads_left_today() == Game.AD_MAX_PER_DAY, "economy: gift / ads not renewed the next day")
+	Game.daily_date_override = ""
+	_check(Game.unlock_world(Game.FREE_WORLDS) == "" and Game.tickets == Game.DAILY_GIFT_TICKETS + Game.AD_MAX_PER_DAY * Game.AD_TICKETS - Game.WORLD_TICKET_COST, "economy: world did not cost %d tickets" % Game.WORLD_TICKET_COST)
+	_check(Game.is_open(w4_first) and Game.unlock_world(Game.FREE_WORLDS) == "open", "economy: bought world still closed")
+	# save + load
+	var t := Game.tickets
+	Game.tickets = -5
+	Game.worlds_bought = {}
+	Game.reload_economy()
+	_check(Game.tickets == t and Game.worlds_bought.has(Game.FREE_WORLDS) and not Game.gift_ready(), "economy: not saved / loaded")
+	# full version through the fake store (debug: succeeds) opens every world
+	var fr := []
+	Game.buy_full_version(func(r): fr.append(r))
+	_check(fr == [""] and Game.full_version and Game.world_unlocked(preload("res://scripts/level_select.gd").WORLDS.size() - 1), "economy: full version did not open every world %s" % str(fr))
+	Game.full_version = false
+	# old save (no economy section): a world the player already reached stays open
+	var cfg := ConfigFile.new()
+	cfg.set_value("economy", "x", 0)
+	Game.worlds_bought = {}
+	Game._load_economy(cfg)
+	_check(Game.worlds_bought.has(Game.FREE_WORLDS), "economy: old save lost a reached world")
+	_check(Game.tickets == 0, "economy: old save should start with 0 tickets")
+	# screens: the lock sign on a locked world page, and the ticket row in the shop
+	Game.worlds_bought = {}
+	Game.tickets = 0
+	var lsb: Node = menu.find_child("LevelsButton", true, false) if menu else null
+	if lsb:
+		lsb.pressed.emit()
+		await _wait(0.3)
+		var ls: Node = menu.find_child("LevelSelect", true, false)
+		if ls:
+			ls.go_to_world(Game.FREE_WORLDS, false)
+			await get_tree().process_frame
+			_check(ls.find_child("WorldLock", true, false) != null, "economy: no lock sign on a locked world")
+			_check(ls.try_unlock(Game.FREE_WORLDS) == "tickets", "economy: lock sign opened without tickets")
+			await _shot("01f_world_locked")
+			Game.tickets = Game.WORLD_TICKET_COST
+			_check(ls.try_unlock(Game.FREE_WORLDS) == "" and Game.tickets == 0, "economy: lock sign did not open the world")
+			await get_tree().process_frame
+			await get_tree().process_frame
+			_check(ls.find_child("WorldLock", true, false) == null, "economy: lock sign still shown on an opened world")
+			ls.queue_free()
+			await get_tree().process_frame
+	var sb: Node = menu.find_child("ShopButton", true, false) if menu else null
+	if sb:
+		Game.gift_last = ""
+		sb.pressed.emit()
+		await _wait(0.3)
+		var sp: Node = menu.find_child("ShopPanel", true, false)
+		_check(sp != null and sp.find_child("GiftButton", true, false) != null and sp.find_child("AdButton", true, false) != null and sp.find_child("FullButton", true, false) != null, "economy: ticket row missing in the shop")
+		if sp:
+			_check(sp.claim_gift() and not sp.claim_gift(), "economy: shop gift button wrong")
+			_check(sp.fa_money(49000) == "۴۹٬۰۰۰", "economy: price text %s" % sp.fa_money(49000))
+			await get_tree().process_frame
+			await _shot("01g_shop_tickets")
+			sp.queue_free()
+			await get_tree().process_frame
+	print("ECONOMY OK tickets=%d" % Game.tickets if _fail == "" else "ECONOMY FAIL")
+	Game.testing_gate = false
+	Game.tickets = keep[0]
+	Game.worlds_bought = keep[1]
+	Game.full_version = keep[2]
+	Game.gift_last = keep[3]
+	Game.ad_day = keep[4]
+	Game.ad_count = keep[5]
+	Game.open_ids = keep[6]
+	Game._refresh_unlocked()
 
 
 ## v0.8 shop items used in a level: each consumable is used up when a level starts and does its job.
