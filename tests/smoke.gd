@@ -49,7 +49,7 @@ func _run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="):
 			var n := int(arg.substr(7))
-			var m := {1: _level1_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 42: _level42_checks, 43: _level43_checks, 44: _level44_checks, 45: _level45_checks, 46: _level46_checks, 0: _moves_checks}
+			var m := {1: _level1_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 42: _level42_checks, 43: _level43_checks, 44: _level44_checks, 45: _level45_checks, 46: _level46_checks, 47: _level47_checks, 0: _moves_checks}
 			if n == 99:
 				await _shop_checks()
 				await _shop_level_checks()
@@ -313,7 +313,7 @@ func _run() -> void:
 
 	if lo <= 1:
 		await _goose_edge_check()
-	var level_checks := {1: _level1_checks, 2: _level2_checks, 3: _level3_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 42: _level42_checks, 43: _level43_checks, 44: _level44_checks, 45: _level45_checks, 46: _level46_checks}
+	var level_checks := {1: _level1_checks, 2: _level2_checks, 3: _level3_checks, 4: _level4_checks, 5: _level5_checks, 6: _level6_checks, 7: _level7_checks, 8: _level8_checks, 9: _level9_checks, 10: _level10_checks, 11: _level11_checks, 12: _level12_checks, 13: _level13_checks, 14: _level14_checks, 15: _level15_checks, 16: _level16_checks, 17: _level17_checks, 18: _level18_checks, 19: _level19_checks, 20: _level20_checks, 21: _level21_checks, 22: _level22_checks, 23: _level23_checks, 24: _level24_checks, 25: _level25_checks, 26: _level26_checks, 27: _level27_checks, 28: _level28_checks, 29: _level29_checks, 30: _level30_checks, 31: _level31_checks, 32: _level32_checks, 33: _level33_checks, 34: _level34_checks, 35: _level35_checks, 36: _level36_checks, 37: _level37_checks, 38: _level38_checks, 39: _level39_checks, 40: _level40_checks, 41: _level41_checks, 42: _level42_checks, 43: _level43_checks, 44: _level44_checks, 45: _level45_checks, 46: _level46_checks, 47: _level47_checks}
 	for n in range(maxi(lo, 1), mini(hi, Game.LEVEL_COUNT) + 1):
 		if level_checks.has(n):
 			await level_checks[n].call()
@@ -4510,3 +4510,40 @@ func _level46_checks() -> void:
 	level.hud.set_hearts(3)
 	await _finish_level(level, player, 46)
 	await _shot("182_level46_victory")
+
+
+## v0.12 level 47 "شیر سنگی تخت جمشید": the Fars world's boss level - a garden swing, a toppling column,
+## a hop up to the souvenir, then the grumpy old sandstone lion (boss_ram.gd skin "lion") in a flat yard.
+func _level47_checks() -> void:
+	_check(Game.pos_of(47) == 47 and Game.next_id(46) == 47, "level 47 not slotted after level 46")
+	var level = await _load_level(47)
+	if level == null:
+		return
+	var player: CharacterBody2D = level.player
+	await _shot("183_level47_start")
+	_new_level_basics(level, 47, "well")
+	_walls_jumpable(level, 47)
+	_check(level.LEVEL_END <= 19300.0 and level.BOSS.size() == 2 and level.BOSS[0] > level.CHECKPOINTS[level.CHECKPOINTS.size() - 1], "level 47: boss yard missing or before the last checkpoint")
+	_check(level._swings.size() == 1 and level._columns.size() == 1, "level 47: the swing and the column expected")
+	for i in range(level.GROUND.size() - 1):
+		var a: float = float(level.GROUND[i][1])
+		var b: float = float(level.GROUND[i + 1][0])
+		if b - a > 300.0:
+			_check(not level.swing_for(a, b).is_empty() or not level.column_for(a, b).is_empty(), "level 47: the wide gap at %d has no swing or column" % int(a))
+	# no gap in the boss yard
+	for i in range(level.GROUND.size() - 1):
+		_check(float(level.GROUND[i][1]) < float(level.BOSS[0]) - 300.0, "level 47: a gap in the boss yard")
+	# the souvenir ledge is a plain hop from the ground
+	_place(player, Vector2(14900.0, level.GY - 5))
+	player.invuln = 5.0
+	await _wait(0.3)
+	await _hop_right(player)
+	await _wait(0.3)
+	_check(level.souvenir_got and Game.souvenirs.has(47), "souvenir 47 not collected")
+	var lines: Array = level.boss.LINES.get("lion", [])
+	_check(lines.size() == 4, "level 47: the lion boss needs four lines")
+	await _skin_boss_checks(level, player, 47, "lion")
+	player.hearts = 3
+	level.hud.set_hearts(3)
+	await _finish_level(level, player, 47)
+	await _shot("184_level47_victory")
