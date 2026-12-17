@@ -475,33 +475,33 @@ func show_victory(coins: int, total: int, time_s: float, stars: int, record := f
 func _record_badge(panel: Control) -> Node2D:
 	var b := Node2D.new()
 	b.name = "RecordBadge"
-	b.position = Vector2(panel.custom_minimum_size.x - 40, 50)
+	b.position = Vector2(panel.custom_minimum_size.x - 36, 80)
 	b.rotation = 0.16
 	b.scale = Vector2(0.2, 0.2)
 	b.visible = false
 	panel.add_child(b)
-	var sparks := CPUParticles2D.new()   # gold sparkles behind the burst
+	var sparks := CPUParticles2D.new()   # gold sparkles drifting up around the badge (added last = on top)
 	sparks.name = "Sparkles"
 	sparks.texture = load("res://assets/ui/star.png")
-	sparks.amount = 22
+	sparks.amount = 30
 	sparks.lifetime = 1.6
 	sparks.preprocess = 1.6
 	sparks.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
-	sparks.emission_sphere_radius = 70.0
+	sparks.emission_sphere_radius = 105.0
 	sparks.direction = Vector2(0, -1)
+	sparks.local_coords = false
 	sparks.spread = 70.0
 	sparks.gravity = Vector2(0, -30)
 	sparks.initial_velocity_min = 20.0
 	sparks.initial_velocity_max = 60.0
 	sparks.angular_velocity_min = -120.0
 	sparks.angular_velocity_max = 120.0
-	sparks.scale_amount_min = 0.08
-	sparks.scale_amount_max = 0.17
+	sparks.scale_amount_min = 0.13
+	sparks.scale_amount_max = 0.26
 	var ramp := Gradient.new()
 	ramp.offsets = PackedFloat32Array([0.0, 0.15, 1.0])
 	ramp.colors = PackedColorArray([Color(1, 0.92, 0.45, 0.0), Color(1, 0.88, 0.35, 1.0), Color(1, 0.75, 0.2, 0.0)])
 	sparks.color_ramp = ramp
-	b.add_child(sparks)
 	var rays := RecordRays.new()
 	rays.name = "Rays"
 	b.add_child(rays)
@@ -522,6 +522,7 @@ func _record_badge(panel: Control) -> Node2D:
 	l.size = Vector2(200, 56)
 	l.position = Vector2(-100, 4)
 	b.add_child(l)
+	b.add_child(sparks)
 	return b
 
 
