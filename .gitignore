@@ -4,3 +4,4 @@ build/
 *.keystore
 /android/
 shots/
+__pycache__/

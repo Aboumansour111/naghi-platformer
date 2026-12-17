@@ -468,7 +468,7 @@ func _level2_checks() -> void:
 	if player == null:
 		return
 	print("LEVEL2 coins total=", level.total_coins)
-	_check(level.total_coins >= 80 and level.total_coins <= 100, "level 2 coins %d not in 80..100" % level.total_coins)
+	_check((level.total_coins - level.ext_coin_count) >= 80 and (level.total_coins - level.ext_coin_count) <= 100, "level 2 own coins %d not in 80..100" % (level.total_coins - level.ext_coin_count))
 	_stretch_checks(level, 2, 15000.0)
 	await _shot("07_level2_start")
 	# golden coin brick pays out when bumped from below
@@ -625,7 +625,9 @@ func _load_level(n: int) -> Node:
 	if level != null:
 		print("LEVEL", n, " coins total=", level.total_coins, " geese=", level.GEESE.size(), " crows=", level.CROWS.size(),
 			" checkpoints=", level.CHECKPOINTS.size(), " secrets=", level.SECRETS.size())
-		_check(level.total_coins >= 75 and level.total_coins <= 100, "level %d coins %d not in 75..100" % [n, level.total_coins])
+		# v0.12 remix: the level's own coins stay 75..100; its added stretch brings 40+ more
+		_check((level.total_coins - level.ext_coin_count) >= 75 and (level.total_coins - level.ext_coin_count) <= 100, "level %d own coins %d not in 75..100" % [n, (level.total_coins - level.ext_coin_count)])
+		_check(level.ext_coin_count >= 40, "level %d: remix stretch has only %d coins" % [n, level.ext_coin_count])
 		_check(level.SECRETS.size() >= 2, "level %d needs two secrets" % n)
 	return level
 
@@ -876,7 +878,7 @@ func _level23_checks() -> void:
 	_stretch_checks(level, 23, 16000.0)
 	var player: CharacterBody2D = level.player
 	await _shot("75_level23_start")
-	_check(level.SEA.size() == 3 and level.player.pit_y > 1200.0, "level 23: sea setup wrong")
+	_check(level.SEA.size() - level.ext_added.get("SEA", 0) == 3 and level.player.pit_y > 1200.0, "level 23: sea setup wrong")
 	# drop into the lagoon: Naghi swims, sinks slowly, a stroke lifts him
 	_place(player, Vector2(3900, 700))
 	await _wait(0.5)
@@ -1208,8 +1210,8 @@ func _level28_checks() -> void:
 	_check(level.FOG_RADIUS >= 380.0, "level 28: qanat sight circle %d, want >= 380" % int(level.FOG_RADIUS))
 	var in_fog := 0
 	var glows := 0
-	for al in level.ALIENS:
-		if float(al[0]) > float(level.FOG[0][0]) and float(al[0]) < float(level.FOG[0][1]):
+	for e in level.ALIENS:   # v0.12: the remix stretch repeats the qanat; count by spawn x (glows are made at spawn)
+		if level._in_fog_x(float(e[0])):
 			in_fog += 1
 	var far_glow := false
 	_place(player, Vector2(float(level.ALIENS[2][0]) - 850.0, level.GY - 5))   # the third scorpion, 850 px ahead
@@ -1471,7 +1473,7 @@ func _level33_checks() -> void:
 	var bg: Texture2D = level.BgTex.load_tex(level.FAR_BG)
 	_check(bg != null and bg.get_width() == 1787 and bg.get_height() == 860, "level 33: background is not 1787x860")
 	_check(level.SOUVENIR.size() == 4 and level.find_child("Souvenir", true, false) != null, "level 33: souvenir missing")
-	_check(level.SECRETS.size() == 2 and level.PIPES.size() == 1 and level.PIPE_STYLE == "well", "level 33: two secrets + the cistern well expected")
+	_check(level.SECRETS.size() - level.ext_secrets == 2 and level.PIPES.size() == 1 and level.PIPE_STYLE == "well", "level 33: two secrets + the cistern well expected")
 	# geometry: a wheel over ground never dips below the bank; a river wheel's buckets reach both banks
 	for wd in level.WHEELS:
 		var cx := float(wd[0])
@@ -1607,7 +1609,7 @@ func _level34_checks() -> void:
 	var bg: Texture2D = level.BgTex.load_tex(level.FAR_BG)
 	_check(bg != null and bg.get_width() == 1787 and bg.get_height() == 860, "level 34: background is not 1787x860")
 	_check(level.SOUVENIR.size() == 4 and level.find_child("Souvenir", true, false) != null, "level 34: souvenir missing")
-	_check(level.SECRETS.size() == 2 and level.PIPES.size() == 1 and level.PIPE_STYLE == "lenj", "level 34: two secrets + the lenj hatch expected")
+	_check(level.SECRETS.size() - level.ext_secrets == 2 and level.PIPES.size() == 1 and level.PIPE_STYLE == "lenj", "level 34: two secrets + the lenj hatch expected")
 	_check(level._tides.size() == level.TIDES.size() and level._tides.size() >= 3, "level 34: tides missing")
 	_check(get_tree().get_nodes_in_group("rafts").size() == level.FLOATS.size(), "level 34: rafts missing")
 	# geometry: every tide is a whole SEA bay, stays in it, and its bars are dry at low / wet at high water
@@ -1787,7 +1789,7 @@ func _level40_checks() -> void:
 	await _shot("160_level40_start")
 	_new_level_basics(level, 40, "well")
 	_walls_jumpable(level, 40)
-	_check(level._tides.size() == 4 and level.SEA.size() == 4, "level 40: four river reaches expected")
+	_check(level._tides.size() - level.ext_added.get("TIDES", 0) == 4 and level.SEA.size() - level.ext_added.get("SEA", 0) == 4, "level 40: four river reaches expected")
 	_check(get_tree().get_nodes_in_group("rafts").size() == level.FLOATS.size(), "level 40: rafts missing")
 	for td in level._tides:
 		for sb in level.SANDBARS:
@@ -1872,7 +1874,7 @@ func _level40_checks() -> void:
 	_check(on_deck, "level 40: cannot leap out of the high water onto the bridge deck")
 	await _shot("162_level40_on_bridge")
 	# the current reach pushes swimmers at high water
-	_check(level.CURRENTS.size() == 1 and level.CROWS.size() >= 2, "level 40: twist reach has no current / crows")
+	_check(level.CURRENTS.size() - level.ext_added.get("CURRENTS", 0) == 1 and level.CROWS.size() >= 2, "level 40: twist reach has no current / crows")
 	# souvenir
 	var sv: Node2D = level.find_child("Souvenir", true, false)
 	if sv != null:
@@ -2131,10 +2133,10 @@ func _level35_checks() -> void:
 	_check(level.SOUVENIR.size() == 4 and level.find_child("Souvenir", true, false) != null, "level 35: souvenir missing")
 	var sv_tex: Texture2D = load(level.SOUVENIR[2])
 	_check(sv_tex != null and maxi(sv_tex.get_width(), sv_tex.get_height()) == 96, "level 35: souvenir sprite is not 96 px")
-	_check(level.SECRETS.size() == 2 and level.PIPES.size() == 1 and level.PIPE_STYLE == "lenj", "level 35: two secrets + the lenj hatch expected")
+	_check(level.SECRETS.size() - level.ext_secrets == 2 and level.PIPES.size() == 1 and level.PIPE_STYLE == "lenj", "level 35: two secrets + the lenj hatch expected")
 	print("LEVEL35 coins total=", level.total_coins)
-	_check(level.total_coins == 95, "level 35: %d coins, want 95" % level.total_coins)
-	_check(absf(level.LEVEL_END - 19300.0) < 1.0 and level.CHECKPOINTS.size() == 5, "level 35: length / checkpoints")   # v0.11.1: +2500 for the crab boss
+	_check(level.total_coins - level.ext_coin_count == 95, "level 35: %d own coins, want 95" % (level.total_coins - level.ext_coin_count))
+	_check(absf(level.LEVEL_END - level.ext_len - 19300.0) < 1.0 and level.CHECKPOINTS.size() == 10, "level 35: length / checkpoints")   # v0.11.1: +2500 for the crab boss
 	var prev := 0.0
 	for cx in level.CHECKPOINTS:
 		var d: float = float(cx) - prev
@@ -2231,7 +2233,7 @@ func _level35_checks() -> void:
 	_check(player.is_on_floor() and not player.swimming and level.air >= level.AIR_MAX - 0.01, "level 35: the tidal cave is not a dry walk at low water (y=%d)" % int(player.global_position.y))
 	await _shot("125_level35_low_cave")
 	# the dark cave: sight 460, glowing coins and jellies, a current under the roof, the guide fish
-	_check(level.FOG.size() == 1 and absf(level.FOG_RADIUS - 460.0) < 1.0 and level.FOG_GLOW, "level 35: dark cave fog / glow not set")
+	_check(level.FOG.size() - level.ext_added.get("FOG", 0) == 1 and absf(level.FOG_RADIUS - 460.0) < 1.0 and level.FOG_GLOW, "level 35: dark cave fog / glow not set")
 	var n_cg := 0
 	var n_jg := 0
 	for gl in level._glows:
@@ -2393,10 +2395,10 @@ func _new_level_basics(level: Node, n: int, style: String) -> void:
 	_check(level.SOUVENIR.size() == 4 and level.find_child("Souvenir", true, false) != null, "level %d: souvenir missing" % n)
 	var sv_tex: Texture2D = load(level.SOUVENIR[2])
 	_check(sv_tex != null and maxi(sv_tex.get_width(), sv_tex.get_height()) == 96, "level %d: souvenir sprite is not 96 px" % n)
-	_check(level.SECRETS.size() == 2 and level.PIPES.size() == 1 and level.PIPE_STYLE == style, "level %d: two secrets + the %s entrance expected" % [n, style])
+	_check(level.SECRETS.size() - level.ext_secrets == 2 and level.PIPES.size() == 1 and level.PIPE_STYLE == style, "level %d: two secrets + the %s entrance expected" % [n, style])
 	print("LEVEL", n, " coins total=", level.total_coins)
-	_check(level.total_coins >= 75 and level.total_coins <= 100, "level %d: %d coins, want 75-100" % [n, level.total_coins])
-	_check(level.CHECKPOINTS.size() == 5 and level.LEVEL_END >= 16000.0, "level %d: length / checkpoints" % n)
+	_check((level.total_coins - level.ext_coin_count) >= 75 and (level.total_coins - level.ext_coin_count) <= 100, "level %d: %d own coins, want 75-100" % [n, (level.total_coins - level.ext_coin_count)])
+	_check(level.CHECKPOINTS.size() >= 9 and level.LEVEL_END >= 26000.0, "level %d: length / checkpoints (v0.12 remix)" % n)
 	var prev := 0.0
 	for cx in level.CHECKPOINTS:
 		var d: float = float(cx) - prev
@@ -3503,7 +3505,7 @@ func _level18_checks() -> void:
 	for r in get_tree().get_nodes_in_group("rams"):
 		if r.global_position.y < 0.0:
 			rr.append(r)
-	_check(rr.size() == 1, "rampart ram missing")
+	_check(rr.size() >= 1, "rampart ram missing")   # v0.12: the remix stretch repeats the rampart
 	var sv: Node2D = level.find_child("Souvenir", true, false)
 	_check(sv != null, "souvenir missing in level 18")
 	if sv != null:
@@ -3609,6 +3611,7 @@ func _bot_playthrough(n: int) -> void:
 	await _wait(0.6)
 	var level := get_tree().current_scene
 	var player: CharacterBody2D = level.player
+	_remix_checks(level, n)
 	Engine.time_scale = 4.0
 	# deterministic pit-jump check: run up to each pit edge and jump late
 	for i in range(level.GROUND.size() - 1):
@@ -3651,6 +3654,8 @@ func _bot_playthrough(n: int) -> void:
 	player.global_position = Vector2(220, level.GY - 5)
 	player.spawn_point = player.global_position
 	player.velocity = Vector2.ZERO
+	for cpa in get_tree().get_nodes_in_group("checkpoints"):   # v0.12: the pit checks above touched some flags
+		cpa.remove_meta("done")
 	await _wait(0.3)
 	Input.action_press("move_right")
 	var t := 0.0
@@ -3665,7 +3670,7 @@ func _bot_playthrough(n: int) -> void:
 	player.hurt.connect(func(_h):
 		falls[0] += 1
 		print("BOT hurt at x=", int(player.global_position.x), " hearts=", player.hearts))
-	while t < 240.0 and not level.finished:  # bot is clumsy at crate stacks right before pits
+	while t < 420.0 and not level.finished:   # v0.12: the remixed levels are ~1.8x longer  # bot is clumsy at crate stacks right before pits
 		await get_tree().physics_frame
 		var dt := get_physics_process_delta_time()
 		t += dt
@@ -3845,6 +3850,8 @@ func _bot_playthrough(n: int) -> void:
 					Input.action_press("move_right")
 				else:
 					Input.action_release("move_right")
+					if player.velocity.x > 60.0 or x > float(gap[0]) - 15.0:   # v0.12: landed on a short bank still running: brake, step back
+						Input.action_press("move_left")
 					waiting = true
 					var tn: float = level.swing_to_near(swg)
 					if tn > 0.45 and tn < 0.55:
@@ -3964,6 +3971,29 @@ func _bot_playthrough(n: int) -> void:
 
 
 # ---------------------------------------------------------------- v0.5.2 level select helpers
+
+## v0.12 remix: where an x of the level's own layout is now (everything after ext_cut moved on).
+func _ox(level: Node, x: float) -> float:
+	return x + (level.ext_len if x >= level.ext_cut else 0.0)
+
+
+## v0.12 remix: every level is 1.6-2x its old length; inside the added stretch checkpoints stay
+## 1500-3500 px apart, each on solid ground, and the goal is still past the last one.
+func _remix_checks(level: Node, n: int) -> void:
+	var old_len: float = level.LEVEL_END - level.ext_len
+	var k: float = level.LEVEL_END / old_len
+	print("REMIX L", n, " ", int(old_len), " -> ", int(level.LEVEL_END), " (x", snappedf(k, 0.01), ") coins+", level.ext_coin_count)
+	_check(k >= 1.6 and k <= 2.0, "level %d: remix length x%.2f not in 1.6..2" % [n, k])
+	var prev := -1.0
+	for cx in level.CHECKPOINTS:
+		var c := float(cx)
+		if c >= level.ext_cut and c <= level.ext_cut + level.ext_len:
+			if prev >= 0.0:
+				_check(c - prev >= 1500.0 and c - prev <= 4000.0, "level %d: remix checkpoint gap %d before %d" % [n, int(c - prev), int(c)])
+			_check(level._over_ground(c), "level %d: remix checkpoint %d not on ground" % [n, int(c)])
+		prev = c
+	_check(level.GOAL_X > prev and level.GOAL_X < level.LEVEL_END, "level %d: goal not after the last checkpoint" % n)
+
 
 func _mouse_button(pos: Vector2, pressed: bool) -> void:
 	var e := InputEventMouseButton.new()
@@ -4374,7 +4404,7 @@ func _level42_checks() -> void:
 	level.hud.set_hearts(3)
 	await _wait(level.PIGEON_BACK + 1.2)
 	# the teaching flock lifts Naghi to the ledge of coins; the last one to the souvenir ledge
-	for f in [level._flocks[0], level._flocks[level._flocks.size() - 1]]:
+	for f in [level._flocks[0], level._flocks[level._flocks.size() - 1 - level.ext_added.get("PIGEON_FLOCKS", 0)]]:
 		_place(player, Vector2(float(f.x0), float(f.y0) - 4.0))
 		player.invuln = 5.0
 		await _wait(float(f.secs) + 0.3)
@@ -4405,7 +4435,7 @@ func _level43_checks() -> void:
 	await _shot("172_level43_start")
 	_new_level_basics(level, 43, "well")
 	_walls_jumpable(level, 43)
-	_check(level.LEVEL_END <= 19300.0 and level.BOSS.size() == 2 and level.BOSS[0] > level.CHECKPOINTS[level.CHECKPOINTS.size() - 1], "level 43: boss yard missing or before the last checkpoint")
+	_check(level.LEVEL_END - level.ext_len <= 19300.0 and level.BOSS.size() == 2 and level.BOSS[0] > level.CHECKPOINTS[level.CHECKPOINTS.size() - 1], "level 43: boss yard missing or before the last checkpoint")
 	_check(level._flocks.size() == level.PIGEON_FLOCKS.size() and level._flocks.size() >= 2, "level 43: pigeon flocks missing")
 	for f in level._flocks:
 		if absf(float(f.y0) - float(f.y1)) > 1.0:
@@ -4413,7 +4443,7 @@ func _level43_checks() -> void:
 		var gp: Array = _wide_gap_near(level, float(f.x0))
 		_check(not gp.is_empty() and float(f.x0) - level.FLOCK_W / 2.0 <= float(gp[0]) + 20.0 and float(f.x1) + 100.0 >= float(gp[1]) + 20.0, "level 43: the flock at %d does not span its gap" % int(f.x0))
 	# the souvenir flock lifts Naghi to the ledge
-	var fl: Dictionary = level._flocks[level._flocks.size() - 1]
+	var fl: Dictionary = level._flocks[level._flocks.size() - 1 - level.ext_added.get("PIGEON_FLOCKS", 0)]
 	_place(player, Vector2(float(fl.x0), float(fl.y0) - 4.0))
 	player.invuln = 5.0
 	await _wait(float(fl.secs) + 0.3)
@@ -4449,6 +4479,8 @@ func _level44_checks() -> void:
 		var a: float = float(level.GROUND[i][1])
 		var b: float = float(level.GROUND[i + 1][0])
 		var col: Dictionary = level.column_for(a, b)
+		if b - a <= 240.0 and a >= level.ext_cut and b <= level.ext_cut + level.ext_len:
+			continue   # v0.12: a plain jumpable pit of the remix stretch's climb room
 		_check(not col.is_empty() and float(col.x1) >= b + 60.0 and level._over_ground(float(col.x0) - 40.0), "level 44: the gap at %d has no column that reaches across" % int(a))
 		if b - a > 300.0:
 			wide += 1
@@ -4489,7 +4521,7 @@ func _level44_checks() -> void:
 	await _wait(3.0)
 	_check(c.state == "down" and not c.cs.disabled, "level 44: the column did not stay down")
 	# the souvenir ledge is a plain hop from the ground
-	_place(player, Vector2(16180.0, level.GY - 5))
+	_place(player, Vector2(_ox(level, 16180.0), level.GY - 5))
 	await _wait(0.3)
 	var land: Array = await _hop_right(player)
 	print("LEVEL44 souvenir ledge hop: x=", int(land[0]), " y=", int(land[1]))
@@ -4515,7 +4547,7 @@ func _level45_checks() -> void:
 	_new_level_basics(level, 45, "well")
 	_walls_jumpable(level, 45)
 	_check(player.bike and player.mount != null and player.mount.visible, "level 45: not riding the motorbike")
-	_check(level._columns.size() == 3, "level 45: three columns expected")
+	_check(level._columns.size() - level.ext_added.get("COLUMNS", 0) == 3, "level 45: three columns expected")
 	for c in level._columns:
 		var g: Array = _wide_gap_near(level, float(c.x0))
 		_check(not g.is_empty() and level.column_for(float(g[0]), float(g[1])) == c and float(c.x1) >= float(g[1]) + 60.0, "level 45: the column at %d does not span its gap" % int(c.x0))
@@ -4578,7 +4610,7 @@ func _level45_checks() -> void:
 		print("LEVEL45 ramp ", int(rp[0]), " -> x=", int(player.global_position.x), " fell=", f2[0])
 		_check(not f2[0] and player.global_position.x >= far - 1.0, "level 45: the ramp at %d does not carry a fast bike over" % int(rp[0]))
 	# the souvenir ramp reaches the high ledge
-	var r_last: Array = level.RAMPS[level.RAMPS.size() - 1]
+	var r_last: Array = level.RAMPS[level.RAMPS.size() - 1 - level.ext_added.get("RAMPS", 0)]   # v0.12: the level's own last ramp
 	await _bike_ride(player, Vector2(float(r_last[0]) - 450.0, level.GY - 5), float(r_last[0]) + 900.0, 4.0)
 	await _wait(0.3)
 	print("LEVEL45 souvenir ramp: x=", int(player.global_position.x), " got=", level.souvenir_got)
@@ -4662,7 +4694,7 @@ func _level46_checks() -> void:
 	_check(not fell[0] and absf(player.global_position.y - seat1.y) < 20.0, "level 46: standing still on a swing dropped Naghi")
 	player.hurt.disconnect(cb)
 	# the souvenir ledge is a plain hop from the ground
-	_place(player, Vector2(16180.0, level.GY - 5))
+	_place(player, Vector2(_ox(level, 16180.0), level.GY - 5))
 	await _wait(0.3)
 	await _hop_right(player)
 	await _wait(0.3)
@@ -4685,8 +4717,8 @@ func _level47_checks() -> void:
 	await _shot("183_level47_start")
 	_new_level_basics(level, 47, "well")
 	_walls_jumpable(level, 47)
-	_check(level.LEVEL_END <= 19300.0 and level.BOSS.size() == 2 and level.BOSS[0] > level.CHECKPOINTS[level.CHECKPOINTS.size() - 1], "level 47: boss yard missing or before the last checkpoint")
-	_check(level._swings.size() == 1 and level._columns.size() == 1, "level 47: the swing and the column expected")
+	_check(level.LEVEL_END - level.ext_len <= 19300.0 and level.BOSS.size() == 2 and level.BOSS[0] > level.CHECKPOINTS[level.CHECKPOINTS.size() - 1], "level 47: boss yard missing or before the last checkpoint")
+	_check(level._swings.size() - level.ext_added.get("SWINGS", 0) == 1 and level._columns.size() - level.ext_added.get("COLUMNS", 0) == 1, "level 47: the swing and the column expected")
 	for i in range(level.GROUND.size() - 1):
 		var a: float = float(level.GROUND[i][1])
 		var b: float = float(level.GROUND[i + 1][0])
@@ -4696,7 +4728,7 @@ func _level47_checks() -> void:
 	for i in range(level.GROUND.size() - 1):
 		_check(float(level.GROUND[i][1]) < float(level.BOSS[0]) - 300.0, "level 47: a gap in the boss yard")
 	# the souvenir ledge is a plain hop from the ground
-	_place(player, Vector2(14900.0, level.GY - 5))
+	_place(player, Vector2(_ox(level, 14900.0), level.GY - 5))
 	player.invuln = 5.0
 	await _wait(0.3)
 	await _hop_right(player)
@@ -4745,7 +4777,7 @@ func _level48_checks() -> void:
 	var fell := [false]
 	var cb := func(_h): fell[0] = true
 	player.hurt.connect(cb)
-	for edge in [5000.0, 9200.0, 14400.0]:
+	for edge in [5000.0, 9200.0, _ox(level, 14400.0)]:
 		var far: float = 0.0
 		for gi in range(level.GROUND.size()):
 			if float(level.GROUND[gi][0]) > edge:
@@ -4763,7 +4795,7 @@ func _level48_checks() -> void:
 	_check(player.hearts == h0, "level 48: hurt on the vines")
 	# the souvenir ledge is a plain hop from the ground
 	player.drop_rope()
-	_place(player, Vector2(16180.0, level.GY - 5))
+	_place(player, Vector2(_ox(level, 16180.0), level.GY - 5))
 	await _wait(0.3)
 	await _hop_right(player)
 	await _wait(0.3)
@@ -4835,7 +4867,7 @@ func _level49_checks() -> void:
 	var fell := [false]
 	var cb := func(_h): fell[0] = true
 	player.hurt.connect(cb)
-	for edge in [5000.0, 9600.0, 13300.0]:
+	for edge in [_ox(level, 5000.0), _ox(level, 9600.0), _ox(level, 13300.0)]:
 		var far: float = 0.0
 		for gi in range(level.GROUND.size()):
 			if float(level.GROUND[gi][0]) > edge:
@@ -4852,7 +4884,7 @@ func _level49_checks() -> void:
 	_check(player.hearts == h0, "level 49: hurt on the vines")
 	await _shot("189_level49_vine")
 	player.drop_rope()
-	_place(player, Vector2(16080.0, level.GY - 5))
+	_place(player, Vector2(_ox(level, 16080.0), level.GY - 5))
 	await _wait(0.3)
 	await _hop_right(player)
 	await _wait(0.3)
@@ -4875,7 +4907,7 @@ func _level50_checks() -> void:
 	await _shot("191_level50_start")
 	_new_level_basics(level, 50, "well")
 	_walls_jumpable(level, 50)
-	_check(level._chasers.size() == 1 and str(level._chasers[0].kind) == "boar" and level._chasers[0].state == "parked", "level 50: the parked boar missing")
+	_check(level._chasers.size() - level.ext_added.get("CHASERS", 0) == 1 and str(level._chasers[0].kind) == "boar" and level._chasers[0].state == "parked", "level 50: the parked boar missing")
 	for i in range(level.GROUND.size() - 1):
 		var a: float = float(level.GROUND[i][1])
 		var b: float = float(level.GROUND[i + 1][0])
@@ -4913,7 +4945,7 @@ func _level50_checks() -> void:
 		_check(not fell[0] and player.global_position.x > far and player.is_on_floor(), "level 50: the vines over the ravine at %d did not carry Naghi across" % int(edge))
 	player.hurt.disconnect(cb)
 	player.drop_rope()
-	_place(player, Vector2(16380.0, level.GY - 5))
+	_place(player, Vector2(_ox(level, 16380.0), level.GY - 5))
 	await _wait(0.3)
 	_check(ch.state == "done", "level 50: the boar did not give up at the gorge's end")
 	await _hop_right(player)
@@ -4937,7 +4969,7 @@ func _level51_checks() -> void:
 	await _shot("194_level51_start")
 	_new_level_basics(level, 51, "well")
 	_walls_jumpable(level, 51)
-	_check(level.LEVEL_END <= 19300.0 and level.BOSS.size() == 2 and level.BOSS[0] > level.CHECKPOINTS[level.CHECKPOINTS.size() - 1], "level 51: boss yard missing or before the last checkpoint")
+	_check(level.LEVEL_END - level.ext_len <= 19300.0 and level.BOSS.size() == 2 and level.BOSS[0] > level.CHECKPOINTS[level.CHECKPOINTS.size() - 1], "level 51: boss yard missing or before the last checkpoint")
 	for i in range(level.GROUND.size() - 1):
 		var a: float = float(level.GROUND[i][1])
 		var b: float = float(level.GROUND[i + 1][0])
@@ -4946,7 +4978,7 @@ func _level51_checks() -> void:
 			continue
 		var rp: Dictionary = level.rope_after(a - 10.0)
 		_check(not rp.is_empty() and float(rp.pivot.x) < b, "level 51: the ravine at %d has no vine" % int(a))
-	_place(player, Vector2(14780.0, level.GY - 5))
+	_place(player, Vector2(_ox(level, 14780.0), level.GY - 5))
 	player.invuln = 5.0
 	await _wait(0.3)
 	await _hop_right(player)
