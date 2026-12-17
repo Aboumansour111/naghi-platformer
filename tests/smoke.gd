@@ -2982,6 +2982,7 @@ func _level6_checks() -> void:
 		return
 	_stretch_checks(level, 6, 16500.0)
 	var player: CharacterBody2D = level.player
+	_check(level.NIGHT and player.has_node("NightLight") and level.look.get("night", false), "night: no soft light around Naghi")
 	await _shot("20_level6_start")
 	var rocks := get_tree().get_nodes_in_group("rocks")
 	_check(rocks.size() == level.ROCKS.size(), "rocks missing")

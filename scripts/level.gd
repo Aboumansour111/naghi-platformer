@@ -112,6 +112,7 @@ const TUNNEL_CEIL := 170.0
 var TIMED: Array = []
 ## night tint for the whole world (level 6)
 var NIGHT := false
+const NIGHT_TINT := Color(0.7, 0.76, 1.0)   # v0.13.1: moonlit blue, readable
 const WorldLook = preload("res://scripts/world_look.gd")
 var look: Dictionary = {}   # what scripts/world_look.gd added (tests read it)
 ## light boss: [arena_min, arena_max]. A gate right of the arena stays shut until it gives up.
@@ -747,7 +748,7 @@ func _ready() -> void:
 		_world.add_child(ram)
 	if NIGHT:
 		var cm := CanvasModulate.new()
-		cm.color = Color(0.5, 0.56, 0.82)
+		cm.color = NIGHT_TINT   # v0.13.1: ~35% brighter moonlight (was 0.5, 0.56, 0.82)
 		add_child(cm)
 
 	for ge in GEESE:

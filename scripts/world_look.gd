@@ -63,7 +63,30 @@ static func apply(level: Node) -> Dictionary:
 	_tint_vignette(level, lk)
 	made.coins = _coin_glow(level)
 	made.decor = _ground_decor(level, lk, wi)
+	if level.NIGHT:
+		made.night = _night_lights(level)
 	return made
+
+
+## v0.13.1 night levels: a soft moonlit light around Naghi and brighter coin halos (looks only).
+static func _night_lights(level: Node) -> bool:
+	for spr in level._coin_sprs:
+		var h: Node = spr.get_node_or_null("Halo") if spr != null else null
+		if h:
+			h.scale = Vector2(2.0, 2.0)
+			h.modulate = Color(1, 1, 1, 0.6)
+	var pl: Node = level.get("player")
+	if pl == null:
+		return false
+	var l := PointLight2D.new()
+	l.name = "NightLight"
+	l.texture = Effects.glow_texture(Color(1, 1, 1), 128)
+	l.texture_scale = 5.0
+	l.energy = 0.5
+	l.color = Color(1.0, 0.94, 0.82)
+	l.position = Vector2(0, -80)
+	pl.add_child(l)
+	return true
 
 
 ## A third, far-hazy copy of the mid backdrop between the far image and the mid hills (depth).
@@ -169,9 +192,10 @@ static func _tint_vignette(level: Node, lk: Dictionary) -> void:
 	var g := Gradient.new()   # softer: starts further out, ends a little stronger in the corners
 	var vc: Color = lk.vig
 	g.set_color(0, Color(vc, 0.0))
-	g.set_color(1, Color(vc, 0.34))
+	var k := 0.55 if level.NIGHT else 1.0   # v0.13.1: a softer vignette at night
+	g.set_color(1, Color(vc, 0.34 * k))
 	g.add_point(0.58, Color(vc, 0.0))
-	g.add_point(0.82, Color(vc, 0.12))
+	g.add_point(0.82, Color(vc, 0.12 * k))
 	gt.gradient = g
 
 
