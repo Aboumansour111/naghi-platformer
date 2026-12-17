@@ -1778,6 +1778,7 @@ func _add_coin(pos: Vector2, bonus := false) -> void:
 			hud.set_coins(coins)
 		_coin_chime()
 		Effects.burst(_fx, a.position, Color(1.0, 0.86, 0.3), 12, 220.0, 0.45, 0.7, 200.0)
+		_coin_popup(a.position)
 		var ci := _coin_sprs.find(spr)
 		if ci >= 0:
 			_coin_sprs[ci] = null  # keep indices aligned with _coin_x
@@ -1786,6 +1787,40 @@ func _add_coin(pos: Vector2, bonus := false) -> void:
 		t2.tween_property(spr, "position:y", -60.0, 0.25).set_ease(Tween.EASE_OUT)
 		t2.parallel().tween_property(spr, "modulate:a", 0.0, 0.25)
 		t2.tween_callback(a.queue_free))
+
+
+## v0.13.1 juice: a little gold «+۱» floats up from a taken coin, with a white sparkle (looks only)
+var _coin_ls: LabelSettings
+func _coin_popup(pos: Vector2) -> void:
+	if _fx == null:
+		return
+	if _coin_ls == null:
+		_coin_ls = LabelSettings.new()
+		_coin_ls.font_size = 34
+		_coin_ls.font_color = Color(1.0, 0.88, 0.35)
+		_coin_ls.outline_size = 8
+		_coin_ls.outline_color = Color(0.35, 0.18, 0.02)
+	var l := Label.new()
+	l.text = "+" + Game.fa(1)
+	l.label_settings = _coin_ls
+	l.position = pos + Vector2(-16, -70)
+	_fx.add_child(l)
+	var sp := Sprite2D.new()
+	sp.texture = Effects.glow_texture(Color(1, 1, 0.9), 64)
+	sp.position = pos
+	sp.scale = Vector2(0.2, 0.2)
+	var mt := CanvasItemMaterial.new()
+	mt.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	sp.material = mt
+	_fx.add_child(sp)
+	var t := l.create_tween()
+	t.tween_property(l, "position:y", l.position.y - 55.0, 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	t.parallel().tween_property(l, "modulate:a", 0.0, 0.6).set_delay(0.25)
+	t.tween_callback(l.queue_free)
+	var t2 := sp.create_tween()
+	t2.tween_property(sp, "scale", Vector2(1.6, 1.6), 0.22).set_ease(Tween.EASE_OUT)
+	t2.parallel().tween_property(sp, "modulate:a", 0.0, 0.25)
+	t2.tween_callback(sp.queue_free)
 
 
 # ------------------------------------------------------------------ bonus bricks / secrets / mud

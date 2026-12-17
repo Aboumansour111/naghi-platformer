@@ -142,6 +142,7 @@ var camera: Camera2D
 var dust: CPUParticles2D
 var shadow: Polygon2D
 var glow: Sprite2D
+var _hit_flash_ms := 0
 
 
 ## v0.1.3c anti-snag: (1) head bumps a ceiling corner while jumping -> slide around it,
@@ -810,6 +811,9 @@ func _update_flash() -> void:
 	else:
 		sprite.modulate = Color.WHITE
 		glow.visible = false
+	if Time.get_ticks_msec() < _hit_flash_ms:
+		sprite.visible = true
+		sprite.modulate = Color(1.0, 0.42, 0.4)
 
 
 func is_invincible() -> bool:
@@ -837,6 +841,7 @@ func take_hit(from_x: float) -> void:
 	Game.buzz(120)
 	if level:
 		level.shake(10.0)
+	_hit_flash_ms = Time.get_ticks_msec() + 160   # v0.13.1: a short red flash on the hit
 	invuln = 1.6
 	_hurt_lock = 0.45
 	velocity = Vector2(signf(global_position.x - from_x) * 420.0, -620.0)
