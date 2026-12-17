@@ -3612,6 +3612,7 @@ func _bot_playthrough(n: int) -> void:
 	var level := get_tree().current_scene
 	var player: CharacterBody2D = level.player
 	_remix_checks(level, n)
+	_look_checks(level, n)
 	Engine.time_scale = 4.0
 	# deterministic pit-jump check: run up to each pit edge and jump late
 	for i in range(level.GROUND.size() - 1):
@@ -3979,6 +3980,15 @@ func _ox(level: Node, x: float) -> float:
 
 ## v0.12 remix: every level is 1.6-2x its old length; inside the added stretch checkpoints stay
 ## 1500-3500 px apart, each on solid ground, and the goal is still past the last one.
+## v0.13 graphics pass: decoration only (no collision), every level gets its world's look.
+func _look_checks(level: Node, n: int) -> void:
+	var lk: Dictionary = level.look
+	_check(not lk.is_empty() and int(lk.world) == Game.world_of_id(n), "look %d: world look not applied" % n)
+	_check(bool(lk.grade) != bool(level.NIGHT), "look %d: colour grade %s with night %s" % [n, lk.grade, level.NIGHT])
+	_check(int(lk.coins) >= 20 and int(lk.decor) >= 10, "look %d: coin glow %d / ground decor %d" % [n, lk.coins, lk.decor])
+	_check(str(lk.fx) != "" , "look %d: no particles" % n)
+
+
 func _remix_checks(level: Node, n: int) -> void:
 	var old_len: float = level.LEVEL_END - level.ext_len
 	var k: float = level.LEVEL_END / old_len

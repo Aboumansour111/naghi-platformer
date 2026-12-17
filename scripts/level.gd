@@ -112,6 +112,8 @@ const TUNNEL_CEIL := 170.0
 var TIMED: Array = []
 ## night tint for the whole world (level 6)
 var NIGHT := false
+const WorldLook = preload("res://scripts/world_look.gd")
+var look: Dictionary = {}   # what scripts/world_look.gd added (tests read it)
 ## light boss: [arena_min, arena_max]. A gate right of the arena stays shut until it gives up.
 var BOSS: Array = []
 var boss: Node = null
@@ -771,6 +773,7 @@ func _ready() -> void:
 	_world.add_child(_fx)
 
 	_add_vignette()
+	look = WorldLook.apply(self)   # v0.13: per-world grade, haze, particles, coin glow, ground edges
 	hud = HudScript.new()
 	hud.level = self
 	add_child(hud)
