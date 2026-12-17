@@ -56,6 +56,12 @@ const HEAD := {
 }
 ## head tilt (radians, facing right) of the leaning poses, so a hat follows the skull
 const TILT := {"fall": -0.35, "hurt": -0.3, "jump": 0.05, "run6": 0.08, "run2": 0.06}
+## v0.13.2: the recolour skips only the head (an ellipse around the face + the hair above it), not a
+## horizontal band, so an arm raised above the head (jump, victory, fall) is recoloured with the rest.
+## Half-width of that ellipse per pose (the tilted heads are wider); default 23 px of the 170x200 sprite.
+const HEAD_RX := {"hurt": 26.0, "fall": 25.0}
+## where the trousers start in each pose: [y at the sprite centre, slope] in sprite px (default 124, flat)
+const LEGS := {"jump": Vector2(131, 0), "fall": Vector2(131, -0.75)}
 
 const SHADER := """
 shader_type canvas_item;
@@ -63,8 +69,9 @@ uniform int mode = 0;
 uniform vec4 col : source_color = vec4(1.0);
 uniform vec4 col2 : source_color = vec4(1.0);
 uniform vec4 tie : source_color = vec4(1.0);
-uniform float cut = 0.3;    // UV.y below the head (no recolouring of hair / face above it)
-uniform float legs = 0.62;  // UV.y where the trousers start
+uniform vec2 head = vec2(85.0, 40.0);   // v0.13.2: face centre, sprite px (the head is never recoloured)
+uniform vec2 head_r = vec2(23.0, 22.0); // its half-size
+uniform vec2 legs = vec2(124.0, 0.0);   // trousers below y = legs.x + legs.y * (x - 85), sprite px
 varying vec4 vcol;          // v0.13.1: the modulate only (fragment COLOR already holds the texture)
 void vertex() {
 	vcol = COLOR;
@@ -79,25 +86,29 @@ vec3 hsv(vec3 c) {
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
 	vec3 h = hsv(c.rgb);
-	if (mode == 1 && (h.x < 0.035 || h.x > 0.955) && h.y > 0.55 && h.z > 0.08 && UV.y > cut) {
+	vec2 px = UV / TEXTURE_PIXEL_SIZE;
+	vec2 d = (px - head) / head_r;
+	bool body = dot(d, d) > 1.0 && !(d.y < -0.36 && abs(d.x) < 1.15);   // outside the face and the hair
+	bool low = px.y > legs.x + legs.y * (px.x - 85.0);
+	if (mode == 1 && (h.x < 0.035 || h.x > 0.955) && h.y > 0.55 && h.z > 0.08 && body) {
 		c.rgb = clamp(col.rgb * (h.z / 0.6), 0.0, 1.0);
-	} else if (mode == 2 && UV.y > cut) {
+	} else if (mode == 2 && body) {
 		float l = dot(c.rgb, vec3(0.3, 0.59, 0.11));
 		if (h.x > 0.1 && h.x < 0.19 && h.y > 0.5 && h.z > 0.5) {
 			c.rgb = tie.rgb * clamp(h.z, 0.6, 1.0);
 		} else if (l < 0.33 && c.b >= c.r - 0.03) {
-			vec3 t = UV.y > legs ? col2.rgb : col.rgb;
+			vec3 t = low ? col2.rgb : col.rgb;
 			c.rgb = clamp(t * clamp(l / 0.16, 0.45, 1.45), 0.0, 1.0);
 		}
 	}
-	else if (mode == 3 && UV.y > cut) {   // v0.13.1 puffer jacket: zipped over the shirt + tie, quilted
+	else if (mode == 3 && body) {   // v0.13.1 puffer jacket: zipped over the shirt + tie, quilted
 		float l = dot(c.rgb, vec3(0.3, 0.59, 0.11));
 		bool tiepx = h.x > 0.1 && h.x < 0.19 && h.y > 0.5 && h.z > 0.5;
-		bool shirt = UV.y < legs && h.y < 0.35 && h.z > 0.55;
-		if (UV.y < legs && (tiepx || shirt)) {
+		bool shirt = !low && h.y < 0.35 && h.z > 0.55;
+		if (!low && (tiepx || shirt)) {
 			c.rgb = col.rgb * 1.08;
 		} else if (l < 0.33 && c.b >= c.r - 0.03) {
-			if (UV.y > legs) {
+			if (low) {
 				c.rgb = clamp(col2.rgb * clamp(l / 0.16, 0.45, 1.45), 0.0, 1.0);
 			} else {
 				float q = 0.8 + 0.2 * smoothstep(0.0, 0.5, abs(fract(UV.y * 22.0) - 0.5));
@@ -190,7 +201,15 @@ class HatOverlay extends Node2D:
 		rotation = float(TILT.get(key, 0.0)) * f
 		var m := spr.material as ShaderMaterial
 		if m != null:   # keep the hair and the face out of the recolour, whatever the pose
-			m.set_shader_parameter("cut", clampf((a.y + 200.0 + 46.0) / 200.0, 0.0, 1.0))
+			m.set_shader_parameter("head", head_centre(key, a))
+			m.set_shader_parameter("head_r", Vector2(float(HEAD_RX.get(key, 23.0)), 22.0))
+			m.set_shader_parameter("legs", LEGS.get(key, Vector2(124, 0)))
+
+	## centre of the face in sprite px (texture space, facing right): 20 px below the top of the hair,
+	## turned with the head
+	static func head_centre(key: String, a: Vector2) -> Vector2:
+		var t := float(TILT.get(key, 0.0))
+		return Vector2(85.0 + a.x - sin(t) * 20.0, 200.0 + a.y + cos(t) * 20.0)
 
 	## v0.13.1 hats, painted style: dark outline, base, shade on the back, highlight on the front.
 	## Local space: y = 0 at the top of the hair, +x = the way Naghi faces; eyes at y ~ +17, so every

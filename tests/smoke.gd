@@ -4474,7 +4474,11 @@ func _hat_gallery() -> void:
 		Game.owned[id] = 1
 	var rows := [["kapshan", ""], ["classic", "hat_beanie"], ["suit", "hat_beanie"], ["classic", "hat_namad"], ["classic", "hat_kasket"], ["classic", "hat_araghchin"], ["classic", "hat_cap"], ["classic", "hat_straw"], ["classic", "hat_crown"], ["spacesuit", ""]]
 	var poses := [["idle", 0, false], ["run", 2, false], ["run", 5, false], ["jump", 0, false], ["fall", 0, false], ["idle", 0, true], ["run", 2, true], ["jump", 0, true], ["hurt", 0, true]]
-	for page in 2:
+	# v0.13.2 page 3: recoloured outfits, bigger, in the poses with an arm over the head (whole garment recoloured)
+	var rows3 := [["kapshan_blue", ""], ["everyday", "hat_kasket"], ["suit_white", "hat_straw"], ["green", "hat_cap"]]
+	var poses3 := [["jump", 0, false], ["jump", 0, true], ["fall", 0, false], ["fall", 0, true], ["hurt", 0, false], ["victory", 0, false], ["run", 5, true], ["idle", 0, false]]
+	for page in 3:
+		var big := page == 2
 		var cl := CanvasLayer.new()
 		cl.layer = 120
 		get_tree().root.add_child(cl)
@@ -4482,25 +4486,26 @@ func _hat_gallery() -> void:
 		bg.color = Color(0.55, 0.68, 0.8)
 		bg.size = Vector2(1280, 720)
 		cl.add_child(bg)
-		for r in 5:
-			var row: Array = rows[page * 5 + r]
+		for r in (4 if big else 5):
+			var row: Array = rows3[r] if big else rows[page * 5 + r]
 			Game.hat = row[1]
-			for c in poses.size():
+			var pz: Array = poses3 if big else poses
+			for c in pz.size():
 				var spr := AnimatedSprite2D.new()
 				var pre := O.prefix_of(row[0])
 				var fr := SpriteFrames.new()
-				var anim: String = poses[c][0]
+				var anim: String = pz[c][0]
 				fr.add_animation(anim)
 				var names: Array = ["run1", "run2", "run3", "run4", "run5", "run6", "run7", "run8"] if anim == "run" else [anim]
 				for nm in names:
 					fr.add_frame(anim, load("res://assets/sprites/hero_%s%s.png" % [pre, nm]))
 				spr.sprite_frames = fr
 				spr.animation = anim
-				spr.frame = poses[c][1]
-				spr.flip_h = poses[c][2]
+				spr.frame = pz[c][1]
+				spr.flip_h = pz[c][2]
 				spr.offset = Vector2(0, -100)
-				spr.scale = Vector2(0.62, 0.62)
-				spr.position = Vector2(70 + c * 138, 138 + r * 142)
+				spr.scale = Vector2(0.82, 0.82) if big else Vector2(0.62, 0.62)
+				spr.position = Vector2(85 + c * 158, 172 + r * 178) if big else Vector2(70 + c * 138, 138 + r * 142)
 				cl.add_child(spr)
 				O.dress(spr, row[0])
 		await _wait(0.2)
