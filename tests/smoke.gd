@@ -4469,6 +4469,9 @@ func _wardrobe_checks(menu: Node) -> void:
 func _hat_gallery() -> void:
 	const O = preload("res://scripts/outfits.gd")
 	var keep := Game.hat
+	var keep_owned: Dictionary = Game.owned.duplicate(true)
+	for id in O.ITEMS:
+		Game.owned[id] = 1
 	var rows := [["kapshan", ""], ["classic", "hat_beanie"], ["suit", "hat_beanie"], ["classic", "hat_namad"], ["classic", "hat_kasket"], ["classic", "hat_araghchin"], ["classic", "hat_cap"], ["classic", "hat_straw"], ["classic", "hat_crown"], ["spacesuit", ""]]
 	var poses := [["idle", 0, false], ["run", 2, false], ["run", 5, false], ["jump", 0, false], ["fall", 0, false], ["idle", 0, true], ["run", 2, true], ["jump", 0, true], ["hurt", 0, true]]
 	for page in 2:
@@ -4504,6 +4507,7 @@ func _hat_gallery() -> void:
 		await _shot("01i_hat_gallery_%d" % (page + 1))
 		cl.queue_free()
 	Game.hat = keep
+	Game.owned = keep_owned
 
 
 ## v0.13 wardrobe in levels: world defaults, a recoloured outfit and a hat are drawn.

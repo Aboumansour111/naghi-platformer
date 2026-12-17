@@ -65,6 +65,10 @@ uniform vec4 col2 : source_color = vec4(1.0);
 uniform vec4 tie : source_color = vec4(1.0);
 uniform float cut = 0.3;    // UV.y below the head (no recolouring of hair / face above it)
 uniform float legs = 0.62;  // UV.y where the trousers start
+varying vec4 vcol;          // v0.13.1: the modulate only (fragment COLOR already holds the texture)
+void vertex() {
+	vcol = COLOR;
+}
 vec3 hsv(vec3 c) {
 	vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
 	vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
@@ -101,7 +105,7 @@ void fragment() {
 			}
 		}
 	}
-	COLOR = c * COLOR;
+	COLOR = c * vcol;   // v0.13.1: was c * COLOR = texture twice, which darkened every recoloured outfit
 }
 """
 
@@ -197,13 +201,13 @@ class HatOverlay extends Node2D:
 				_beanie(Color(0.84, 0.17, 0.15))
 			"namad":   # rounded felt cylinder
 				var c := Color(0.6, 0.47, 0.33)
-				var pts := PackedVector2Array([Vector2(-20, 11), Vector2(-19, -12)])
-				pts.append_array(_arc(Vector2(0, -12), 19.0, 9.0, PI, TAU, 10))
+				var pts := PackedVector2Array([Vector2(-20, 11), Vector2(-19, -5)])
+				pts.append_array(_arc(Vector2(0, -5), 19.0, 9.0, PI, TAU, 10))
 				pts.append_array(PackedVector2Array([Vector2(20, 11)]))
 				_shape(pts, c)
-				_shade(PackedVector2Array([Vector2(-20, 11), Vector2(-19, -12), Vector2(-10, -19), Vector2(-12, 11)]), c.darkened(0.25))
+				_shade(PackedVector2Array([Vector2(-20, 11), Vector2(-19, -5), Vector2(-10, -12), Vector2(-12, 11)]), c.darkened(0.25))
 				draw_line(Vector2(-19, 6), Vector2(20, 6), c.darkened(0.35), 2.5)
-				draw_line(Vector2(8, -14), Vector2(10, 2), Color(1, 1, 1, 0.18), 3.0)
+				draw_line(Vector2(8, -8), Vector2(10, 3), Color(1, 1, 1, 0.18), 3.0)
 			"kasket":   # flat cap, peak to the front
 				var c := Color(0.42, 0.42, 0.46)
 				_shape(_ell_pts(Vector2(3, 6), 22.0, 13.0, PI, TAU, 14, Vector2(25, 10), Vector2(-21, 11)), c)
