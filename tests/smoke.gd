@@ -4506,7 +4506,11 @@ func _wardrobe_level_checks() -> void:
 
 ## Phase B: tickets, world gate, daily gift, ad cap, full version, save/load, old-save migration, screens.
 func _economy_checks(menu: Node) -> void:
-	var keep := [Game.tickets, Game.worlds_bought.duplicate(), Game.full_version, Game.gift_last, Game.ad_day, Game.ad_count, Game.open_ids.duplicate()]
+	var keep := [Game.tickets, Game.worlds_bought.duplicate(), Game.full_version, Game.gift_last, Game.ad_day, Game.ad_count, Game.open_ids.duplicate(), Game.achieved.duplicate(), Game.login_day]
+	# achievements give tickets of their own; mark them all done so only the economy is counted here
+	for aid in Game.ACHIEVEMENTS:
+		Game.achieved[aid] = true
+	Game.login_day = 0
 	_check(Game.unlock_all() == OS.is_debug_build(), "economy: UNLOCK_ALL must count only in a debug build")
 	Game.testing_gate = true
 	Game.tickets = 0
@@ -4598,6 +4602,8 @@ func _economy_checks(menu: Node) -> void:
 	Game.ad_day = keep[4]
 	Game.ad_count = keep[5]
 	Game.open_ids = keep[6]
+	Game.achieved = keep[7]
+	Game.login_day = keep[8]
 	Game._refresh_unlocked()
 
 
