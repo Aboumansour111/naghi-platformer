@@ -789,6 +789,8 @@ func _ready() -> void:
 	hud.set_hearts(player.hearts)
 	hud.set_coins(0)
 	hud.set_dash_visible(DASH)
+	if not Game.tutorial_seen and not Game.screenshot_mode:   # v0.13.1: first play ever: show the controls
+		hud.show_tutorial()
 	Game.play_music()
 	hud.show_toast(toast)
 

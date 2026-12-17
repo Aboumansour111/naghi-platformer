@@ -161,6 +161,64 @@ func _layout() -> void:
 	btn_dash.position = Vector2(s.x - 200, s.y - 400)   # above jump, clear of pause and shoot
 
 
+## v0.13.1 first-play hint: soft pulsing rings around the move and jump buttons with a word each.
+## Purely visual (ignores touches); fades after a few seconds or as soon as Naghi moves. Shown once.
+var tutorial: Control
+func show_tutorial() -> void:
+	Game.tutorial_seen = true
+	Game._save()
+	var s := get_viewport().get_visible_rect().size
+	tutorial = Control.new()
+	tutorial.name = "Tutorial"
+	Game.full(tutorial)
+	tutorial.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(tutorial)
+	var spots := [[Vector2(218, s.y - 96), 230.0, "برای راه رفتن"], [Vector2(s.x - 126, s.y - 120), 120.0, "برای پریدن"]]
+	for sp in spots:
+		var ring := Panel.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(1, 1, 1, 0.0)
+		sb.border_color = Color(1, 0.88, 0.4, 0.9)
+		sb.set_border_width_all(6)
+		sb.set_corner_radius_all(int(sp[1]))
+		ring.add_theme_stylebox_override("panel", sb)
+		var half := Vector2(float(sp[1]), 115.0)
+		ring.position = sp[0] - half
+		ring.size = half * 2.0
+		ring.pivot_offset = half
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tutorial.add_child(ring)
+		var t := ring.create_tween().set_loops(4)
+		t.tween_property(ring, "scale", Vector2(1.08, 1.08), 0.45).set_trans(Tween.TRANS_SINE)
+		t.tween_property(ring, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_SINE)
+		var l := Game.make_label(sp[2], 34, Color(1, 0.92, 0.6), 9)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.size = Vector2(320, 50)
+		l.position = sp[0] + Vector2(-160, -190)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tutorial.add_child(l)
+	tutorial.modulate.a = 0.0
+	var tw := tutorial.create_tween()
+	tw.tween_property(tutorial, "modulate:a", 1.0, 0.4)
+	tw.tween_interval(5.5)
+	tw.tween_callback(hide_tutorial)
+
+
+func hide_tutorial() -> void:
+	if tutorial == null or not is_instance_valid(tutorial) or tutorial.has_meta("going"):
+		return
+	tutorial.set_meta("going", true)
+	var tw := tutorial.create_tween()
+	tw.tween_property(tutorial, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(tutorial.queue_free)
+
+
+func _process(_d: float) -> void:
+	if tutorial != null and is_instance_valid(tutorial) and not tutorial.has_meta("going") and tutorial.modulate.a > 0.9:
+		if level != null and level.player != null and absf(level.player.velocity.x) > 50.0:
+			hide_tutorial()
+
+
 ## v0.8 shop: room for more than three hearts (the extra heart bought in the shop)
 func ensure_heart_slots(n: int) -> void:
 	while hearts_box.get_child_count() < n:

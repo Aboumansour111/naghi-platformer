@@ -611,10 +611,15 @@ func _finish_level(level: Node, player: CharacterBody2D, n: int) -> void:
 
 ## v0.11: level 1 has its own script now and is ~30% longer.
 func _level1_checks() -> void:
+	var keep_tut: bool = Game.tutorial_seen
+	Game.tutorial_seen = false
 	var level = await _load_level(1)
 	if level == null:
 		return
 	_stretch_checks(level, 1, 15000.0)
+	if not Game.screenshot_mode:   # v0.13.1 first-play controls hint: shown once, then remembered
+		_check(level.hud.tutorial != null and Game.tutorial_seen, "tutorial: first-play hint not shown")
+	Game.tutorial_seen = keep_tut
 
 
 func _load_level(n: int) -> Node:

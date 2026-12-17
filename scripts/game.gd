@@ -66,6 +66,7 @@ const SHOP_ITEMS := {
 const Outfits = preload("res://scripts/outfits.gd")
 const STAR_MAX := 153            # 51 levels x 3 stars
 var hat := ""                    # worn hat id ("" = none)
+var tutorial_seen := false       # v0.13.1: the first-play controls hint was shown once
 ## ~12 achievements: each gives tickets and/or an outfit (scripts/outfits.gd "ach" unlocks)
 const ACHIEVEMENTS := {
 	"first_clear": {"name": "اولین قدم", "desc": "اولین مرحله را تمام کن.", "tickets": 1},
@@ -840,6 +841,7 @@ func _load_wallet(cfg: ConfigFile) -> void:
 	owned = o if o is Dictionary else {}
 	outfit = str(cfg.get_value("shop", "outfit", ""))
 	hat = str(cfg.get_value("shop", "hat", ""))
+	tutorial_seen = bool(cfg.get_value("progress", "tutorial_seen", false))
 	var a = cfg.get_value("rewards", "achieved", [])
 	achieved = {}
 	if a is Array:
@@ -979,6 +981,7 @@ func _save() -> void:
 	cfg.set_value("shop", "owned", owned)
 	cfg.set_value("shop", "outfit", outfit)
 	cfg.set_value("shop", "hat", hat)
+	cfg.set_value("progress", "tutorial_seen", tutorial_seen)
 	cfg.set_value("rewards", "achieved", achieved.keys())
 	cfg.set_value("daily", "last", daily_last)
 	cfg.set_value("daily", "streak", daily_streak)
