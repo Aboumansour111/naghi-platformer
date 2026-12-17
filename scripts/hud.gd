@@ -411,9 +411,7 @@ func show_victory(coins: int, total: int, time_s: float, stars: int, record := f
 	var tl := Game.make_label("زمان: %s  ·  استاندارد: %s%s" % [Game.fa_time(time_s), Game.fa_time(par), "  ·  ستاره!" if bits & Game.STAR_FAST else ""], 32, Color(1, 0.97, 0.88), 9)
 	tl.name = "StarGoals"
 	box.add_child(tl)
-	var best := Game.best_text(Game.current_level)
-	if record:
-		best = "رکورد تازه! " + best
+	var best := Game.best_text(Game.current_level)   # v0.13.2: «رکورد تازه!» is now the badge on the panel
 	var best_l := Game.make_label(best, 26, Color(0.75, 1.0, 0.6) if record else Color(1, 0.92, 0.75), 7)
 	best_l.name = "BestLabel"
 	box.add_child(best_l)
@@ -446,6 +444,10 @@ func show_victory(coins: int, total: int, time_s: float, stars: int, record := f
 	var menu := Game.make_button("منوی اصلی", Vector2(250, 90))
 	menu.pressed.connect(Game.goto_menu)
 	row.add_child(menu)
+	o.name = "VictoryOverlay"
+	var badge: Node2D = null
+	if record:
+		badge = _record_badge(panel)
 	var tw := o.create_tween()
 	tw.tween_property(o, "modulate:a", 1.0, 0.35)
 	for i in stars:
@@ -455,6 +457,113 @@ func show_victory(coins: int, total: int, time_s: float, stars: int, record := f
 			s.scale = Vector2(1.6, 1.6)
 			Game.play_sfx("coin", 0.0, -2.0))
 		tw.tween_property(s, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if badge != null:   # the badge pops in after the stars, then breathes gently
+		tw.tween_callback(func():
+			badge.visible = true
+			Game.play_sfx("powerup", 0.0, -4.0))
+		tw.tween_property(badge, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_callback(func():
+			var p := badge.create_tween().set_loops()
+			p.tween_property(badge, "scale", Vector2(1.07, 1.07), 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			p.tween_property(badge, "scale", Vector2.ONE, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT))
+
+
+## v0.13.2 festive «رکورد تازه!» badge on the corner of the victory panel: a gold burst with slowly
+## turning rays, a red ribbon with the words, and gold sparkles drifting up from it.
+func _record_badge(panel: Control) -> Node2D:
+	var b := Node2D.new()
+	b.name = "RecordBadge"
+	b.position = Vector2(panel.custom_minimum_size.x - 40, 50)
+	b.rotation = 0.16
+	b.scale = Vector2(0.2, 0.2)
+	b.visible = false
+	panel.add_child(b)
+	var sparks := CPUParticles2D.new()   # gold sparkles behind the burst
+	sparks.name = "Sparkles"
+	sparks.texture = load("res://assets/ui/star.png")
+	sparks.amount = 22
+	sparks.lifetime = 1.6
+	sparks.preprocess = 1.6
+	sparks.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	sparks.emission_sphere_radius = 70.0
+	sparks.direction = Vector2(0, -1)
+	sparks.spread = 70.0
+	sparks.gravity = Vector2(0, -30)
+	sparks.initial_velocity_min = 20.0
+	sparks.initial_velocity_max = 60.0
+	sparks.angular_velocity_min = -120.0
+	sparks.angular_velocity_max = 120.0
+	sparks.scale_amount_min = 0.08
+	sparks.scale_amount_max = 0.17
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.15, 1.0])
+	ramp.colors = PackedColorArray([Color(1, 0.92, 0.45, 0.0), Color(1, 0.88, 0.35, 1.0), Color(1, 0.75, 0.2, 0.0)])
+	sparks.color_ramp = ramp
+	b.add_child(sparks)
+	var rays := RecordRays.new()
+	rays.name = "Rays"
+	b.add_child(rays)
+	var spin := rays.create_tween().set_loops()
+	spin.tween_property(rays, "rotation", TAU / 12.0, 3.0).from(0.0)
+	var face := RecordFace.new()
+	b.add_child(face)
+	var l := Label.new()
+	l.name = "RecordText"
+	l.text = "رکورد تازه!"
+	l.add_theme_font_override("font", TOAST_FONT)
+	l.add_theme_font_size_override("font_size", 34)
+	l.add_theme_color_override("font_color", Color(1, 0.97, 0.85))
+	l.add_theme_color_override("font_outline_color", Color(0.4, 0.05, 0.03))
+	l.add_theme_constant_override("outline_size", 9)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.size = Vector2(200, 56)
+	l.position = Vector2(-100, 4)
+	b.add_child(l)
+	return b
+
+
+## the gold burst: 12 soft rays (turned slowly by a tween) around a star-edged medal
+class RecordRays extends Node2D:
+	func _draw() -> void:
+		for i in 12:
+			var a := TAU * i / 12.0
+			var p := PackedVector2Array([Vector2.ZERO, Vector2(cos(a - 0.11), sin(a - 0.11)) * 118.0, Vector2(cos(a + 0.11), sin(a + 0.11)) * 118.0])
+			draw_colored_polygon(p, Color(1, 0.9, 0.45, 0.33))
+
+
+## the medal and the ribbon (static)
+class RecordFace extends Node2D:
+	func _draw() -> void:
+		var burst := PackedVector2Array()
+		for i in 32:
+			var a := TAU * i / 32.0
+			burst.append(Vector2(cos(a), sin(a)) * (74.0 if i % 2 == 0 else 62.0))
+		var outl := PackedVector2Array()
+		for p in burst:
+			outl.append(p * 1.06)
+		draw_colored_polygon(outl, Color(0.55, 0.3, 0.02))
+		draw_colored_polygon(burst, Color(1.0, 0.76, 0.12))
+		draw_circle(Vector2.ZERO, 54.0, Color(1.0, 0.86, 0.3))
+		draw_arc(Vector2.ZERO, 54.0, 0.0, TAU, 40, Color(0.75, 0.48, 0.05), 3.0)
+		draw_arc(Vector2(0, 2), 44.0, PI * 1.1, PI * 1.9, 16, Color(1, 1, 0.9, 0.7), 4.0)   # shine
+		var st := PackedVector2Array()   # a star on the medal, above the ribbon
+		for i in 10:
+			var a := -PI / 2 + PI * i / 5.0
+			st.append(Vector2(0, -24) + Vector2(cos(a), sin(a)) * (20.0 if i % 2 == 0 else 8.5))
+		draw_colored_polygon(st, Color(1, 0.98, 0.8))
+		# ribbon across the medal with notched tails
+		var red := Color(0.86, 0.13, 0.12)
+		var dark := Color(0.55, 0.06, 0.05)
+		for sgn in [-1.0, 1.0]:
+			var x0: float = sgn * 92.0
+			var tail := PackedVector2Array([Vector2(x0, 12), Vector2(x0 + sgn * 40.0, 12), Vector2(x0 + sgn * 26.0, 34), Vector2(x0 + sgn * 40.0, 56), Vector2(x0, 56)])
+			draw_colored_polygon(tail, dark)
+		var band := PackedVector2Array([Vector2(-100, 4), Vector2(100, 4), Vector2(104, 60), Vector2(-104, 60)])
+		var band_o := PackedVector2Array([Vector2(-103, 1), Vector2(103, 1), Vector2(107, 63), Vector2(-107, 63)])
+		draw_colored_polygon(band_o, Color(0.35, 0.03, 0.02))
+		draw_colored_polygon(band, red)
+		draw_rect(Rect2(-98, 7, 196, 8), Color(1, 0.45, 0.4, 0.55))
 
 
 var _game_over: Control

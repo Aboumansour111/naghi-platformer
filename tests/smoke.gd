@@ -297,6 +297,18 @@ func _run() -> void:
 		_check(Game.unlocked >= 2, "level 2 not unlocked")
 		_check(Game.best.has(1) and level.hud.find_child("BestLabel", true, false) != null, "best result not saved/shown")
 		print("BEST L1 ", Game.best_text(1))
+		# v0.13.2 the festive «رکورد تازه!» badge: only on a new record
+		_check(level.hud.find_child("RecordBadge", true, false) == null or bool(Game.last_result.get("record", false)), "record badge without a record")
+		var vo: Node = level.hud.find_child("VictoryOverlay", true, false)
+		_check(vo != null, "victory overlay not named")
+		if vo:
+			vo.free()
+		level.hud.show_victory(13, 185, 7.0, 3, true, 0)
+		await _wait(2.6)
+		var rb: Node = level.hud.find_child("RecordBadge", true, false)
+		_check(rb != null and rb.visible and str((rb.get_node("RecordText") as Label).text) == "رکورد تازه!", "record badge missing on a new record")
+		_check(rb != null and (rb.get_node("Sparkles") as CPUParticles2D).emitting, "record badge has no sparkles")
+		await _shot("05b_victory_record")
 		# stomp combo: two geese in a row without landing pays bonus coins
 		var c_before: int = level.coins
 		var b_before: int = level.bonus_coins
