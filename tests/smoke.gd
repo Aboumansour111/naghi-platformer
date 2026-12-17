@@ -4175,13 +4175,15 @@ func _shop_checks() -> void:
 	Game.record_result(22, 55, 99.0, 1)
 	_check(Game.wallet == 55, "shop: a better replay should add only 15 (wallet %d)" % Game.wallet)
 	_check(Game.buy("no_such_item") == "unknown", "shop: unknown item sold")
-	for id in Game.SHOP_ITEMS:
+	var keep_tickets: int = Game.tickets
+	for id in Game.SHOP_ITEMS:   # v0.13: tickets, never coins
 		var it: Dictionary = Game.SHOP_ITEMS[id]
 		Game.owned.erase(id)
-		Game.wallet = int(it.price) - 1
-		_check(Game.buy(id) == "coins" and Game.wallet == int(it.price) - 1 and int(Game.owned.get(id, 0)) == 0, "shop: %s sold without enough coins" % id)
-		Game.wallet = int(it.price) + 7
-		_check(Game.buy(id) == "" and Game.wallet == 7 and int(Game.owned.get(id, 0)) == 1, "shop: buying %s did not take its price" % id)
+		Game.wallet = 9999
+		Game.tickets = int(it.price) - 1
+		_check(Game.buy(id) == "tickets" and Game.wallet == 9999 and int(Game.owned.get(id, 0)) == 0, "shop: %s sold for coins / without tickets" % id)
+		Game.tickets = int(it.price) + 2
+		_check(Game.buy(id) == "" and Game.tickets == 2 and Game.wallet == 9999 and int(Game.owned.get(id, 0)) == 1, "shop: buying %s did not take its tickets" % id)
 		if it.kind == "outfit":
 			Game.wallet = 9999
 			_check(Game.buy(id) == "owned" and Game.wallet == 9999, "shop: outfit %s bought twice" % id)
@@ -4205,21 +4207,180 @@ func _shop_checks() -> void:
 		var sp: Node = menu.find_child("ShopPanel", true, false)
 		_check(sp != null, "shop: screen did not open")
 		if sp:
-			Game.wallet = 0
+			Game.tickets = 0
+			Game.wallet = 9999
 			sp.refresh()
 			for id in Game.SHOP_ITEMS:
 				if Game.SHOP_ITEMS[id].kind == "consumable":
-					_check(sp.try_buy(id) == "coins", "shop screen: bought %s with 0 coins" % id)
+					_check(sp.try_buy(id) == "tickets", "shop screen: bought %s with 0 tickets" % id)
+			_check(sp.find_child("Pack_tickets_5", true, false) != null and sp.find_child("Pack_tickets_40", true, false) != null, "shop: ticket packs missing")
+			var ap: Node = sp.open_achievements()
+			await get_tree().process_frame
+			_check(ap.find_child("Ach_world1", true, false) != null, "shop: achievements screen rows missing")
+			await _shot("01j_achievements")
+			ap.queue_free()
+			Game.tickets = keep_tickets
 			await get_tree().process_frame
 			await _shot("01e_shop")
 			menu.find_child("ShopClose", true, false).pressed.emit()
 			await _wait(0.2)
 	await _economy_checks(menu)
 	await _wardrobe_checks(menu)
+	_rewards_checks()
 	Game.best = keep_best
 	Game.wallet = keep_wallet
 	Game.owned = keep_owned
 	Game.outfit = keep_outfit
+	Game._save()
+
+
+## v0.13 rewards: stars per goal, milestones, login streak (+ old-save compat), achievements, ad caps,
+## ad outfits, day-7 double, revive, interstitial rules, ticket packs, full version bonus.
+func _rewards_checks() -> void:
+	var keep := [Game.tickets, Game.best.duplicate(true), Game.owned.duplicate(true), Game.achieved.duplicate(), Game.gift_last,
+		Game.login_day, Game.ad_day, Game.ad_count, Game.ad_total_day, Game.ad_total, Game.ad_items.duplicate(), Game.day7_doubled,
+		Game.full_version, Game.sessions, Game.completions, Game.last_interstitial, Game.last_event, Game.souvenirs.duplicate(), Game.current_level]
+	# stars: each goal kept on its own
+	Game.best = {}
+	Game.record_result(3, 50, 300.0, 1, Game.STAR_FINISH)
+	_check(int(Game.best[3].stars) == 1, "stars: finish only should be 1")
+	Game.record_result(3, 90, 400.0, 2, Game.STAR_FINISH | Game.STAR_COINS)
+	Game.record_result(3, 40, 80.0, 2, Game.STAR_FINISH | Game.STAR_FAST)
+	_check(int(Game.best[3].stars) == 3 and Game.total_stars() == 3, "stars: coins run + fast run should add up to 3 (%s)" % str(Game.best[3]))
+	_check(Game.milestones_between(24, 25) == [25] and Game.milestones_between(25, 49).is_empty() and Game.milestones_between(0, 153) == Game.STAR_MILESTONES, "stars: milestones wrong")
+	_check(Game.STAR_MAX == Game.LEVEL_COUNT * 3 and Game.STAR_MILESTONES[-1] == Game.STAR_MAX, "stars: 153 = every star")
+	# login streak: day 1..7 = 1,1,2,1,1,1,3 (+ rare hat on day 7); a missed day starts again
+	Game.tickets = 0
+	Game.gift_last = ""
+	Game.login_day = 0
+	Game.owned.erase(Game.LOGIN_RARE_ITEM)
+	Game.achieved.erase("streak7")
+	var got := []
+	for d in 7:
+		Game.daily_date_override = "2027-01-%02d" % (d + 1)
+		var t0: int = Game.tickets
+		_check(Game.claim_daily_gift() and not Game.claim_daily_gift(), "streak: day %d gift" % (d + 1))
+		got.append(Game.tickets - t0 - (int(Game.ACHIEVEMENTS.streak7.tickets) if d == 6 else 0))
+	_check(got == Game.LOGIN_REWARDS and Game.login_day == 7 and Game.item_unlocked(Game.LOGIN_RARE_ITEM) and Game.achieved.has("streak7"), "streak: rewards %s, day %d" % [str(got), Game.login_day])
+	# day 7 doubled once with an ad
+	var r := []
+	var t7: int = Game.tickets
+	Game.watch_ad_double_day7(func(x): r.append(x))
+	Game.watch_ad_double_day7(func(x): r.append(x))
+	_check(r == ["", "unavailable"] and Game.tickets == t7 + 3, "streak: day-7 double %s" % str(r))
+	Game.daily_date_override = "2027-01-08"
+	Game.claim_daily_gift()
+	_check(Game.login_day == 1, "streak: after day 7 it starts again at day 1")
+	Game.daily_date_override = "2027-01-10"   # missed the 9th
+	Game.claim_daily_gift()
+	_check(Game.login_day == 1, "streak: a missed day must reset to day 1")
+	Game.daily_date_override = "2027-01-11"
+	Game.claim_daily_gift()
+	_check(Game.login_day == 2, "streak: next day after a reset is day 2")
+	# old save (one-ticket daily gift, no login_day): continues as day 1
+	var cfg := ConfigFile.new()
+	cfg.set_value("economy", "tickets", 4)
+	cfg.set_value("economy", "gift_last", "2027-01-11")
+	Game._load_economy(cfg)
+	_check(Game.login_day == 1 and Game.tickets == 4, "streak: old save not read as day 1")
+	Game.daily_date_override = "2027-01-12"
+	Game.claim_daily_gift()
+	_check(Game.login_day == 2 and Game.tickets == 5, "streak: old save does not continue the streak")
+	# ad caps: tickets 2/day, every ad 8/day
+	Game.daily_date_override = "2027-02-01"
+	Game.ad_day = ""
+	Game.ad_count = 0
+	Game.ad_total_day = ""
+	Game.ad_total = 0
+	Game.ad_items = {}
+	Game.owned.erase("orange")
+	Game.owned.erase("everyday_green")
+	r = []
+	for i in 3:
+		Game.watch_ad(func(x): r.append(x))
+	_check(r == ["", "", "limit"] and Game.ads_total_left() == Game.AD_DAY_CAP - 2, "ads: ticket ad cap %s" % str(r))
+	r = []
+	for i in 3:
+		Game.watch_ad_for_item("orange", func(x): r.append(x))
+	_check(r == ["", "", ""] and Game.item_unlocked("orange") and int(Game.ad_items.orange) == 3, "ads: 3 ads should open the orange singlet %s" % str(r))
+	Game.watch_ad_for_item("orange", func(x): r.append(x))
+	_check(r[-1] == "owned", "ads: an opened ad outfit took another ad")
+	Game.watch_ad_for_item("everyday_green", func(x): r.append(x))
+	Game._save()
+	Game.ad_items = {}
+	Game.reload_economy()
+	_check(int(Game.ad_items.get("everyday_green", 0)) == 1, "ads: ad outfit progress not saved")
+	r = []
+	for i in 3:
+		Game.watch_ad_revive(func(x): r.append(x))
+	_check(r == ["", "", "limit"] and Game.ads_total_left() == 0, "ads: global cap of %d broken (%s, left %d)" % [Game.AD_DAY_CAP, str(r), Game.ads_total_left()])
+	Game.watch_ad_for_item("everyday_green", func(x): r.append(x))
+	_check(r[-1] == "limit" and int(Game.ad_items.everyday_green) == 1, "ads: ad outfit past the global cap")
+	# interstitial: off by default; rules with the switch on
+	_check(not Game.INTERSTITIAL_ENABLED, "interstitial must ship switched off")
+	Game.full_version = false
+	Game.sessions = 3
+	Game.completions = 3
+	Game.last_event = "win"
+	Game.current_level = Game.id_at(9)   # world 2
+	Game.now_override = 10000.0
+	Game.last_interstitial = 0.0
+	_check(not Game.interstitial_due(), "interstitial: shown while switched off")
+	Game.interstitial_force = true
+	_check(Game.interstitial_due(), "interstitial: not due on the 3rd win in world 2")
+	Game.completions = 4
+	_check(not Game.interstitial_due(), "interstitial: due on a non-3rd completion")
+	Game.completions = 3
+	Game.last_event = "death"
+	_check(not Game.interstitial_due(), "interstitial: after a death")
+	Game.last_event = "win"
+	Game.sessions = 1
+	_check(not Game.interstitial_due(), "interstitial: in the first session")
+	Game.sessions = 3
+	Game.current_level = Game.id_at(5)   # world 1
+	_check(not Game.interstitial_due(), "interstitial: before world 2")
+	Game.current_level = Game.id_at(9)
+	Game.last_interstitial = 10000.0 - 179.0
+	_check(not Game.interstitial_due(), "interstitial: less than 180 s after the last")
+	Game.last_interstitial = 0.0
+	Game.full_version = true
+	_check(not Game.interstitial_due(), "interstitial: for a full-version owner")
+	Game.full_version = false
+	var shown := [false]
+	Game.maybe_interstitial(func(): shown[0] = true)
+	_check(shown[0] and Game.last_interstitial == 10000.0 and not Game.interstitial_due(), "interstitial: not shown / not timed")
+	Game.interstitial_force = false
+	Game.now_override = -1.0
+	# achievements: rewards once
+	Game.best = {}
+	Game.achieved = {}
+	Game.souvenirs = {}
+	Game.login_day = 1
+	Game.tickets = 0
+	Game.owned.erase("hat_cap")
+	var w0: Dictionary = preload("res://scripts/level_select.gd").WORLDS[0]
+	for p in range(int(w0.from), int(w0.to) + 1):
+		Game.best[Game.id_at(p)] = {"stars": 1, "time": 99.0, "coins": 10, "bits": 1}
+	var a: Array = Game.check_achievements()
+	_check("first_clear" in a and "world1" in a and Game.item_unlocked("hat_cap") and Game.tickets == 2, "achievements: world 1 %s tickets %d" % [str(a), Game.tickets])
+	_check(Game.check_achievements().is_empty() and Game.tickets == 2, "achievements: given twice")
+	_check(Game.ACHIEVEMENTS.size() >= 10 and Game.ACHIEVEMENTS.size() <= 14, "achievements: want about 12")
+	# ticket packs + full version bonus
+	Game.tickets = 0
+	var pr := []
+	for sku in ["tickets_5", "tickets_15", "tickets_40"]:
+		Game.buy_tickets(sku, func(x): pr.append(x))
+	_check(pr == ["", "", ""] and Game.tickets == 60, "store: ticket packs %s -> %d" % [str(pr), Game.tickets])
+	_check(Game.TICKET_PACKS.tickets_5[1] == 9000 and Game.TICKET_PACKS.tickets_15[1] == 19000 and Game.TICKET_PACKS.tickets_40[1] == 39000 and Game.FULL_PRICE_TOMAN == 49000, "store: prices")
+	_check(Game.WORLD_TICKET_COST == 3 and Game.FREE_WORLDS == 3, "store: world unlock must stay 3 tickets, 3 free worlds")
+	Game.full_version = false
+	Game.buy_full_version(func(x): pr.append(x))
+	_check(Game.full_version and Game.tickets == 70 and Game.item_unlocked("champion"), "store: full version bonus")
+	Game.daily_date_override = ""
+	Game.tickets = keep[0]; Game.best = keep[1]; Game.owned = keep[2]; Game.achieved = keep[3]; Game.gift_last = keep[4]
+	Game.login_day = keep[5]; Game.ad_day = keep[6]; Game.ad_count = keep[7]; Game.ad_total_day = keep[8]; Game.ad_total = keep[9]
+	Game.ad_items = keep[10]; Game.day7_doubled = keep[11]; Game.full_version = keep[12]; Game.sessions = keep[13]
+	Game.completions = keep[14]; Game.last_interstitial = keep[15]; Game.last_event = keep[16]; Game.souvenirs = keep[17]; Game.current_level = keep[18]
 	Game._save()
 
 
@@ -4315,6 +4476,25 @@ func _wardrobe_level_checks() -> void:
 		_check(lv2.player.outfit_id() == "orange" and lv2.player.skin_prefix() == "" and lv2.player.sprite.material != null, "wardrobe: orange singlet not worn")
 		_check(str(lv2.player.sprite.get_node("Hat").hat) == "beanie", "wardrobe: worn hat not drawn")
 		await _shot("01h_wardrobe_orange_beanie")
+		# v0.13 revive ad: once per level, back at the last checkpoint with one heart
+		var keep_ads := [Game.ad_total_day, Game.ad_total]
+		Game.ad_total = 0
+		var pl: CharacterBody2D = lv2.player
+		pl.hearts = 1
+		pl.fell_in_pit()
+		await _wait(1.6)
+		var rv: Node = lv2.hud.find_child("ReviveButton", true, false)
+		_check(rv != null, "revive: no revive button on the first game over")
+		if rv:
+			rv.pressed.emit()
+			await _wait(0.4)
+			_check(not pl._dead and pl.hearts == 1 and pl.global_position.distance_to(pl.spawn_point) < 40.0 and not lv2.finished and lv2.revive_used, "revive: not back at the checkpoint")
+			pl.invuln = 0.0
+			pl.fell_in_pit()
+			await _wait(1.6)
+			_check(lv2.hud.find_child("ReviveButton", true, false) == null, "revive: offered twice in one level")
+		Game.ad_total_day = keep_ads[0]
+		Game.ad_total = keep_ads[1]
 	Game.owned = keep[0]
 	Game.outfit = keep[1]
 	Game.hat = keep[2]

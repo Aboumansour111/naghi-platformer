@@ -57,9 +57,9 @@ var outfit := ""                 # worn outfit id ("" = the classic singlet)
 var last_wallet_gain := 0
 ## id -> {"name", "price", "kind": "consumable" | "outfit", "desc"} (filled one item per commit)
 const SHOP_ITEMS := {
-	"heart": {"name": "یک دل اضافه", "price": 60, "kind": "consumable",
+	"heart": {"name": "یک دل اضافه", "price": 1, "kind": "consumable",
 		"desc": "مرحلهٔ بعدی را با چهار دل شروع می‌کنی."},
-	"tea": {"name": "چای اضافه", "price": 40, "kind": "consumable",
+	"tea": {"name": "چای اضافه", "price": 1, "kind": "consumable",
 		"desc": "مرحلهٔ بعدی با یک استکان چای شروع می‌شود (۸ ثانیه شکست‌ناپذیر)."},
 }
 # --- v0.13 wardrobe (scripts/outfits.gd): outfits and hats are never bought with coins.
@@ -82,6 +82,35 @@ const ACHIEVEMENTS := {
 	"streak7": {"name": "هفت روز پشت‌سرهم", "desc": "هفت روز پشت‌سرهم به بازی سر بزن.", "tickets": 2},
 }
 var achieved: Dictionary = {}    # achievement id -> true
+# --- v0.13 rewards & monetization (fake drivers only; numbers from the owner's brief 2026-12-17).
+# Coins are only score and stars now: tickets buy the consumables, the wardrobe never takes coins.
+const LOGIN_REWARDS := [1, 1, 2, 1, 1, 1, 3]   # tickets on day 1..7 of the login streak
+const LOGIN_RARE_ITEM := "hat_crown"            # + day 7
+const STAR_MILESTONES := [25, 50, 80, 120, 153] # each opens an outfit (scripts/outfits.gd "stars")
+const AD_DAY_CAP := 8                           # every rewarded ad of a day together
+const AD_ITEM_ADS := 3
+const INTERSTITIAL_ENABLED := false             # off until the owner turns it on
+const INTERSTITIAL_EVERY := 3                   # only after every 3rd level completion
+const INTERSTITIAL_GAP_S := 180.0
+const TICKET_PACKS := {"tickets_5": [5, 9000], "tickets_15": [15, 19000], "tickets_40": [40, 39000]}
+const FULL_BONUS_TICKETS := 10
+const STAR_FINISH := 1
+const STAR_COINS := 2
+const STAR_FAST := 4
+const BIT_NOHIT := 8
+const BIT_BOSS := 16
+var login_day := 0             # day (1..7) of the streak claimed last, on gift_last
+var last_login_reward := 0
+var ad_total_day := ""
+var ad_total := 0              # rewarded ads of every kind on ad_total_day
+var ad_items: Dictionary = {}  # item id -> ads watched for it
+var day7_doubled := ""         # the date the day-7 reward was doubled with an ad
+var sessions := 0              # app launches (no interstitial in the first one)
+var completions := 0           # level completions (interstitial: every 3rd)
+var last_interstitial := -100000.0
+var last_event := ""           # "win" | "death" | "retry": an interstitial only follows a win
+var interstitial_force := false   # tests: rules with the switch on
+var now_override := -1.0          # tests
 # --- daily challenge (one goal per calendar day, same for the whole day) + streak of days in a row
 var daily_active := false       # true while the player is playing today's challenge
 var daily_last := ""            # "YYYY-MM-DD" of the last completed daily challenge
@@ -114,6 +143,8 @@ func _ready() -> void:
 		add_child(p)
 		_players.append(p)
 	reload_progress()
+	sessions += 1   # v0.13: no interstitial in the first session
+	_save()
 	music_player = AudioStreamPlayer.new()
 	music_player.volume_db = -9.0
 	add_child(music_player)
@@ -258,14 +289,213 @@ func gift_ready() -> bool:
 	return gift_last != today_key()
 
 
-## The daily gift: DAILY_GIFT_TICKETS once per calendar day. Returns true when given.
+## v0.13 the daily gift is a 7-day login streak: LOGIN_REWARDS tickets (day 1 = DAILY_GIFT_TICKETS),
+## day 7 also the rare hat; a missed day starts again at day 1. Returns true when given.
 func claim_daily_gift() -> bool:
 	if not gift_ready():
 		return false
+	var cont := gift_last != "" and _day_number(gift_last) == _day_number(today_key()) - 1
+	login_day = (login_day % 7) + 1 if cont else 1
 	gift_last = today_key()
-	tickets += DAILY_GIFT_TICKETS
+	last_login_reward = int(LOGIN_REWARDS[login_day - 1])
+	tickets += last_login_reward
+	if login_day == 7:
+		grant_item(LOGIN_RARE_ITEM)
+	check_achievements()
 	_save()
 	return true
+
+
+## The streak day the next claim would be (1..7).
+func next_login_day() -> int:
+	if gift_last != "" and _day_number(gift_last) == _day_number(today_key()) - 1:
+		return (login_day % 7) + 1
+	return login_day if gift_last == today_key() else 1
+
+
+func day7_double_ready() -> bool:
+	return login_day == 7 and gift_last == today_key() and day7_doubled != today_key()
+
+
+## Doubles today's day-7 tickets with a rewarded ad (once). done.call(result).
+func watch_ad_double_day7(done: Callable) -> void:
+	if not day7_double_ready():
+		done.call("unavailable")
+		return
+	_rewarded(func(r: String):
+		if r == "":
+			day7_doubled = today_key()
+			tickets += int(LOGIN_REWARDS[6])
+			_save()
+		done.call(r))
+
+
+## Rewarded ads of every kind left today (global cap AD_DAY_CAP).
+func ads_total_left() -> int:
+	return AD_DAY_CAP - (ad_total if ad_total_day == today_key() else 0)
+
+
+## Every rewarded ad goes through here (the global daily cap).
+func _rewarded(done: Callable) -> void:
+	if ads_total_left() <= 0:
+		done.call("limit")
+		return
+	ads.show_rewarded(func(r: String):
+		if r == "":
+			if ad_total_day != today_key():
+				ad_total_day = today_key()
+				ad_total = 0
+			ad_total += 1
+			_save()
+		done.call(r))
+
+
+## One ad towards an ad outfit (AD_ITEM_ADS each, progress saved). done.call(result).
+func watch_ad_for_item(id: String, done: Callable) -> void:
+	if not Outfits.ITEMS.has(id) or str(Outfits.ITEMS[id].unlock[0]) != "ads":
+		done.call("unavailable")
+		return
+	if item_unlocked(id):
+		done.call("owned")
+		return
+	_rewarded(func(r: String):
+		if r == "":
+			ad_items[id] = int(ad_items.get(id, 0)) + 1
+			if int(ad_items[id]) >= int(Outfits.ITEMS[id].unlock[1]):
+				grant_item(id)
+			_save()
+		done.call(r))
+
+
+## The revive ad (the level allows one per level). done.call(result).
+func watch_ad_revive(done: Callable) -> void:
+	_rewarded(done)
+
+
+## A ticket pack through the store driver. done.call(result).
+func buy_tickets(sku: String, done: Callable) -> void:
+	if not TICKET_PACKS.has(sku):
+		done.call("unavailable")
+		return
+	store.purchase(sku, func(r: String):
+		if r == "":
+			tickets += int(TICKET_PACKS[sku][0])
+			_save()
+		done.call(r))
+
+
+func _now() -> float:
+	return now_override if now_override >= 0.0 else Time.get_unix_time_from_system()
+
+
+## Is an interstitial due now? Only when switched on, never for full-version owners, never in the first
+## session, never before world 2, only right after a win, every INTERSTITIAL_EVERY-th completion,
+## and at least INTERSTITIAL_GAP_S after the last one.
+func interstitial_due() -> bool:
+	if not (INTERSTITIAL_ENABLED or interstitial_force):
+		return false
+	if full_version or sessions <= 1 or last_event != "win":
+		return false
+	if world_of_id(current_level) < 1:
+		return false
+	if completions <= 0 or completions % INTERSTITIAL_EVERY != 0:
+		return false
+	return _now() - last_interstitial >= INTERSTITIAL_GAP_S
+
+
+## Called by the "next level" button: shows an interstitial when due, then done.call().
+func maybe_interstitial(done: Callable) -> void:
+	if not interstitial_due():
+		done.call()
+		return
+	last_interstitial = _now()
+	last_event = ""
+	ads.show_interstitial(func(_r: String): done.call())
+
+
+## A level was won: counts towards the interstitial rhythm.
+func note_win() -> void:
+	completions += 1
+	last_event = "win"
+
+
+func note_death() -> void:
+	last_event = "death"
+
+
+static func _popcount(v: int) -> int:
+	var n := 0
+	while v > 0:
+		n += v & 1
+		v >>= 1
+	return n
+
+
+## A world is cleared when every level of it has a record.
+func world_cleared(wi: int) -> bool:
+	var w: Dictionary = preload("res://scripts/level_select.gd").WORLDS[wi]
+	for p in range(int(w.from), int(w.to) + 1):
+		if not best.has(id_at(p)):
+			return false
+	return true
+
+
+func _count_bits(bit: int) -> int:
+	var n := 0
+	for id in best:
+		if int(best[id].get("bits", 0)) & bit:
+			n += 1
+	return n
+
+
+func achievement_done(id: String) -> bool:
+	match id:
+		"first_clear": return best.size() >= 1
+		"world1": return world_cleared(0)
+		"world3": return world_cleared(2)
+		"world6": return world_cleared(5)
+		"world12":
+			for wi in preload("res://scripts/level_select.gd").WORLDS.size():
+				if not world_cleared(wi):
+					return false
+			return true
+		"three_star10":
+			var n := 0
+			for k in best:
+				if int(best[k].get("stars", 0)) >= 3:
+					n += 1
+			return n >= 10
+		"souvenirs10": return souvenirs.size() >= 10
+		"no_hit10": return _count_bits(BIT_NOHIT) >= 10
+		"all_coins5": return _count_bits(STAR_COINS) >= 5
+		"fast10": return _count_bits(STAR_FAST) >= 10
+		"boss1": return _count_bits(BIT_BOSS) >= 1
+		"streak7": return login_day >= 7
+	return false
+
+
+## Gives every newly reached achievement (tickets + item). Returns their ids.
+func check_achievements() -> Array:
+	var out := []
+	for id in ACHIEVEMENTS:
+		if achieved.has(id) or not achievement_done(id):
+			continue
+		achieved[id] = true
+		tickets += int(ACHIEVEMENTS[id].get("tickets", 0))
+		grant_item(str(ACHIEVEMENTS[id].get("item", "")))
+		out.append(id)
+	if not out.is_empty():
+		_save()
+	return out
+
+
+## Star milestones reached between two star totals (each opens its outfit).
+func milestones_between(a: int, b: int) -> Array:
+	var out := []
+	for m in STAR_MILESTONES:
+		if a < m and b >= m:
+			out.append(m)
+	return out
 
 
 func ads_left_today() -> int:
@@ -277,7 +507,7 @@ func watch_ad(done: Callable) -> void:
 	if ads_left_today() <= 0:
 		done.call("limit")
 		return
-	ads.show_rewarded(func(r: String):
+	_rewarded(func(r: String):
 		if r == "":
 			if ad_day != today_key():
 				ad_day = today_key()
@@ -296,6 +526,7 @@ func buy_full_version(done: Callable) -> void:
 	store.purchase(FULL_SKU, func(r: String):
 		if r == "":
 			full_version = true
+			tickets += FULL_BONUS_TICKETS   # v0.13: + 10 tickets (+ the champion outfit, + no interstitials)
 			_save()
 		done.call(r))
 
@@ -311,6 +542,15 @@ func _load_economy(cfg: ConfigFile) -> void:
 	gift_last = str(cfg.get_value("economy", "gift_last", ""))
 	ad_day = str(cfg.get_value("economy", "ad_day", ""))
 	ad_count = int(cfg.get_value("economy", "ad_count", 0))
+	# v0.13: saves from the old one-ticket daily gift continue as day 1 of the streak
+	login_day = int(cfg.get_value("economy", "login_day", 1 if gift_last != "" else 0))
+	ad_total_day = str(cfg.get_value("economy", "ad_total_day", ""))
+	ad_total = int(cfg.get_value("economy", "ad_total", 0))
+	var ai = cfg.get_value("economy", "ad_items", {})
+	ad_items = ai if ai is Dictionary else {}
+	day7_doubled = str(cfg.get_value("economy", "day7_doubled", ""))
+	sessions = int(cfg.get_value("economy", "sessions", 0))
+	completions = int(cfg.get_value("economy", "completions", 0))
 	if not cfg.has_section_key("economy", "tickets"):
 		# saves from before Phase B: never lose progress - a world already played in stays open
 		for id in open_ids:
@@ -538,12 +778,18 @@ func unlock_level(n: int) -> void:
 
 ## Stores the best stars / time / coins of a level. Returns true when anything improved.
 ## v0.8: coins above the old coin record go into the shop wallet.
-func record_result(n: int, coins: int, time_s: float, stars: int) -> bool:
+func record_result(n: int, coins: int, time_s: float, stars: int, bits := 0) -> bool:
 	var b: Dictionary = best.get(n, {})
 	last_wallet_gain = maxi(0, coins - (0 if b.is_empty() else int(b.coins)))
 	wallet += last_wallet_gain
 	var improved := b.is_empty()
 	var nb := b.duplicate()
+	if bits != 0:   # v0.13: each star goal is kept on its own, so a fast run and an all-coins run add up
+		var ob := int(b.get("bits", 0))
+		nb.bits = ob | bits
+		if nb.bits != ob:
+			improved = true
+		stars = maxi(stars, _popcount(int(nb.bits) & 7))
 	if b.is_empty() or stars > int(b.stars):
 		nb.stars = stars; improved = true
 	if b.is_empty() or time_s < float(b.time):
@@ -585,16 +831,15 @@ func reload_shop() -> void:
 		_load_wallet(cfg)
 
 
-## Buys one of an item with in-game coins. Returns "" on success, else why not ("coins", "owned", "unknown").
+## Buys one consumable with tickets (v0.13: coins buy nothing). Returns "" on success, else why not
+## ("tickets", "unknown").
 func buy(id: String) -> String:
 	if not SHOP_ITEMS.has(id):
 		return "unknown"
 	var it: Dictionary = SHOP_ITEMS[id]
-	if it.kind == "outfit" and int(owned.get(id, 0)) > 0:
-		return "owned"
-	if wallet < int(it.price):
-		return "coins"
-	wallet -= int(it.price)
+	if tickets < int(it.price):
+		return "tickets"
+	tickets -= int(it.price)
 	owned[id] = int(owned.get(id, 0)) + 1
 	play_sfx("coin")
 	_save()
@@ -718,6 +963,13 @@ func _save() -> void:
 	cfg.set_value("economy", "gift_last", gift_last)
 	cfg.set_value("economy", "ad_day", ad_day)
 	cfg.set_value("economy", "ad_count", ad_count)
+	cfg.set_value("economy", "login_day", login_day)
+	cfg.set_value("economy", "ad_total_day", ad_total_day)
+	cfg.set_value("economy", "ad_total", ad_total)
+	cfg.set_value("economy", "ad_items", ad_items)
+	cfg.set_value("economy", "day7_doubled", day7_doubled)
+	cfg.set_value("economy", "sessions", sessions)
+	cfg.set_value("economy", "completions", completions)
 	cfg.save(SAVE_PATH)
 
 

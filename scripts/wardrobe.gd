@@ -78,6 +78,9 @@ func _row(id: String, title: String, slot: String) -> HBoxContainer:
 	elif str(Outfits.ITEMS[id].unlock[0]) == "tickets":
 		b = Game.make_button("باز کن", Vector2(220, 58))
 		b.pressed.connect(func(): try_unlock(id))
+	elif str(Outfits.ITEMS[id].unlock[0]) == "ads":   # v0.13: 3 rewarded ads, progress kept
+		b = Game.make_button("تبلیغ (%s از %s)" % [Game.fa(int(Game.ad_items.get(id, 0))), Game.fa(int(Outfits.ITEMS[id].unlock[1]))], Vector2(220, 58))
+		b.pressed.connect(func(): watch_ad(id))
 	else:
 		b = Game.make_button("قفل", Vector2(220, 58))
 		b.disabled = true
@@ -110,3 +113,16 @@ func try_unlock(id: String) -> String:
 			_msg.text = "این با بلیت باز نمی‌شود: %s" % Outfits.unlock_text(id)
 	refresh()
 	return r
+
+
+func watch_ad(id: String) -> void:
+	Game.watch_ad_for_item(id, func(r: String):
+		match r:
+			"":
+				_msg.text = "باز شد: %s" % str(Outfits.ITEMS[id].name) if Game.item_unlocked(id) else "یکی دیگر! %s از %s" % [Game.fa(int(Game.ad_items.get(id, 0))), Game.fa(int(Outfits.ITEMS[id].unlock[1]))]
+			"limit":
+				_msg.text = "تبلیغ‌های امروز تمام شد؛ فردا دوباره."
+			_:
+				_msg.text = "الان تبلیغی در دسترس نیست."
+		if is_inside_tree():
+			refresh())

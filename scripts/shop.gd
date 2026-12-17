@@ -9,6 +9,7 @@ var _msg: Label
 var _list: VBoxContainer
 var _tickets_label: Label
 var _ticket_row: HBoxContainer
+var _pack_row: HBoxContainer
 
 
 func _ready() -> void:
@@ -35,10 +36,15 @@ func _ready() -> void:
 	_ticket_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_ticket_row.add_theme_constant_override("separation", 14)
 	box.add_child(_ticket_row)
+	_pack_row = HBoxContainer.new()   # v0.13 ticket packs (fake store driver)
+	_pack_row.name = "PackRow"
+	_pack_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_pack_row.add_theme_constant_override("separation", 14)
+	box.add_child(_pack_row)
 	_list = VBoxContainer.new()
 	_list.add_theme_constant_override("separation", 8)
 	box.add_child(_list)
-	_msg = Game.make_label("فقط با سکه‌های خود بازی؛ هر مرحله، سکه‌های بیشتر از رکوردت را به کیف می‌ریزد.", 22, Color(1, 1, 1, 0.85), 6)
+	_msg = Game.make_label("سکه‌ها فقط امتیاز و ستاره‌اند؛ خریدها با بلیت است.", 22, Color(1, 1, 1, 0.85), 6)
 	_msg.name = "ShopMessage"
 	_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_msg.custom_minimum_size = Vector2(940, 0)
@@ -51,6 +57,10 @@ func _ready() -> void:
 	wr.name = "WardrobeButton"
 	wr.pressed.connect(open_wardrobe)
 	bottom.add_child(wr)
+	var ac := Game.make_button("دستاوردها", Vector2(240, 76))
+	ac.name = "AchievementsButton"
+	ac.pressed.connect(open_achievements)
+	bottom.add_child(ac)
 	var close := Game.make_button("بستن", Vector2(220, 76))
 	close.name = "ShopClose"
 	close.pressed.connect(queue_free)
@@ -67,8 +77,38 @@ func open_wardrobe() -> Node:
 	return w
 
 
+func open_achievements() -> Node:
+	var p := ColorRect.new()
+	p.name = "AchievementsPanel"
+	p.color = Color(0, 0, 0, 0.7)
+	Game.full(p)
+	var panel := Game.make_panel(Vector2(1100, 690))
+	Game.place(panel, [0.5, 0.5, 0.5, 0.5], [-550, -345, 550, 345])
+	p.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	Game.place(box, [0, 0, 1, 1], [36, 18, -36, -18])
+	panel.add_child(box)
+	box.add_child(Game.make_label("دستاوردها (%s از %s)" % [Game.fa(Game.achieved.size()), Game.fa(Game.ACHIEVEMENTS.size())], 36, Color(1.0, 0.86, 0.35), 6))
+	for id in Game.ACHIEVEMENTS:
+		var a: Dictionary = Game.ACHIEVEMENTS[id]
+		var got := Game.achieved.has(id)
+		var reward := "%s بلیت" % Game.fa(int(a.get("tickets", 0)))
+		if a.has("item"):
+			reward += " + " + str(Game.Outfits.ITEMS[a.item].name)
+		var l := Game.make_label("%s %s: %s  (%s)" % ["گرفتی ·" if got else "•", str(a.name), str(a.desc), reward], 21, Color(0.75, 1.0, 0.6) if got else Color(1, 1, 1, 0.8), 3)
+		l.name = "Ach_" + str(id)
+		box.add_child(l)
+	var close := Game.make_button("بستن", Vector2(200, 60))
+	close.name = "AchievementsClose"
+	close.pressed.connect(p.queue_free)
+	box.add_child(close)
+	add_child(p)
+	return p
+
+
 func refresh() -> void:
-	_wallet_label.text = "سکه‌های تو: %s" % Game.fa(Game.wallet)
+	_wallet_label.text = "امتیاز سکه: %s  ·  ستاره: %s از %s" % [Game.fa(Game.wallet), Game.fa(Game.total_stars()), Game.fa(Game.STAR_MAX)]
 	_refresh_tickets()
 	for c in _list.get_children():
 		c.queue_free()
@@ -85,7 +125,7 @@ func _make_row(id: String, it: Dictionary) -> HBoxContainer:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
 	var have := int(Game.owned.get(id, 0))
-	var label := "%s  ·  %s سکه" % [str(it.name), Game.fa(int(it.price))]
+	var label := "%s  ·  %s بلیت" % [str(it.name), Game.fa(int(it.price))]
 	if it.kind == "consumable" and have > 0:
 		label += "  ·  داری: %s" % Game.fa(have)
 	var l := Game.make_label(label, 26, Color.WHITE, 6)
@@ -113,8 +153,8 @@ func try_buy(id: String) -> String:
 	match r:
 		"":
 			_msg.text = "خریدی! %s" % str(Game.SHOP_ITEMS[id].desc)
-		"coins":
-			_msg.text = "سکه‌هات کافی نیست؛ چند مرحله را با سکهٔ بیشتر تمام کن."
+		"tickets":
+			_msg.text = "بلیت‌هات کافی نیست؛ هدیهٔ روزانه، دستاوردها و تبلیغ بلیت می‌دهند."
 		"owned":
 			_msg.text = "این را داری."
 	refresh()
@@ -127,11 +167,16 @@ func _refresh_tickets() -> void:
 	_tickets_label.text = "بلیت‌های تو: %s" % Game.fa(Game.tickets) + ("  ·  نسخهٔ کامل داری" if Game.full_version else "")
 	for c in _ticket_row.get_children():
 		c.queue_free()
-	var gift := _small_button("هدیهٔ روزانه: +%s بلیت" % Game.fa(Game.DAILY_GIFT_TICKETS) if Game.gift_ready() else "هدیهٔ امروز را گرفتی", "GiftButton")
-	gift.disabled = not Game.gift_ready()
-	gift.modulate = Color.WHITE if Game.gift_ready() else Color(0.65, 0.65, 0.65)
-	gift.pressed.connect(func(): claim_gift())
-	var left := Game.ads_left_today()
+	var nd := Game.next_login_day()
+	if Game.day7_double_ready():
+		var dbl := _small_button("روز هفتم: دو برابرش کن (تبلیغ)", "DoubleButton")
+		dbl.pressed.connect(func(): double_day7())
+	else:
+		var gift := _small_button("هدیهٔ روز %s از ۷: +%s بلیت" % [Game.fa(nd), Game.fa(int(Game.LOGIN_REWARDS[nd - 1]))] if Game.gift_ready() else "هدیهٔ امروز را گرفتی (روز %s)" % Game.fa(Game.login_day), "GiftButton")
+		gift.disabled = not Game.gift_ready()
+		gift.modulate = Color.WHITE if Game.gift_ready() else Color(0.65, 0.65, 0.65)
+		gift.pressed.connect(func(): claim_gift())
+	var left := mini(Game.ads_left_today(), Game.ads_total_left())
 	var ad := _small_button("تبلیغ ببین: +%s بلیت (%s از %s)" % [Game.fa(Game.AD_TICKETS), Game.fa(left), Game.fa(Game.AD_MAX_PER_DAY)], "AdButton")
 	ad.modulate = Color.WHITE if left > 0 else Color(0.65, 0.65, 0.65)
 	ad.pressed.connect(func(): watch_ad())
@@ -139,6 +184,15 @@ func _refresh_tickets() -> void:
 		var full := _small_button("نسخهٔ کامل: %s تومان" % fa_money(Game.FULL_PRICE_TOMAN), "FullButton")
 		full.texture_normal = load("res://assets/ui/button_play.png")
 		full.pressed.connect(func(): buy_full())
+	for c in _pack_row.get_children():
+		c.queue_free()
+	for sku in Game.TICKET_PACKS:
+		var pk: Array = Game.TICKET_PACKS[sku]
+		var b := Game.make_button("%s بلیت: %s تومان" % [Game.fa(int(pk[0])), fa_money(int(pk[1]))], Vector2(330, 64))
+		b.name = "Pack_" + str(sku)
+		(b.get_child(0) as Label).add_theme_font_size_override("font_size", 21)
+		b.pressed.connect(func(): buy_pack(str(sku)))
+		_pack_row.add_child(b)
 
 
 func _small_button(text: String, nm: String) -> TextureButton:
@@ -162,7 +216,7 @@ static func fa_money(n: int) -> String:
 
 func claim_gift() -> bool:
 	var ok := Game.claim_daily_gift()
-	_msg.text = "هدیهٔ امروز: %s بلیت!" % Game.fa(Game.DAILY_GIFT_TICKETS) if ok else "هدیهٔ امروز را گرفتی؛ فردا دوباره سر بزن."
+	_msg.text = "روز %s از ۷: %s بلیت!%s" % [Game.fa(Game.login_day), Game.fa(Game.last_login_reward), " و تاج طلایی!" if Game.login_day == 7 else ""] if ok else "هدیهٔ امروز را گرفتی؛ فردا دوباره سر بزن (یک روز جا بیفتد، از روز اول)."
 	if ok:
 		Game.play_sfx("powerup")
 	refresh()
@@ -183,11 +237,32 @@ func watch_ad() -> void:
 			refresh())
 
 
+func double_day7() -> void:
+	Game.watch_ad_double_day7(func(r: String):
+		_msg.text = "دو برابر شد! %s بلیت دیگر." % Game.fa(int(Game.LOGIN_REWARDS[6])) if r == "" else "الان تبلیغی در دسترس نیست."
+		if is_inside_tree():
+			refresh())
+
+
+func buy_pack(sku: String) -> void:
+	Game.buy_tickets(sku, func(r: String):
+		match r:
+			"":
+				_msg.text = "%s بلیت اضافه شد." % Game.fa(int(Game.TICKET_PACKS[sku][0]))
+				Game.play_sfx("powerup")
+			"cancelled":
+				_msg.text = "خرید لغو شد."
+			_:
+				_msg.text = "الان پرداخت در دسترس نیست."
+		if is_inside_tree():
+			refresh())
+
+
 func buy_full() -> void:
 	Game.buy_full_version(func(r: String):
 		match r:
 			"", "owned":
-				_msg.text = "نسخهٔ کامل باز شد؛ همهٔ دنیاها مال تو!"
+				_msg.text = "نسخهٔ کامل باز شد: همهٔ دنیاها، ۱۰ بلیت، دوبندهٔ قهرمانی و بی‌تبلیغ میان‌مرحله‌ای!"
 				Game.play_sfx("victory")
 			"cancelled":
 				_msg.text = "خرید لغو شد."

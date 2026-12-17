@@ -320,9 +320,12 @@ func show_victory(coins: int, total: int, time_s: float, stars: int, record := f
 	o.modulate.a = 0.0
 	var has_next := Game.next_id(Game.current_level) > 0
 	var daily: int = Game.last_result.get("daily", -1)
-	var panel := Game.make_panel(Vector2(660, (670 if has_next else 560) + (44 if daily >= 0 else 0)))
+	var news_h := 44 if not Game.last_result.get("news", []).is_empty() else 0
+	var panel := Game.make_panel(Vector2(680, mini((670 if has_next else 560) + (44 if daily >= 0 else 0) + news_h, 716)))
 	_center(panel, o)
 	var box := _vbox(panel)
+	if news_h > 0 and daily >= 0 and has_next:
+		box.add_theme_constant_override("separation", 8)
 	box.add_child(Game.make_label("فدایی داری!" if stars == 3 else "من نوکرتم!", 56, Color(1, 0.86, 0.35), 14))
 	var star_row := HBoxContainer.new()
 	star_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -336,19 +339,33 @@ func show_victory(coins: int, total: int, time_s: float, stars: int, record := f
 		s.modulate = Color(0.25, 0.2, 0.15, 0.6)
 		star_row.add_child(s)
 		star_nodes.append(s)
+	# v0.13: which of the three star goals this run reached
+	var bits: int = Game.last_result.get("bits", 1)
+	var par: float = Game.last_result.get("par", 0.0)
 	var ct := "سکه‌ها: %s از %s" % [Game.fa(mini(coins, total)), Game.fa(total)]
 	if bonus > 0:
 		ct += "  ·  جایزهٔ کمبو: +%s" % Game.fa(bonus)
+	if bits & Game.STAR_COINS:
+		ct += "  ·  همه!"
 	var cl := Game.make_label(ct, 36, Color(1, 0.97, 0.88), 9)
 	cl.name = "CoinsLabel"
 	box.add_child(cl)
-	box.add_child(Game.make_label("زمان: %s" % Game.fa_time(time_s), 38, Color(1, 0.97, 0.88), 9))
+	var tl := Game.make_label("زمان: %s  ·  استاندارد: %s%s" % [Game.fa_time(time_s), Game.fa_time(par), "  ·  ستاره!" if bits & Game.STAR_FAST else ""], 32, Color(1, 0.97, 0.88), 9)
+	tl.name = "StarGoals"
+	box.add_child(tl)
 	var best := Game.best_text(Game.current_level)
 	if record:
 		best = "رکورد تازه! " + best
 	var best_l := Game.make_label(best, 26, Color(0.75, 1.0, 0.6) if record else Color(1, 0.92, 0.75), 7)
 	best_l.name = "BestLabel"
 	box.add_child(best_l)
+	var news: Array = Game.last_result.get("news", [])
+	if not news.is_empty():
+		var nl := Game.make_label("باز شد: " + "، ".join(news), 22, Color(0.75, 1.0, 0.6), 6)
+		nl.name = "NewsLabel"
+		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		nl.custom_minimum_size = Vector2(580, 0)
+		box.add_child(nl)
 	if daily >= 0:
 		var dt := "چالش روزانه انجام شد! %s روز پشت‌سرهم" % Game.fa(Game.current_streak()) if daily == 1 \
 			else "چالش روزانه: این بار نشد، دوباره بزن!"
@@ -359,7 +376,7 @@ func show_victory(coins: int, total: int, time_s: float, stars: int, record := f
 		var nxt := Game.make_button("مرحلهٔ بعد", Vector2(340, 90))
 		nxt.name = "NextButton"
 		nxt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		nxt.pressed.connect(func(): Game.play_or_gate(Game.next_id(Game.current_level)))
+		nxt.pressed.connect(func(): Game.maybe_interstitial(func(): Game.play_or_gate(Game.next_id(Game.current_level))))
 		box.add_child(nxt)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -382,13 +399,33 @@ func show_victory(coins: int, total: int, time_s: float, stars: int, record := f
 		tw.tween_property(s, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+var _game_over: Control
+
+
+func close_game_over() -> void:
+	if is_instance_valid(_game_over):
+		_game_over.queue_free()
+	_game_over = null
+
+
 func show_game_over() -> void:
 	set_controls_visible(false)
 	var o := _overlay_base()
-	var panel := Game.make_panel(Vector2(600, 420))
+	_game_over = o
+	var can_revive: bool = level != null and not level.revive_used and Game.ads_total_left() > 0
+	var panel := Game.make_panel(Vector2(640, 520 if can_revive else 420))
 	_center(panel, o)
 	var box := _vbox(panel)
 	box.add_child(Game.make_label("مگه میشه؟ مگه داریم؟", 52, Color(1, 0.7, 0.5), 12))
+	if can_revive:   # v0.13: one rewarded ad per level brings Naghi back at the last checkpoint
+		var rv := Game.make_button("تبلیغ ببین و از آخرین ایست ادامه بده", Vector2(560, 90))
+		rv.name = "ReviveButton"
+		(rv.get_child(0) as Label).add_theme_font_size_override("font_size", 24)
+		rv.pressed.connect(func():
+			Game.watch_ad_revive(func(r: String):
+				if r == "" and is_instance_valid(level):
+					level.revive()))
+		box.add_child(rv)
 	var again := Game.make_button("فقط بذارین برم من!", Vector2(420, 96))
 	again.pressed.connect(Game.goto_level)
 	box.add_child(again)

@@ -875,6 +875,19 @@ func _die() -> void:
 	tw.tween_callback(func(): died.emit())
 
 
+## v0.13: the revive ad - back at the last checkpoint with one heart.
+func revive() -> void:
+	_dead = false
+	controls_enabled = true
+	hearts = 1
+	global_position = spawn_point
+	velocity = Vector2.ZERO
+	invuln = 2.0
+	sprite.play("idle")
+	reset_physics_interpolation()
+	snap_camera()
+
+
 func win() -> void:
 	_victory = true
 	controls_enabled = false

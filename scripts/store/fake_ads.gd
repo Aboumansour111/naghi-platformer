@@ -10,3 +10,13 @@ func show_rewarded(done: Callable) -> void:
 		return
 	print("FAKE AD watched")
 	done.call("")
+
+
+## v0.13: an interstitial (full-screen ad between levels). Fake: nothing shown; done.call(result).
+## Only ever called when Game.interstitial_due() says so (INTERSTITIAL_ENABLED is false for now).
+func show_interstitial(done: Callable) -> void:
+	if not OS.is_debug_build():
+		done.call("unavailable")
+		return
+	print("FAKE INTERSTITIAL shown")
+	done.call("")

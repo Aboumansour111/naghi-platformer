@@ -2054,21 +2054,59 @@ func _win() -> void:
 	for i in 4:
 		Effects.burst(_fx, player.position + Vector2(randf_range(-200, 200), randf_range(-320, -160)),
 			[Color(1, 0.85, 0.3), Color(1, 0.4, 0.3), Color(0.5, 0.9, 1.0), Color(0.6, 1, 0.5)][i], 24, 380.0, 1.0, 1.1, 500.0)
-	var stars := 1
-	if coins >= int(ceil(total_coins * 0.75)):
-		stars += 1
+	# v0.13 stars: finish / every coin / under the par time (from the level's length)
+	var bits := Game.STAR_FINISH
+	if coins >= total_coins:
+		bits |= Game.STAR_COINS
+	if elapsed <= par_time():
+		bits |= Game.STAR_FAST
 	if not hearts_lost:
-		stars += 1
+		bits |= Game.BIT_NOHIT
+	if not BOSS.is_empty():
+		bits |= Game.BIT_BOSS
+	var stars := Game._popcount(bits & 7)
+	var stars_before := Game.total_stars()
 	if stars == 3:  # the crowd cheers (a line others shout about Naghi in the series)
 		hud.show_toast("پلنگ مازندران، معمولیِ قهرمان!", Color(1.0, 0.9, 0.4))
 	Game.unlock_level(Game.next_id(Game.current_level))
-	var record := Game.record_result(Game.current_level, coins, elapsed, stars)
+	var record := Game.record_result(Game.current_level, coins, elapsed, stars, bits)
+	Game.note_win()
+	var news: Array = []   # v0.13: what this win opened (star milestones, achievements)
+	for m in Game.milestones_between(stars_before, Game.total_stars()):
+		for id in Game.Outfits.ITEMS:
+			var u: Array = Game.Outfits.ITEMS[id].unlock
+			if str(u[0]) == "stars" and int(u[1]) == m:
+				news.append("%s ستاره: %s" % [Game.fa(m), str(Game.Outfits.ITEMS[id].name)])
+	for a in Game.check_achievements():
+		news.append("دستاورد «%s»" % str(Game.ACHIEVEMENTS[a].name))
 	var daily := Game.daily_check(coins, total_coins, elapsed, not hearts_lost)
-	Game.last_result = {"coins": coins, "total": total_coins, "bonus": bonus_coins, "time": elapsed, "stars": stars, "record": record, "daily": daily}
+	Game.last_result = {"coins": coins, "total": total_coins, "bonus": bonus_coins, "time": elapsed, "stars": stars, "bits": bits, "par": par_time(), "record": record, "daily": daily, "news": news}
 	# a tween bound to this level node dies with it (scene change during the 1.6 s is safe)
 	var tw := create_tween()
 	tw.tween_interval(1.6)
 	tw.tween_callback(_show_victory_delayed)
+
+
+## v0.13: the par time of the third star, from the level's length (about 230 px/s + 10 s, in 5 s steps).
+func par_time() -> float:
+	return ceilf((LEVEL_END / 230.0 + 10.0) / 5.0) * 5.0
+
+
+var revive_used := false   # v0.13: one rewarded-ad revive per level
+
+
+## Back at the last checkpoint with one heart (after the revive ad).
+func revive() -> bool:
+	if revive_used or not player._dead:
+		return false
+	revive_used = true
+	finished = false
+	player.revive()
+	hud.close_game_over()
+	hud.set_hearts(player.hearts)
+	hud.set_controls_visible(true)
+	Game.play_music()
+	return true
 
 
 func _show_victory_delayed() -> void:
@@ -2088,6 +2126,7 @@ func _on_player_hurt(hearts_left: int) -> void:
 
 
 func _on_player_died() -> void:
+	Game.note_death()
 	finished = true
 	Game.stop_music()
 	hud.show_game_over()
