@@ -4373,6 +4373,9 @@ func _rewards_checks() -> void:
 	_check(pr == ["", "", ""] and Game.tickets == 60, "store: ticket packs %s -> %d" % [str(pr), Game.tickets])
 	_check(Game.TICKET_PACKS.tickets_5[1] == 9000 and Game.TICKET_PACKS.tickets_15[1] == 19000 and Game.TICKET_PACKS.tickets_40[1] == 39000 and Game.FULL_PRICE_TOMAN == 49000, "store: prices")
 	_check(Game.WORLD_TICKET_COST == 3 and Game.FREE_WORLDS == 3, "store: world unlock must stay 3 tickets, 3 free worlds")
+	for id in Game.DAILY_PAR:   # the daily "finish fast" goal follows the remixed (longer) levels
+		var lv_end := float(preload("res://scripts/level_ext.gd").EXT[id].end)
+		_check(Game.daily_time_goal(id) >= Game.DAILY_PAR[id] and Game.daily_time_goal(id) >= lv_end / 230.0 + 10.0, "daily: time goal of level %d too short" % id)
 	Game.full_version = false
 	Game.buy_full_version(func(x): pr.append(x))
 	_check(Game.full_version and Game.tickets == 70 and Game.item_unlocked("champion"), "store: full version bonus")

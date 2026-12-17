@@ -999,11 +999,21 @@ func daily_challenge() -> Dictionary:
 			c.value = [60.0, 70.0, 80.0][rng.randi_range(0, 2)]
 			c.text = "%s را با دست‌کم %s٪ سکه‌ها تمام کن" % [where, fa(int(c.value))]
 		"time":
-			c.value = float(DAILY_PAR.get(level, 120.0))
+			c.value = daily_time_goal(level)
 			c.text = "%s را زیر %s تمام کن" % [where, fa_time(c.value)]
 		_:
 			c.text = "%s را بدون از دست دادن حتی یک دل تمام کن" % where
 	return c
+
+
+## v0.12 levels are 1.6-2x longer: the "finish fast" goal is never under the level's par time + 15 s
+## (par = the third star's time, see level.par_time(), from the remixed length in scripts/level_ext.gd).
+func daily_time_goal(id: int) -> float:
+	var v := float(DAILY_PAR.get(id, 120.0))
+	var ext: Dictionary = preload("res://scripts/level_ext.gd").EXT
+	if ext.has(id):
+		v = maxf(v, ceilf((float(ext[id].end) / 230.0 + 10.0) / 5.0) * 5.0 + 15.0)
+	return v
 
 
 func daily_done_today() -> bool:
