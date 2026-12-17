@@ -10,7 +10,7 @@ extends "res://scripts/level.gd"
 
 func _setup() -> void:
 	LEVEL_END = 18000.0
-	FAR_BG = "res://assets/bg/bg_far_shushtar.jpg"   # water mills + falls, Dezful old bridge on the right
+	FAR_BG = "res://assets/bg/bg_far_shushtar.webp"   # water mills + falls, Dezful old bridge on the right
 	FAR_Y = -60.0
 	MID_TINT = Color(1, 1, 1, 0)
 	START_TOAST = "مرحلهٔ ۲۰ — شوشتر و دزفول. از دیوارها بالا برو!"

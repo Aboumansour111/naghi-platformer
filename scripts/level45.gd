@@ -13,7 +13,7 @@ extends "res://scripts/level.gd"
 
 func _setup() -> void:
 	LEVEL_END = 18200.0
-	FAR_BG = "res://assets/bg/bg_far_marvdasht.jpg"
+	FAR_BG = "res://assets/bg/bg_far_marvdasht.webp"
 	FAR_Y = -60.0
 	MID_TINT = Color(1, 1, 1, 0)
 	START_TOAST = "مرحلهٔ ۴۵ — موتورسواری در جادهٔ تخت جمشید!"

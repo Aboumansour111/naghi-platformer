@@ -14,7 +14,7 @@ extends "res://scripts/level.gd"
 
 func _setup() -> void:
 	LEVEL_END = 15700.0
-	FAR_BG = "res://assets/bg/bg_far_paddy.jpg"
+	FAR_BG = "res://assets/bg/bg_far_paddy.webp"
 	MID_TINT = Color(0.8, 0.95, 0.82, 0.85)
 	START_TOAST = "مرحلهٔ ۲ — شالیزار"
 	GROUND = [[0, 1800], [2010, 3500], [3720, 5150], [5370, 7300], [7520, 9500],

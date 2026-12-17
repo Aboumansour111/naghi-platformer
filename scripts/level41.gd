@@ -14,7 +14,7 @@ extends "res://scripts/level.gd"
 
 func _setup() -> void:
 	LEVEL_END = 18000.0
-	FAR_BG = "res://assets/bg/bg_far_riverbank.jpg"
+	FAR_BG = "res://assets/bg/bg_far_riverbank.webp"
 	FAR_Y = -60.0
 	MID_TINT = Color(1, 1, 1, 0)
 	START_TOAST = "مرحلهٔ ۴۱ — موتورسواری کنار زاینده‌رود!"

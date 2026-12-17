@@ -14,7 +14,7 @@ extends "res://scripts/level.gd"
 
 func _setup() -> void:
 	LEVEL_END = 19300.0   # v0.11.1: +2500 for the boss yard
-	FAR_BG = "res://assets/bg/bg_far_meymand.jpg"
+	FAR_BG = "res://assets/bg/bg_far_meymand.webp"
 	FAR_Y = -60.0
 	MID_TINT = Color(1, 1, 1, 0)
 	GROUND_TEX = "res://assets/sprites/ground_sand.png"

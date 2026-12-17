@@ -13,8 +13,8 @@ extends "res://scripts/level.gd"
 
 func _setup() -> void:
 	LEVEL_END = 17400.0
-	FAR_BG = "res://assets/bg/bg_far_elgoli.jpg"     # starts outside at the El-Goli pavilion
-	FAR_BG2 = [3600.0, "res://assets/bg/bg_far_tabriz.jpg"]  # then into the brick vaults (timches) of the bazaar
+	FAR_BG = "res://assets/bg/bg_far_elgoli.webp"     # starts outside at the El-Goli pavilion
+	FAR_BG2 = [3600.0, "res://assets/bg/bg_far_tabriz.webp"]  # then into the brick vaults (timches) of the bazaar
 	MID_TINT = Color(1, 1, 1, 0)          # indoors: no hills layer
 	START_TOAST = "مرحلهٔ ۱۷ — بازار تبریز. سوار فرش شو!"
 	GOAL_SPRITE = "res://assets/sprites/goal_tourbus.png"

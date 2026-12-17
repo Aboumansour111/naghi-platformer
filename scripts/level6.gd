@@ -12,7 +12,7 @@ extends "res://scripts/level.gd"
 
 func _setup() -> void:
 	LEVEL_END = 16900.0
-	FAR_BG = "res://assets/bg/bg_far_chalus.jpg"
+	FAR_BG = "res://assets/bg/bg_far_chalus.webp"
 	MID_TINT = Color(0.45, 0.55, 0.75, 0.9)
 	START_TOAST = "مرحلهٔ ۶ — جادهٔ چالوس، شب"
 	NIGHT = true

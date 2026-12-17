@@ -19,9 +19,9 @@ const RAMPART_X1 := 13040.0
 
 func _setup() -> void:
 	LEVEL_END = 17600.0
-	FAR_BG = "res://assets/bg/bg_far_zanjan.jpg"   # the Zanjan plain: Soltaniyeh dome, old stone bridge, bazaar roofs
+	FAR_BG = "res://assets/bg/bg_far_zanjan.webp"   # the Zanjan plain: Soltaniyeh dome, old stone bridge, bazaar roofs
 	FAR_Y = 0.0                                     # keep the dome top in frame
-	FAR_BG2 = [10800.0, "res://assets/bg/bg_far_babak.jpg"]   # then Babak castle on its ridge (the climb)
+	FAR_BG2 = [10800.0, "res://assets/bg/bg_far_babak.webp"]   # then Babak castle on its ridge (the climb)
 	MID_TINT = Color(1, 1, 1, 0)   # v0.6 polish: no ghosted green Mazandaran village layer here
 	START_TOAST = "مرحلهٔ ۱۸ — ارسباران. برو بالا!"
 	GOAL_SPRITE = "res://assets/sprites/camper.png"

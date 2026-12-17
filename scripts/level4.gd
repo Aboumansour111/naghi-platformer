@@ -12,7 +12,7 @@ extends "res://scripts/level.gd"
 
 func _setup() -> void:
 	LEVEL_END = 16600.0
-	FAR_BG = "res://assets/bg/bg_far_forest.jpg"
+	FAR_BG = "res://assets/bg/bg_far_forest.webp"
 	MID_TINT = Color(0.62, 0.78, 0.62, 0.85)
 	START_TOAST = "مرحلهٔ ۴ — جنگل هیرکانی"
 	GROUND = [[0, 2100], [2330, 3900], [4320, 6000], [6230, 7700], [8250, 10300],

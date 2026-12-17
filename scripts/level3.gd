@@ -14,7 +14,7 @@ extends "res://scripts/level.gd"
 
 func _setup() -> void:
 	LEVEL_END = 16500.0
-	FAR_BG = "res://assets/bg/bg_far_bazaar.jpg"
+	FAR_BG = "res://assets/bg/bg_far_bazaar.webp"
 	MID_TINT = Color(1, 1, 1, 0)          # indoors: no hills layer
 	START_TOAST = "مرحلهٔ ۳ — بازار"
 	GROUND = [[0, 2000], [2210, 3700], [3920, 5400], [5620, 7250], [7660, 9900],

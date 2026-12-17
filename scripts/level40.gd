@@ -18,10 +18,10 @@ extends "res://scripts/level.gd"
 
 func _setup() -> void:
 	LEVEL_END = 17200.0
-	FAR_BG = "res://assets/bg/bg_far_sioseh.jpg"
+	FAR_BG = "res://assets/bg/bg_far_sioseh.webp"
 	FAR_Y = -60.0
 	MID_TINT = Color(1, 1, 1, 0)
-	SEA_BG = "res://assets/bg/bg_river_under.jpg"
+	SEA_BG = "res://assets/bg/bg_river_under.webp"
 	WATER_TOP = Color(0.35, 0.7, 0.6, 0.14)
 	WATER_DEEP = Color(0.05, 0.22, 0.18, 0.42)
 	SEA_SAND = Color(0.78, 0.66, 0.46)

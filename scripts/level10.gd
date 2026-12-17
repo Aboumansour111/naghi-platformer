@@ -9,7 +9,7 @@ extends "res://scripts/level.gd"
 
 func _setup() -> void:
 	LEVEL_END = 17400.0
-	FAR_BG = "res://assets/bg/bg_far_site.jpg"
+	FAR_BG = "res://assets/bg/bg_far_site.webp"
 	MID_TINT = Color(1, 1, 1, 0)
 	START_TOAST = "مرحلهٔ ۱۰ — اتوبان، آسانسور کارگاهی!"
 	GOAL_SPRITE = "res://assets/sprites/goal_pars.png"

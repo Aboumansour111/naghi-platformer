@@ -11,7 +11,7 @@ extends "res://scripts/level.gd"
 
 func _setup() -> void:
 	LEVEL_END = 16500.0
-	FAR_BG = "res://assets/bg/bg_far_pamukkale.jpg"
+	FAR_BG = "res://assets/bg/bg_far_pamukkale.webp"
 	FAR_Y = -60.0
 	MID_TINT = Color(1, 1, 1, 0)
 	GROUND_TINT = Color(1.0, 0.98, 0.92)

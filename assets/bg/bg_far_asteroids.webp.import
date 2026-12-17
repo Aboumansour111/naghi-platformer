@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://clpu85vdveeiq"
+path="res://.godot/imported/bg_far_asteroids.webp-41230d1ba7ebec402e3dbb6df7b42cb1.image"
+
+[deps]
+
+source_file="res://assets/bg/bg_far_asteroids.webp"
+dest_files=["res://.godot/imported/bg_far_asteroids.webp-41230d1ba7ebec402e3dbb6df7b42cb1.image"]
+
+[params]
+

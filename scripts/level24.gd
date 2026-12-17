@@ -12,7 +12,7 @@ extends "res://scripts/level.gd"
 
 func _setup() -> void:
 	LEVEL_END = 15600.0
-	FAR_BG = "res://assets/bg/bg_far_hormuz.jpg"
+	FAR_BG = "res://assets/bg/bg_far_hormuz.webp"
 	FAR_Y = -60.0
 	MID_TINT = Color(1, 1, 1, 0)
 	START_TOAST = "مرحلهٔ ۲۴ — مرجان‌های کیش. نفس عمیق!"

@@ -12,7 +12,7 @@ extends "res://scripts/level.gd"
 
 func _setup() -> void:
 	LEVEL_END = 17400.0
-	FAR_BG = "res://assets/bg/bg_far_sarein.jpg"
+	FAR_BG = "res://assets/bg/bg_far_sarein.webp"
 	MID_TINT = Color(1, 1, 1, 0)   # v0.6 polish: no ghosted green Mazandaran village layer here
 	START_TOAST = "مرحلهٔ ۱۶ — سرعین. صبر کن آب‌فشان بزنه!"
 	GOAL_SPRITE = "res://assets/sprites/goal_khavar.png"

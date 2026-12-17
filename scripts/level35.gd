@@ -16,7 +16,7 @@ extends "res://scripts/level.gd"
 
 func _setup() -> void:
 	LEVEL_END = 19300.0   # v0.11.1: +2500 for the boss beach
-	FAR_BG = "res://assets/bg/bg_far_hormuz_cave.jpg"
+	FAR_BG = "res://assets/bg/bg_far_hormuz_cave.webp"
 	FAR_Y = -60.0
 	MID_TINT = Color(1, 1, 1, 0)
 	START_TOAST = "مرحلهٔ ۳۵ — غار زیر آب!"

@@ -9,18 +9,18 @@ extends Control
 const BgTex = preload("res://scripts/bg_tex.gd")
 
 const WORLDS := [
-	{"name": "شمال و تهران", "from": 1, "to": 7, "bg": "res://assets/bg/bg_far.jpg"},
-	{"name": "جادهٔ سفر", "from": 8, "to": 11, "bg": "res://assets/bg/bg_far_haraz.jpg"},
-	{"name": "ترکیه", "from": 12, "to": 15, "bg": "res://assets/bg/bg_far_istanbul.jpg"},
-	{"name": "سوریه", "from": 16, "to": 19, "bg": "res://assets/bg/bg_far_syria.jpg"},
-	{"name": "آذربایجان ایران", "from": 20, "to": 23, "bg": "res://assets/bg/bg_far_sabalan.jpg"},
-	{"name": "خوزستان", "from": 24, "to": 27, "bg": "res://assets/bg/bg_far_arvand.jpg"},
-	{"name": "هرمزگان", "from": 28, "to": 31, "bg": "res://assets/bg/bg_far_hormuz.jpg"},
-	{"name": "فضا", "from": 32, "to": 35, "bg": "res://assets/bg/bg_far_moon.jpg"},
-	{"name": "کرمان", "from": 36, "to": 39, "bg": "res://assets/bg/bg_far_lut.jpg"},
-	{"name": "اصفهان", "from": 40, "to": 43, "bg": "res://assets/bg/bg_far_sioseh.jpg"},
-	{"name": "فارس", "from": 44, "to": 47, "bg": "res://assets/bg/bg_far_persepolis.jpg"},
-	{"name": "گلستان", "from": 48, "to": 51, "bg": "res://assets/bg/bg_far_golestan.jpg"},
+	{"name": "شمال و تهران", "from": 1, "to": 7, "bg": "res://assets/bg/bg_far.webp"},
+	{"name": "جادهٔ سفر", "from": 8, "to": 11, "bg": "res://assets/bg/bg_far_haraz.webp"},
+	{"name": "ترکیه", "from": 12, "to": 15, "bg": "res://assets/bg/bg_far_istanbul.webp"},
+	{"name": "سوریه", "from": 16, "to": 19, "bg": "res://assets/bg/bg_far_syria.webp"},
+	{"name": "آذربایجان ایران", "from": 20, "to": 23, "bg": "res://assets/bg/bg_far_sabalan.webp"},
+	{"name": "خوزستان", "from": 24, "to": 27, "bg": "res://assets/bg/bg_far_arvand.webp"},
+	{"name": "هرمزگان", "from": 28, "to": 31, "bg": "res://assets/bg/bg_far_hormuz.webp"},
+	{"name": "فضا", "from": 32, "to": 35, "bg": "res://assets/bg/bg_far_moon.webp"},
+	{"name": "کرمان", "from": 36, "to": 39, "bg": "res://assets/bg/bg_far_lut.webp"},
+	{"name": "اصفهان", "from": 40, "to": 43, "bg": "res://assets/bg/bg_far_sioseh.webp"},
+	{"name": "فارس", "from": 44, "to": 47, "bg": "res://assets/bg/bg_far_persepolis.webp"},
+	{"name": "گلستان", "from": 48, "to": 51, "bg": "res://assets/bg/bg_far_golestan.webp"},
 ]
 
 const SWIPE_START := 25.0      # px of horizontal travel before a press becomes a swipe

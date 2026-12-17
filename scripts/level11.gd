@@ -11,7 +11,7 @@ extends "res://scripts/level.gd"
 
 func _setup() -> void:
 	LEVEL_END = 17000.0
-	FAR_BG = "res://assets/bg/bg_far_istanbul.jpg"
+	FAR_BG = "res://assets/bg/bg_far_istanbul.webp"
 	MID_TINT = Color(1, 1, 1, 0)
 	START_TOAST = "مرحلهٔ ۱۱ — استانبول، مواظب مرغ‌های دریایی باش!"
 	GOAL_SPRITE = "res://assets/sprites/goal_tourbus.png"

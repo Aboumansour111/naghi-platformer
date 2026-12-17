@@ -15,7 +15,7 @@ extends "res://scripts/level.gd"
 
 func _setup() -> void:
 	LEVEL_END = 17000.0
-	FAR_BG = "res://assets/bg/bg_far_oil.jpg"   # derricks on the hills -> pipelines -> Abadan refinery
+	FAR_BG = "res://assets/bg/bg_far_oil.webp"   # derricks on the hills -> pipelines -> Abadan refinery
 	FAR_Y = -60.0
 	MID_TINT = Color(1, 1, 1, 0)
 	START_TOAST = "مرحلهٔ ۲۱ — سوار الاغ! غازها و قوچ‌ها دنبالتن!"

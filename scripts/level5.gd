@@ -13,7 +13,7 @@ extends "res://scripts/level.gd"
 
 func _setup() -> void:
 	LEVEL_END = 16900.0
-	FAR_BG = "res://assets/bg/bg_far_caspian.jpg"
+	FAR_BG = "res://assets/bg/bg_far_caspian.webp"
 	MID_TINT = Color(1, 1, 1, 0)           # open sea: no hills layer
 	START_TOAST = "مرحلهٔ ۵ — ساحل خزر"
 	PIT_WATER = true

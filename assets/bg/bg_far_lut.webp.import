@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bjgnwtkua1guq"
+path="res://.godot/imported/bg_far_lut.webp-0591faf8de2f0468816069974f6a2407.image"
+
+[deps]
+
+source_file="res://assets/bg/bg_far_lut.webp"
+dest_files=["res://.godot/imported/bg_far_lut.webp-0591faf8de2f0468816069974f6a2407.image"]
+
+[params]
+

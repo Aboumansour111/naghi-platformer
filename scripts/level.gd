@@ -292,7 +292,7 @@ var _wind_fx: Array = []      # CPUParticles2D per wind zone
 var SEA: Array = []
 const SEA_SURFACE := 640.0
 const SEA_BED := 1180.0
-var SEA_BG := "res://assets/bg/bg_far_kish.jpg"   # the underwater view drawn behind the water
+var SEA_BG := "res://assets/bg/bg_far_kish.webp"   # the underwater view drawn behind the water
 ## v0.12 (world 10, Isfahan): the water tint top / deep and the bed colour (a river is greener)
 var WATER_TOP := Color(0.3, 0.8, 0.9, 0.12)
 var WATER_DEEP := Color(0.02, 0.2, 0.4, 0.38)
@@ -431,7 +431,7 @@ var _canteens: Array = []     # [{node, pos, cd}]
 var _thirst_bar: Control
 var _thirst_fill: ColorRect
 var _thirst_warned := false
-var FAR_BG := "res://assets/bg/bg_far.jpg"
+var FAR_BG := "res://assets/bg/bg_far.webp"
 var MID_TINT := Color(0.92, 0.95, 1.0)
 var START_TOAST := "برو که رفتیم!"
 
