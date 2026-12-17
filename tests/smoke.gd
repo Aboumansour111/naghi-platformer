@@ -4313,6 +4313,37 @@ func _rewards_checks() -> void:
 	Game.daily_date_override = "2027-01-12"
 	Game.claim_daily_gift()
 	_check(Game.login_day == 2 and Game.tickets == 5, "streak: old save does not continue the streak")
+	# v0.15 clock-rollback guard: a date earlier than the latest one seen gives no gift, no streak, no fresh ad caps
+	Game.clock_test = true
+	Game.last_seen = "2027-01-12"
+	Game.daily_date_override = "2027-01-12"
+	Game.note_today()
+	Game.daily_date_override = "2027-01-11"
+	_check(Game.clock_back() and not Game.gift_ready() and not Game.claim_daily_gift(), "clock: turned-back date gave the gift")
+	Game.ad_day = "2027-01-12"
+	Game.ad_count = Game.AD_MAX_PER_DAY
+	Game.ad_total_day = "2027-01-12"
+	Game.ad_total = Game.AD_DAY_CAP
+	_check(Game.ads_left_today() == 0 and Game.ads_total_left() == 0, "clock: turned-back date reset the ad caps")
+	Game.note_today()
+	_check(Game.last_seen == "2027-01-12", "clock: last seen date went backwards")
+	Game.daily_date_override = "2027-01-13"
+	_check(not Game.clock_back() and Game.gift_ready() and Game.ads_left_today() == Game.AD_MAX_PER_DAY, "clock: next real day blocked")
+	Game.note_today()
+	_check(Game.last_seen == "2027-01-13", "clock: last seen not moved forward")
+	Game.clock_test = false
+	Game.last_seen = ""
+	# v0.15 restore purchases: the store driver's owned SKUs give the full version back
+	var keep_full: bool = Game.full_version
+	var keep_store = Game.store
+	Game.full_version = false
+	var fs := RestoreStore.new()
+	Game.store = fs
+	_check(not Game.restore_purchases() and not Game.full_version, "restore: gave the full version with no owned SKU")
+	fs.skus = [Game.FULL_SKU]
+	_check(Game.restore_purchases() and Game.full_version, "restore: owned full version not restored")
+	Game.store = keep_store
+	Game.full_version = keep_full
 	# ad caps: tickets 2/day, every ad 8/day
 	Game.daily_date_override = "2027-02-01"
 	Game.ad_day = ""
@@ -5387,3 +5418,14 @@ func _level51_checks() -> void:
 	level.hud.set_hearts(3)
 	await _finish_level(level, player, 51)
 	await _shot("195_level51_victory")
+
+
+## v0.15 test store driver: owned_skus() answers what the test sets.
+class RestoreStore extends RefCounted:
+	var skus: Array = []
+
+	func purchase(_sku: String, done: Callable) -> void:
+		done.call("unavailable")
+
+	func owned_skus() -> Array:
+		return skus

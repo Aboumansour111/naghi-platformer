@@ -107,6 +107,8 @@ const BIT_BOSS := 16
 var login_day := 0             # day (1..7) of the streak claimed last, on gift_last
 var last_login_reward := 0
 var ad_total_day := ""
+var last_seen := ""             # v0.15 clock guard: the latest real date ("YYYY-MM-DD") this save has seen
+var clock_test := false         # tests only: run the clock guard with daily_date_override
 var ad_total := 0              # rewarded ads of every kind on ad_total_day
 var ad_items: Dictionary = {}  # item id -> ads watched for it
 var day7_doubled := ""         # the date the day-7 reward was doubled with an ad
@@ -148,6 +150,7 @@ func _ready() -> void:
 		add_child(p)
 		_players.append(p)
 	reload_progress()
+	restore_purchases()
 	sessions += 1   # v0.13: no interstitial in the first session
 	_save()
 	music_player = AudioStreamPlayer.new()
@@ -291,7 +294,24 @@ func unlock_world(wi: int) -> String:
 
 
 func gift_ready() -> bool:
-	return gift_last != today_key()
+	return gift_last != today_key() and not clock_back()
+
+
+## v0.15 clock-rollback guard: true while the date is earlier than the latest date this save has seen
+## (the phone's clock was turned back). Then no daily gift, no streak day and no fresh ad caps are given.
+func clock_back() -> bool:
+	if daily_date_override != "" and not clock_test:
+		return false
+	return last_seen != "" and today_key() < last_seen
+
+
+## Moves last_seen forward to today (never back).
+func note_today() -> void:
+	if daily_date_override != "" and not clock_test:
+		return
+	var t := today_key()
+	if t > last_seen:
+		last_seen = t
 
 
 ## v0.13 the daily gift is a 7-day login streak: LOGIN_REWARDS tickets (day 1 = DAILY_GIFT_TICKETS),
@@ -337,7 +357,7 @@ func watch_ad_double_day7(done: Callable) -> void:
 
 ## Rewarded ads of every kind left today (global cap AD_DAY_CAP).
 func ads_total_left() -> int:
-	return AD_DAY_CAP - (ad_total if ad_total_day == today_key() else 0)
+	return AD_DAY_CAP - (ad_total if ad_total_day == today_key() or clock_back() else 0)
 
 
 ## Every rewarded ad goes through here (the global daily cap).
@@ -347,7 +367,7 @@ func _rewarded(done: Callable) -> void:
 		return
 	ads.show_rewarded(func(r: String):
 		if r == "":
-			if ad_total_day != today_key():
+			if ad_total_day != today_key() and not clock_back():
 				ad_total_day = today_key()
 				ad_total = 0
 			ad_total += 1
@@ -504,7 +524,7 @@ func milestones_between(a: int, b: int) -> Array:
 
 
 func ads_left_today() -> int:
-	return AD_MAX_PER_DAY - (ad_count if ad_day == today_key() else 0)
+	return AD_MAX_PER_DAY - (ad_count if ad_day == today_key() or clock_back() else 0)
 
 
 ## Shows a rewarded ad; done.call(result): "" (+AD_TICKETS), "limit", "unavailable" or "skipped".
@@ -514,7 +534,7 @@ func watch_ad(done: Callable) -> void:
 		return
 	_rewarded(func(r: String):
 		if r == "":
-			if ad_day != today_key():
+			if ad_day != today_key() and not clock_back():
 				ad_day = today_key()
 				ad_count = 0
 			ad_count += 1
@@ -536,6 +556,19 @@ func buy_full_version(done: Callable) -> void:
 		done.call(r))
 
 
+## v0.15: on start, asks the store driver which SKUs this player owns (a reinstall or a new phone) and
+## gives the full version back. Ticket packs are consumed, so only FULL_SKU is restored (no bonus tickets
+## again). The real Poolakey driver must answer owned_skus() the same way as fake_store.gd.
+func restore_purchases() -> bool:
+	if full_version or store == null or not store.has_method("owned_skus"):
+		return false
+	if FULL_SKU in store.owned_skus():
+		full_version = true
+		_save()
+		return true
+	return false
+
+
 func _load_economy(cfg: ConfigFile) -> void:
 	tickets = int(cfg.get_value("economy", "tickets", 0))
 	var wb = cfg.get_value("economy", "worlds", [])
@@ -554,6 +587,7 @@ func _load_economy(cfg: ConfigFile) -> void:
 	var ai = cfg.get_value("economy", "ad_items", {})
 	ad_items = ai if ai is Dictionary else {}
 	day7_doubled = str(cfg.get_value("economy", "day7_doubled", ""))
+	last_seen = str(cfg.get_value("economy", "last_seen", ""))
 	sessions = int(cfg.get_value("economy", "sessions", 0))
 	completions = int(cfg.get_value("economy", "completions", 0))
 	if not cfg.has_section_key("economy", "tickets"):
@@ -1001,7 +1035,9 @@ func _save() -> void:
 	cfg.set_value("economy", "ad_total_day", ad_total_day)
 	cfg.set_value("economy", "ad_total", ad_total)
 	cfg.set_value("economy", "ad_items", ad_items)
+	note_today()
 	cfg.set_value("economy", "day7_doubled", day7_doubled)
+	cfg.set_value("economy", "last_seen", last_seen)
 	cfg.set_value("economy", "sessions", sessions)
 	cfg.set_value("economy", "completions", completions)
 	cfg.save(SAVE_PATH)
@@ -1081,7 +1117,7 @@ func daily_check(coins: int, total: int, time_s: float, no_hit: bool) -> int:
 	if not ok:
 		return 0
 	daily_active = false
-	if not daily_done_today():
+	if not daily_done_today() and not clock_back():
 		daily_streak = current_streak() + 1
 		daily_last = today_key()
 		_save()
