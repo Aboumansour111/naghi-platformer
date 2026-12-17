@@ -4255,6 +4255,10 @@ func _rewards_checks() -> void:
 	Game.login_day = 0
 	Game.owned.erase(Game.LOGIN_RARE_ITEM)
 	Game.achieved.erase("streak7")
+	# other achievements give tickets of their own; hold them as done so only the streak is counted
+	for aid in Game.ACHIEVEMENTS:
+		if aid != "streak7":
+			Game.achieved[aid] = true
 	var got := []
 	for d in 7:
 		Game.daily_date_override = "2027-01-%02d" % (d + 1)
