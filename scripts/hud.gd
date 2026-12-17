@@ -54,13 +54,15 @@ func _ready() -> void:
 	ci.texture = load("res://assets/ui/coin_icon.png")
 	ci.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	coin_box.add_child(ci)
-	coin_label = Game.make_label("۰", 40, Color(1, 0.93, 0.6), 9)
+	coin_label = Game.make_label("۰", Game.FS.hud, Color(1, 0.93, 0.6), 9)
+	coin_label.name = "CoinCount"
 	coin_box.add_child(coin_label)
-	bonus_label = Game.make_label("", 28, Color(1, 0.8, 0.35), 7)  # combo bonus, separate from coins
+	bonus_label = Game.make_label("", Game.FS.small, Color(1, 0.8, 0.35), 7)  # combo bonus, separate from coins
 	bonus_label.name = "BonusLabel"
 	coin_box.add_child(bonus_label)
 
-	time_label = Game.make_label("۰:۰۰", 34, Color(1, 1, 1), 8)
+	time_label = Game.make_label("۰:۰۰", Game.FS.hud, Color(1, 1, 1), 8)
+	time_label.name = "TimeLabel"
 	root.add_child(time_label)
 	Game.place(time_label, [0.5, 0, 0.5, 0], [-100, 14, 100, 64])
 
@@ -110,7 +112,7 @@ func _ready() -> void:
 	gun.position = Vector2(95, 95)
 	gun.scale = Vector2(1.3, 1.3)
 	btn_shoot.add_child(gun)
-	ammo_label = Game.make_label("", 30, Color(1, 0.95, 0.7), 5)
+	ammo_label = Game.make_label("", Game.FS.body, Color(1, 0.95, 0.7), 5)
 	ammo_label.position = Vector2(150, 150)
 	btn_shoot.add_child(ammo_label)
 	btn_dash = _touch("res://assets/ui/btn_right.png", "dash")
@@ -314,7 +316,7 @@ func _build_pause() -> void:
 	var panel := Game.make_panel(Vector2(560, 600))
 	_center(panel, pause_layer)
 	var box := _vbox(panel)
-	box.add_child(Game.make_label("مکث", 64, Color(1, 0.88, 0.45), 12))
+	box.add_child(Game.make_label("مکث", Game.FS.title, Color(1, 0.88, 0.45), 12))
 	var resume := Game.make_button("ادامه")
 	resume.pressed.connect(func(): set_paused(false))
 	box.add_child(resume)
@@ -384,7 +386,7 @@ func show_victory(coins: int, total: int, time_s: float, stars: int, record := f
 	var box := _vbox(panel)
 	if news_h > 0 and daily >= 0 and has_next:
 		box.add_theme_constant_override("separation", 8)
-	box.add_child(Game.make_label("فدایی داری!" if stars == 3 else "من نوکرتم!", 56, Color(1, 0.86, 0.35), 14))
+	box.add_child(Game.make_label("فدایی داری!" if stars == 3 else "من نوکرتم!", Game.FS.title, Color(1, 0.86, 0.35), 14))
 	var star_row := HBoxContainer.new()
 	star_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	star_row.add_theme_constant_override("separation", 10)
@@ -402,22 +404,22 @@ func show_victory(coins: int, total: int, time_s: float, stars: int, record := f
 	var par: float = Game.last_result.get("par", 0.0)
 	var ct := "سکه‌ها: %s از %s" % [Game.fa(mini(coins, total)), Game.fa(total)]
 	if bonus > 0:
-		ct += "  ·  جایزهٔ کمبو: +%s" % Game.fa(bonus)
+		ct += Game.SEP + "جایزهٔ کمبو: +%s" % Game.fa(bonus)
 	if bits & Game.STAR_COINS:
-		ct += "  ·  همه!"
-	var cl := Game.make_label(ct, 36, Color(1, 0.97, 0.88), 9)
+		ct += Game.SEP + "همه!"
+	var cl := Game.make_label(ct, Game.FS.big, Color(1, 0.97, 0.88), 9)
 	cl.name = "CoinsLabel"
 	box.add_child(cl)
-	var tl := Game.make_label("زمان: %s  ·  استاندارد: %s%s" % [Game.fa_time(time_s), Game.fa_time(par), "  ·  ستاره!" if bits & Game.STAR_FAST else ""], 32, Color(1, 0.97, 0.88), 9)
+	var tl := Game.make_label(("زمان: %s" + Game.SEP + "استاندارد: %s%s") % [Game.fa_time(time_s), Game.fa_time(par), Game.SEP + "ستاره!" if bits & Game.STAR_FAST else ""], Game.FS.body, Color(1, 0.97, 0.88), 9)
 	tl.name = "StarGoals"
 	box.add_child(tl)
 	var best := Game.best_text(Game.current_level)   # v0.13.2: «رکورد تازه!» is now the badge on the panel
-	var best_l := Game.make_label(best, 26, Color(0.75, 1.0, 0.6) if record else Color(1, 0.92, 0.75), 7)
+	var best_l := Game.make_label(best, Game.FS.small, Color(0.75, 1.0, 0.6) if record else Color(1, 0.92, 0.75), 7)
 	best_l.name = "BestLabel"
 	box.add_child(best_l)
 	var news: Array = Game.last_result.get("news", [])
 	if not news.is_empty():
-		var nl := Game.make_label("باز شد: " + "، ".join(news), 22, Color(0.75, 1.0, 0.6), 6)
+		var nl := Game.make_label("باز شد: " + "، ".join(news), Game.FS.tiny, Color(0.75, 1.0, 0.6), 6)
 		nl.name = "NewsLabel"
 		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nl.custom_minimum_size = Vector2(580, 0)
@@ -425,7 +427,7 @@ func show_victory(coins: int, total: int, time_s: float, stars: int, record := f
 	if daily >= 0:
 		var dt := "چالش روزانه انجام شد! %s روز پشت‌سرهم" % Game.fa(Game.current_streak()) if daily == 1 \
 			else "چالش روزانه: این بار نشد، دوباره بزن!"
-		var dl := Game.make_label(dt, 28, Color(1.0, 0.8, 0.35) if daily == 1 else Color(1, 0.75, 0.6), 7)
+		var dl := Game.make_label(dt, Game.FS.small, Color(1.0, 0.8, 0.35) if daily == 1 else Color(1, 0.75, 0.6), 7)
 		dl.name = "DailyLabel"
 		box.add_child(dl)
 	if has_next:

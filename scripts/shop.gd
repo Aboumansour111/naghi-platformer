@@ -8,6 +8,8 @@ var _wallet_label: Label
 var _msg: Label
 var _list: VBoxContainer
 var _tickets_label: Label
+var _stars_label: Label
+var _full_label: Label
 var _ticket_row: HBoxContainer
 var _pack_row: HBoxContainer
 
@@ -24,13 +26,26 @@ func _ready() -> void:
 	box.add_theme_constant_override("separation", 10)
 	Game.place(box, [0, 0, 1, 1], [40, 26, -40, -26])
 	panel.add_child(box)
-	box.add_child(Game.make_label("فروشگاه", 46, Color(1.0, 0.86, 0.35), 10))
-	_wallet_label = Game.make_label("", 30, Color(1, 0.95, 0.6), 8)
-	_wallet_label.name = "ShopWallet"
-	box.add_child(_wallet_label)
-	_tickets_label = Game.make_label("", 30, Color(1, 0.85, 0.55), 8)
-	_tickets_label.name = "ShopTickets"
-	box.add_child(_tickets_label)
+	box.add_child(Game.make_label("فروشگاه", Game.FS.head, Color(1.0, 0.86, 0.35), 10))
+	var head := HBoxContainer.new()   # v0.13.2 coin, star and ticket counters with icons, one row
+	head.name = "ShopCounters"
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_theme_constant_override("separation", 44)
+	box.add_child(head)
+	var wc := Game.make_counter("coin", "", Game.FS.big)
+	wc.name = "ShopWallet"
+	head.add_child(wc)
+	_wallet_label = wc.get_node("Value")
+	var sc := Game.make_counter("star", "", Game.FS.big)
+	sc.name = "ShopStars"
+	head.add_child(sc)
+	_stars_label = sc.get_node("Value")
+	var tc := Game.make_counter("ticket", "", Game.FS.big, Color(1, 0.85, 0.55))
+	tc.name = "ShopTickets"
+	head.add_child(tc)
+	_tickets_label = tc.get_node("Value")
+	_full_label = Game.make_label("نسخهٔ کامل داری", Game.FS.small, Color(0.75, 1.0, 0.6), 6)
+	head.add_child(_full_label)
 	_ticket_row = HBoxContainer.new()
 	_ticket_row.name = "TicketRow"
 	_ticket_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -96,7 +111,7 @@ func open_achievements() -> Node:
 		var reward := "%s بلیت" % Game.fa(int(a.get("tickets", 0)))
 		if a.has("item"):
 			reward += " + " + str(Game.Outfits.ITEMS[a.item].name)
-		var l := Game.make_label("%s %s: %s  (%s)" % ["گرفتی ·" if got else "•", str(a.name), str(a.desc), reward], 21, Color(0.75, 1.0, 0.6) if got else Color(1, 1, 1, 0.8), 3)
+		var l := Game.make_label("%s %s: %s  (%s)" % ["گرفتی!" if got else "•", str(a.name), str(a.desc), reward], 21, Color(0.75, 1.0, 0.6) if got else Color(1, 1, 1, 0.8), 3)
 		l.name = "Ach_" + str(id)
 		box.add_child(l)
 	var close := Game.make_button("بستن", Vector2(200, 60))
@@ -108,7 +123,8 @@ func open_achievements() -> Node:
 
 
 func refresh() -> void:
-	_wallet_label.text = "امتیاز سکه: %s  ·  ستاره: %s از %s" % [Game.fa(Game.wallet), Game.fa(Game.total_stars()), Game.fa(Game.STAR_MAX)]
+	_wallet_label.text = Game.fa(Game.wallet)
+	_stars_label.text = "%s از %s" % [Game.fa(Game.total_stars()), Game.fa(Game.STAR_MAX)]
 	_refresh_tickets()
 	for c in _list.get_children():
 		c.queue_free()
@@ -125,10 +141,10 @@ func _make_row(id: String, it: Dictionary) -> HBoxContainer:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
 	var have := int(Game.owned.get(id, 0))
-	var label := "%s  ·  %s بلیت" % [str(it.name), Game.fa(int(it.price))]
+	var label := str(it.name) + Game.SEP + "%s بلیت" % Game.fa(int(it.price))
 	if it.kind == "consumable" and have > 0:
-		label += "  ·  داری: %s" % Game.fa(have)
-	var l := Game.make_label(label, 26, Color.WHITE, 6)
+		label += Game.SEP + "داری: %s" % Game.fa(have)
+	var l := Game.make_label(label, Game.FS.body, Color.WHITE, 6)
 	l.custom_minimum_size = Vector2(560, 0)
 	row.add_child(l)
 	if it.kind == "outfit" and have > 0:
@@ -164,7 +180,8 @@ func try_buy(id: String) -> String:
 # ---------------------------------------------------------------- Phase B: tickets
 
 func _refresh_tickets() -> void:
-	_tickets_label.text = "بلیت‌های تو: %s" % Game.fa(Game.tickets) + ("  ·  نسخهٔ کامل داری" if Game.full_version else "")
+	_tickets_label.text = Game.fa(Game.tickets)
+	_full_label.visible = Game.full_version
 	for c in _ticket_row.get_children():
 		c.queue_free()
 	var nd := Game.next_login_day()

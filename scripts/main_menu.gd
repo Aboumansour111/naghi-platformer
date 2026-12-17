@@ -93,7 +93,7 @@ func _ready() -> void:
 	levels.pressed.connect(open_level_select)
 	box.add_child(levels)
 
-	var hint := Game.make_label("سکه جمع کن، روی غازها بپر، چای بخور و به ماشین آخر مرحله برس!" + ("  ·  سوغاتی: %s از %s" % [Game.fa(Game.souvenirs.size()), Game.fa(Game.SOUVENIR_TOTAL)] if Game.unlocked >= 11 or Game.UNLOCK_ALL_FOR_TESTING else ""), 26, Color(1, 1, 1, 0.95), 7)
+	var hint := Game.make_label("سکه جمع کن، روی غازها بپر، چای بخور و به ماشین آخر مرحله برس!" + (Game.SEP + "سوغاتی: %s از %s" % [Game.fa(Game.souvenirs.size()), Game.fa(Game.SOUVENIR_TOTAL)] if Game.unlocked >= 11 or Game.UNLOCK_ALL_FOR_TESTING else ""), Game.FS.small, Color(1, 1, 1, 0.95), 7)
 	var ribbon := ColorRect.new()   # v0.11: dark ribbon so the hint reads on any ground
 	ribbon.name = "HintRibbon"
 	ribbon.color = Color(0.1, 0.05, 0.0, 0.42)
@@ -125,7 +125,7 @@ func _ready() -> void:
 	add_child(shop)
 
 	var streak := Game.current_streak()
-	var dtext := "چالش روزانه" + ("  ·  %s روز" % Game.fa(streak) if streak > 0 else "")
+	var dtext := "چالش روزانه" + (Game.SEP + "%s روز" % Game.fa(streak) if streak > 0 else "")
 	var daily := Game.make_button(dtext, Vector2(394, 60))
 	daily.name = "DailyButton"
 	Game.place(daily, [0, 0, 0, 0], [16, 110, 410, 170])  # top-left, under the sound toggles (clear of title + hero)
@@ -239,8 +239,8 @@ func _show_about() -> void:
 	box.add_theme_constant_override("separation", 12)
 	Game.place(box, [0, 0, 1, 1], [40, 30, -40, -30])
 	panel.add_child(box)
-	box.add_child(Game.make_label("درباره", 44, Color(1.0, 0.86, 0.35), 10))
-	var txt := Game.make_label(ABOUT_TEXT, 24, Color.WHITE, 6)
+	box.add_child(Game.make_label("درباره", Game.FS.head, Color(1.0, 0.86, 0.35), 10))
+	var txt := Game.make_label(ABOUT_TEXT, Game.FS.small, Color.WHITE, 6)
 	txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	txt.custom_minimum_size = Vector2(880, 0)
 	box.add_child(txt)
@@ -267,9 +267,9 @@ func _show_daily() -> void:
 	box.add_theme_constant_override("separation", 14)
 	Game.place(box, [0, 0, 1, 1], [40, 30, -40, -30])
 	panel.add_child(box)
-	box.add_child(Game.make_label("چالش امروز", 46, Color(1.0, 0.86, 0.35), 10))
+	box.add_child(Game.make_label("چالش امروز", Game.FS.head, Color(1.0, 0.86, 0.35), 10))
 	var c := Game.daily_challenge()
-	var goal := Game.make_label(str(c.text), 32, Color.WHITE, 8)
+	var goal := Game.make_label(str(c.text), Game.FS.big, Color.WHITE, 8)
 	goal.name = "DailyGoal"
 	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	goal.custom_minimum_size = Vector2(800, 0)
@@ -277,7 +277,7 @@ func _show_daily() -> void:
 	var streak := Game.current_streak()
 	var st := "امروز انجامش دادی! فردا یک چالش تازه." if Game.daily_done_today() \
 		else ("%s روز پشت‌سرهم؛ امروز هم بزن که قطع نشه!" % Game.fa(streak) if streak > 0 else "هر روز یکی بزن تا رکورد روزهای پشت‌سرهمت بالا بره.")
-	box.add_child(Game.make_label(st, 26, Color(1, 0.92, 0.75), 6))
+	box.add_child(Game.make_label(st, Game.FS.small, Color(1, 0.92, 0.75), 6))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 18)

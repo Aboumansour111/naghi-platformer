@@ -6,7 +6,8 @@ extends ColorRect
 const Outfits = preload("res://scripts/outfits.gd")
 var _msg: Label
 var _list: VBoxContainer
-var _head: Label
+var _stars: HBoxContainer
+var _tickets: HBoxContainer
 
 
 func _ready() -> void:
@@ -20,10 +21,18 @@ func _ready() -> void:
 	box.add_theme_constant_override("separation", 8)
 	Game.place(box, [0, 0, 1, 1], [36, 20, -36, -20])
 	panel.add_child(box)
-	box.add_child(Game.make_label("کمد لباس", 42, Color(1.0, 0.86, 0.35), 8))
-	_head = Game.make_label("", 24, Color(1, 0.92, 0.7), 6)
-	_head.name = "WardrobeHead"
-	box.add_child(_head)
+	box.add_child(Game.make_label("کمد لباس", Game.FS.head, Color(1.0, 0.86, 0.35), 8))
+	var head := HBoxContainer.new()   # v0.13.2 star and ticket counters with icons
+	head.name = "WardrobeHead"
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_theme_constant_override("separation", 48)
+	box.add_child(head)
+	_stars = Game.make_counter("star", "", Game.FS.body)
+	_stars.name = "StarCounter"
+	head.add_child(_stars)
+	_tickets = Game.make_counter("ticket", "", Game.FS.body)
+	_tickets.name = "TicketCounter"
+	head.add_child(_tickets)
 	var sc := ScrollContainer.new()
 	sc.custom_minimum_size = Vector2(1060, 420)
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -32,7 +41,7 @@ func _ready() -> void:
 	_list.add_theme_constant_override("separation", 6)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(_list)
-	_msg = Game.make_label("لباس‌ها با سکه خریده نمی‌شوند؛ با ستاره، دستاورد، بلیت یا تبلیغ باز می‌شوند.", 21, Color(1, 1, 1, 0.85), 6)
+	_msg = Game.make_label("لباس‌ها با سکه خریده نمی‌شوند؛ با ستاره، دستاورد، بلیت یا تبلیغ باز می‌شوند.", Game.FS.tiny, Color(1, 1, 1, 0.85), 6)
 	_msg.name = "WardrobeMessage"
 	_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_msg.custom_minimum_size = Vector2(1000, 0)
@@ -45,7 +54,8 @@ func _ready() -> void:
 
 
 func refresh() -> void:
-	_head.text = "ستاره‌ها: %s از %s  ·  بلیت: %s" % [Game.fa(Game.total_stars()), Game.fa(Game.STAR_MAX), Game.fa(Game.tickets)]
+	(_stars.get_node("Value") as Label).text = "%s از %s" % [Game.fa(Game.total_stars()), Game.fa(Game.STAR_MAX)]
+	(_tickets.get_node("Value") as Label).text = Game.fa(Game.tickets)
 	for c in _list.get_children():
 		c.queue_free()
 	_list.add_child(_row("", "پیش‌فرض دنیا (هر دنیا لباس خودش)", "outfit"))
@@ -64,7 +74,7 @@ func _row(id: String, title: String, slot: String) -> HBoxContainer:
 	row.add_theme_constant_override("separation", 12)
 	var open := id == "" or Game.item_unlocked(id)
 	var worn := (Game.outfit if slot == "outfit" else Game.hat) == id
-	var l := Game.make_label(title + ("" if id == "" else "  ·  " + (("باز است" if open else Outfits.unlock_text(id)))), 23, Color.WHITE if open else Color(1, 1, 1, 0.6), 4)
+	var l := Game.make_label(title + ("" if id == "" else Game.SEP + (("باز است" if open else Outfits.unlock_text(id)))), Game.FS.small, Color.WHITE if open else Color(1, 1, 1, 0.6), 4)
 	l.custom_minimum_size = Vector2(740, 0)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(l)

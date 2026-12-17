@@ -160,6 +160,8 @@ func _run() -> void:
 			await get_tree().process_frame
 			var dg: Node = menu.find_child("DailyGoal", true, false)
 			_check(dg != null and str(dg.text) != "", "daily panel / goal missing")
+			_check(_latin_digits(menu) == "", "daily: Latin digits on screen: " + _latin_digits(menu))
+			await _shot("01k_daily")
 			menu.find_child("DailyClose", true, false).pressed.emit()
 			await get_tree().process_frame
 		var d_last := Game.daily_last
@@ -308,6 +310,7 @@ func _run() -> void:
 		var rb: Node = level.hud.find_child("RecordBadge", true, false)
 		_check(rb != null and rb.visible and str((rb.get_node("RecordText") as Label).text) == "رکورد تازه!", "record badge missing on a new record")
 		_check(rb != null and (rb.get_node("Sparkles") as CPUParticles2D).emitting, "record badge has no sparkles")
+		_check(_latin_digits(level.hud) == "", "victory / HUD: Latin digits on screen: " + _latin_digits(level.hud))
 		await _shot("05b_victory_record")
 		# stomp combo: two geese in a row without landing pays bonus coins
 		var c_before: int = level.coins
@@ -4239,6 +4242,8 @@ func _shop_checks() -> void:
 			ap.queue_free()
 			Game.tickets = keep_tickets
 			await get_tree().process_frame
+			_check(sp.find_child("ShopCounters", true, false) != null and not (sp.find_child("ShopTickets", true, false).get_node("Icon") is TextureRect), "shop: counters with icons missing")
+			_check(_latin_digits(sp) == "", "shop: Latin digits on screen: " + _latin_digits(sp))
 			await _shot("01e_shop")
 			menu.find_child("ShopClose", true, false).pressed.emit()
 			await _wait(0.2)
@@ -4463,6 +4468,8 @@ func _wardrobe_checks(menu: Node) -> void:
 			_check(wp != null and wp.find_child("Row_outfit_none", true, false) != null and wp.find_child("Row_hat_hat_crown", true, false) != null, "wardrobe: screen rows missing")
 			if wp:
 				_check(wp.wear("", "outfit") and Game.outfit == "", "wardrobe screen: world default not chosen")
+				_check(wp.find_child("StarCounter", true, false) != null and wp.find_child("TicketCounter", true, false) != null, "wardrobe: star / ticket counters missing")
+				_check(_latin_digits(wp) == "", "wardrobe: Latin digits on screen: " + _latin_digits(wp))
 				await _shot("01i_wardrobe")
 				wp.find_child("WardrobeClose", true, false).pressed.emit()
 				await _wait(0.2)
@@ -4475,6 +4482,19 @@ func _wardrobe_checks(menu: Node) -> void:
 	Game.best = keep[4]
 	Game.full_version = keep[5]
 	Game._save()
+
+
+## v0.13.2: text of the first visible label that shows a Latin digit ("" = every number is Persian)
+func _latin_digits(n: Node) -> String:
+	if n is Label and (n as Label).is_visible_in_tree():
+		for ch in (n as Label).text:
+			if ch >= "0" and ch <= "9":
+				return (n as Label).text
+	for c in n.get_children():
+		var r := _latin_digits(c)
+		if r != "":
+			return r
+	return ""
 
 
 ## v0.13.1: every hat (and the jacket) on Naghi in several poses, facing right then left (screenshots only)

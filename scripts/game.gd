@@ -3,6 +3,10 @@ extends Node
 
 const SFX_NAMES := ["jump", "coin", "stomp", "hurt", "powerup", "checkpoint", "victory", "click", "cork_pop"]
 const FA_DIGITS := ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"]
+## v0.13.2 one type scale for every screen (Vazirmatn Bold; Lalezar stays for popups and the record badge)
+const FS := {"title": 56, "head": 42, "hud": 38, "big": 34, "body": 28, "small": 24, "tiny": 22}
+## between two facts on one line: «·» looked exactly like the Persian zero «۰» in Vazirmatn
+const SEP := "  |  "
 
 var sfx: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
@@ -957,7 +961,7 @@ func best_text(n: int) -> String:
 	if not best.has(n):
 		return ""
 	var b: Dictionary = best[n]
-	return "رکورد: %s ستاره · %s · %s سکه" % [fa(int(b.stars)), fa_time(float(b.time)), fa(int(b.coins))]
+	return ("رکورد: %s ستاره" + SEP + "%s" + SEP + "%s سکه") % [fa(int(b.stars)), fa_time(float(b.time)), fa(int(b.coins))]
 
 
 func collect_souvenir(n: int) -> void:
@@ -1137,6 +1141,67 @@ func make_button(text: String, size := Vector2(340, 96)) -> TextureButton:
 		play_sfx("click"))
 	b.button_up.connect(func(): b.scale = Vector2.ONE)
 	return b
+
+
+## v0.13.2 a counter: icon (coin / star / ticket) + a Persian number. The number label is the child
+## named "Value"; set its text with Game.fa(...).
+func make_counter(kind: String, text: String, size: int = 28, color := Color(1, 0.95, 0.7)) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", int(size * 0.3))
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ic: Control
+	if kind == "ticket":
+		ic = TicketIcon.new()
+	else:
+		var tr := TextureRect.new()
+		tr.texture = load("res://assets/ui/star.png" if kind == "star" else "res://assets/ui/coin_icon.png")
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic = tr
+	ic.name = "Icon"
+	ic.custom_minimum_size = Vector2(size * 1.3, size * 1.3)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(ic)
+	var l := make_label(text, size, color, maxi(5, int(size * 0.25)))
+	l.name = "Value"
+	row.add_child(l)
+	return row
+
+
+## A small drawn ticket (no new texture): notched sides, a perforation, a star on the stub.
+class TicketIcon extends Control:
+	func _draw() -> void:
+		var w := size.x * 0.92
+		var h := size.y * 0.6
+		var r := h * 0.2
+		draw_set_transform(size / 2.0, -0.2, Vector2.ONE)
+		var pts := PackedVector2Array([Vector2(-w / 2, -h / 2), Vector2(w / 2, -h / 2)])
+		for i in 9:   # right notch
+			var t := PI * i / 8.0
+			pts.append(Vector2(w / 2 - r * sin(t), -r * cos(t)))
+		pts.append(Vector2(w / 2, h / 2))
+		pts.append(Vector2(-w / 2, h / 2))
+		for i in 9:   # left notch
+			var t := PI * i / 8.0
+			pts.append(Vector2(-w / 2 + r * sin(t), r * cos(t)))
+		var dark := Color(0.35, 0.16, 0.03)
+		var outline := pts.duplicate()
+		outline.append(pts[0])
+		draw_colored_polygon(pts, Color(1.0, 0.66, 0.18))
+		draw_rect(Rect2(-w / 2 + 2, -h / 2 + 2, w - 4, h * 0.22), Color(1, 0.85, 0.45, 0.8))
+		draw_polyline(outline, dark, maxf(1.5, size.y * 0.06), true)
+		var px := w * 0.2
+		var y := -h / 2 + 3.0
+		while y < h / 2 - 3.0:   # perforation
+			draw_line(Vector2(px, y), Vector2(px, minf(y + h * 0.1, h / 2 - 3.0)), Color(dark, 0.7), maxf(1.0, size.y * 0.04))
+			y += h * 0.18
+		var st := PackedVector2Array()
+		for i in 10:
+			var a := -PI / 2 + PI * i / 5.0
+			var rr := h * (0.3 if i % 2 == 0 else 0.13)
+			st.append(Vector2(-w * 0.12, 0) + Vector2(cos(a), sin(a)) * rr)
+		draw_colored_polygon(st, Color(0.85, 0.2, 0.12))
 
 
 func make_panel(size: Vector2) -> NinePatchRect:

@@ -544,9 +544,9 @@ func _lock_sign(page: Control, wi: int, vs: Vector2, live: bool) -> void:
 	Game.place(box, [0, 0, 1, 1], [30, 22, -30, -22])
 	board.add_child(box)
 	box.add_child(Game.make_label("این دنیا قفله", 40, Color(1.0, 0.86, 0.35), 10))
-	var have := Game.make_label("بلیت‌های تو: %s" % Game.fa(Game.tickets), 28, Color.WHITE, 7)
-	have.name = "LockTickets"
-	box.add_child(have)
+	var have_row := Game.make_counter("ticket", "بلیت‌های تو: %s" % Game.fa(Game.tickets), Game.FS.body, Color.WHITE)   # v0.13.2 icon
+	have_row.get_node("Value").name = "LockTickets"
+	box.add_child(have_row)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
