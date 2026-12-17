@@ -61,10 +61,27 @@ const SHOP_ITEMS := {
 		"desc": "مرحلهٔ بعدی را با چهار دل شروع می‌کنی."},
 	"tea": {"name": "چای اضافه", "price": 40, "kind": "consumable",
 		"desc": "مرحلهٔ بعدی با یک استکان چای شروع می‌شود (۸ ثانیه شکست‌ناپذیر)."},
-	# outfits: the id is the sprite prefix (hero_<id>_*.png); plain colours, no badge or writing
-	"blue": {"name": "دوبندهٔ آبی", "price": 150, "kind": "outfit",
-		"desc": "از منوی فروشگاه بپوشش یا درش بیار (دنیای خوزستان کت‌وشلوار خودش را دارد)."},
 }
+# --- v0.13 wardrobe (scripts/outfits.gd): outfits and hats are never bought with coins.
+const Outfits = preload("res://scripts/outfits.gd")
+const STAR_MAX := 153            # 51 levels x 3 stars
+var hat := ""                    # worn hat id ("" = none)
+## ~12 achievements: each gives tickets and/or an outfit (scripts/outfits.gd "ach" unlocks)
+const ACHIEVEMENTS := {
+	"first_clear": {"name": "اولین قدم", "desc": "اولین مرحله را تمام کن.", "tickets": 1},
+	"world1": {"name": "قهرمان شمال", "desc": "همهٔ مرحله‌های شمال و تهران را تمام کن.", "tickets": 1, "item": "hat_cap"},
+	"world3": {"name": "مسافر ترکیه", "desc": "دنیای ترکیه را تمام کن.", "tickets": 2},
+	"world6": {"name": "شب عروسی", "desc": "دنیای خوزستان را تمام کن.", "tickets": 2},
+	"world12": {"name": "سراسر ایران", "desc": "همهٔ دنیاها را تمام کن.", "tickets": 3},
+	"three_star10": {"name": "ده سه‌ستاره", "desc": "ده مرحله را با سه ستاره تمام کن.", "tickets": 1, "item": "hat_straw"},
+	"souvenirs10": {"name": "کلکسیونر", "desc": "ده سوغاتی پیدا کن.", "tickets": 1, "item": "yellow"},
+	"no_hit10": {"name": "بی‌خط و خش", "desc": "ده مرحله را بی‌آنکه دلی از دست بدهی تمام کن.", "tickets": 1, "item": "kapshan_blue"},
+	"all_coins5": {"name": "سکه‌جمع‌کن", "desc": "همهٔ سکه‌های پنج مرحله را جمع کن.", "tickets": 2},
+	"fast10": {"name": "تندباد", "desc": "ده مرحله را زیر زمان استاندارد تمام کن.", "tickets": 2},
+	"boss1": {"name": "غول‌کُش", "desc": "یک غول را شکست بده.", "tickets": 1},
+	"streak7": {"name": "هفت روز پشت‌سرهم", "desc": "هفت روز پشت‌سرهم به بازی سر بزن.", "tickets": 2},
+}
+var achieved: Dictionary = {}    # achievement id -> true
 # --- daily challenge (one goal per calendar day, same for the whole day) + streak of days in a row
 var daily_active := false       # true while the player is playing today's challenge
 var daily_last := ""            # "YYYY-MM-DD" of the last completed daily challenge
@@ -121,8 +138,8 @@ func reload_progress() -> void:
 			for v in sv:
 				souvenirs[int(v)] = true
 		var migrated := _load_open(cfg)
+		_load_economy(cfg)   # v0.13: before the wallet (the full-version outfit checks full_version)
 		_load_wallet(cfg)
-		_load_economy(cfg)
 		daily_last = str(cfg.get_value("daily", "last", ""))
 		daily_streak = int(cfg.get_value("daily", "streak", 0))
 		music_on = bool(cfg.get_value("settings", "music", true))
@@ -549,8 +566,16 @@ func _load_wallet(cfg: ConfigFile) -> void:
 	var o = cfg.get_value("shop", "owned", {})
 	owned = o if o is Dictionary else {}
 	outfit = str(cfg.get_value("shop", "outfit", ""))
-	if outfit != "" and int(owned.get(outfit, 0)) <= 0:
+	hat = str(cfg.get_value("shop", "hat", ""))
+	var a = cfg.get_value("rewards", "achieved", [])
+	achieved = {}
+	if a is Array:
+		for v in a:
+			achieved[str(v)] = true
+	if outfit != "" and not item_unlocked(outfit):
 		outfit = ""
+	if hat != "" and not item_unlocked(hat):
+		hat = ""
 
 
 ## Re-reads wallet / owned / outfit from disk (the smoke test checks save + load with it).
@@ -576,11 +601,71 @@ func buy(id: String) -> String:
 	return ""
 
 
-## Wears an owned outfit ("" = the classic singlet). Returns false if not owned.
+## Wears an unlocked outfit ("" = «پیش‌فرض دنیا», each world's own). Returns false if locked.
 func wear(id: String) -> bool:
-	if id != "" and int(owned.get(id, 0)) <= 0:
+	if id != "" and (not Outfits.ITEMS.has(id) or Outfits.ITEMS[id].slot != "outfit" or not item_unlocked(id)):
 		return false
 	outfit = id
+	_save()
+	return true
+
+
+## Wears an unlocked hat ("" = none). Returns false if locked.
+func wear_hat(id: String) -> bool:
+	if id != "" and (not Outfits.ITEMS.has(id) or Outfits.ITEMS[id].slot != "hat" or not item_unlocked(id)):
+		return false
+	hat = id
+	_save()
+	return true
+
+
+## Every star earned (best of each level).
+func total_stars() -> int:
+	var n := 0
+	for id in best:
+		n += int(best[id].get("stars", 0))
+	return n
+
+
+## Is a wardrobe item open? (owned = earned once and kept; stars / full version count live)
+func item_unlocked(id: String) -> bool:
+	if not Outfits.ITEMS.has(id):
+		return false
+	if int(owned.get(id, 0)) > 0:
+		return true
+	var u: Array = Outfits.ITEMS[id].unlock
+	match str(u[0]):
+		"free":
+			return true
+		"stars":
+			return total_stars() >= int(u[1])
+		"full":
+			return full_version
+	return false
+
+
+## Opens a ticket item. Returns "" (opened), "owned", "tickets" (not enough) or "locked" (not a ticket item).
+func unlock_item(id: String) -> String:
+	if not Outfits.ITEMS.has(id):
+		return "locked"
+	if item_unlocked(id):
+		return "owned"
+	var u: Array = Outfits.ITEMS[id].unlock
+	if str(u[0]) != "tickets":
+		return "locked"
+	if tickets < int(u[1]):
+		return "tickets"
+	tickets -= int(u[1])
+	owned[id] = 1
+	_save()
+	return ""
+
+
+## Gives an item for good (achievement, streak, ads). Returns true if it was new.
+func grant_item(id: String) -> bool:
+	if id == "" or int(owned.get(id, 0)) > 0:
+		return false
+	owned[id] = 1
 	_save()
 	return true
 
@@ -621,6 +706,8 @@ func _save() -> void:
 	cfg.set_value("shop", "wallet", wallet)
 	cfg.set_value("shop", "owned", owned)
 	cfg.set_value("shop", "outfit", outfit)
+	cfg.set_value("shop", "hat", hat)
+	cfg.set_value("rewards", "achieved", achieved.keys())
 	cfg.set_value("daily", "last", daily_last)
 	cfg.set_value("daily", "streak", daily_streak)
 	cfg.set_value("economy", "tickets", tickets)

@@ -4215,10 +4215,109 @@ func _shop_checks() -> void:
 			menu.find_child("ShopClose", true, false).pressed.emit()
 			await _wait(0.2)
 	await _economy_checks(menu)
+	await _wardrobe_checks(menu)
 	Game.best = keep_best
 	Game.wallet = keep_wallet
 	Game.owned = keep_owned
 	Game.outfit = keep_outfit
+	Game._save()
+
+
+## v0.13 wardrobe: world defaults, unlock rules (never coins), ticket unlock, wear / save, screen, dressing.
+func _wardrobe_checks(menu: Node) -> void:
+	var O = preload("res://scripts/outfits.gd")
+	var keep := [Game.tickets, Game.owned.duplicate(true), Game.outfit, Game.hat, Game.best.duplicate(true), Game.full_version]
+	var extras := 0
+	for id in O.ITEMS:
+		var u: Array = O.ITEMS[id].unlock
+		_check(str(u[0]) in ["free", "tickets", "stars", "ach", "ads", "streak", "full"], "wardrobe: %s opens with %s (never coins)" % [id, str(u[0])])
+		if str(u[0]) != "free":
+			extras += 1
+		if str(u[0]) == "ach":
+			_check(Game.ACHIEVEMENTS.has(str(u[1])) and str(Game.ACHIEVEMENTS[str(u[1])].get("item", "")) == id, "wardrobe: %s achievement %s does not give it" % [id, str(u[1])])
+		_check(O.unlock_text(id) != "", "wardrobe: %s has no unlock text" % id)
+	_check(extras >= 15 and extras <= 25, "wardrobe: %d extra outfits / hats, want 15..25" % extras)
+	# unlock rules
+	Game.full_version = false
+	Game.best = {}
+	_check(not Game.wear("green") and not Game.wear("blue") and not Game.wear_hat("hat_crown"), "wardrobe: a locked item was worn")
+	Game.tickets = 2
+	_check(Game.unlock_item("blue") == "tickets" and Game.tickets == 2 and not Game.item_unlocked("blue"), "wardrobe: blue opened without 3 tickets")
+	Game.tickets = 3
+	_check(Game.unlock_item("blue") == "" and Game.tickets == 0 and Game.item_unlocked("blue") and Game.unlock_item("blue") == "owned", "wardrobe: 3 tickets did not open blue")
+	_check(Game.unlock_item("green") == "locked" and Game.unlock_item("hat_crown") == "locked", "wardrobe: a star / streak item opened with tickets")
+	for i in 9:
+		Game.best[i + 1] = {"stars": 3, "time": 60.0, "coins": 10}
+	_check(Game.total_stars() == 27 and Game.item_unlocked("green") and not Game.item_unlocked("hat_namad"), "wardrobe: 25-star outfit rule wrong")
+	_check(not Game.item_unlocked("champion"), "wardrobe: full-version outfit open without it")
+	Game.full_version = true
+	_check(Game.item_unlocked("champion"), "wardrobe: full-version outfit not open with it")
+	_check(Game.wear("green") and Game.wear_hat("hat_beanie") == false, "wardrobe: wear rules wrong")
+	Game.tickets = 2
+	_check(Game.unlock_item("hat_beanie") == "" and Game.wear_hat("hat_beanie"), "wardrobe: beanie")
+	Game.reload_progress()
+	Game.best = {}
+	for i in 9:
+		Game.best[i + 1] = {"stars": 3, "time": 60.0, "coins": 10}
+	Game._save()
+	Game.reload_progress()
+	_check(Game.outfit == "green" and Game.hat == "hat_beanie", "wardrobe: outfit / hat not saved (%s %s)" % [Game.outfit, Game.hat])
+	# the screen
+	var sb: Node = menu.find_child("ShopButton", true, false)
+	if sb:
+		sb.pressed.emit()
+		await _wait(0.3)
+		var sp: Node = menu.find_child("ShopPanel", true, false)
+		var wb: Node = sp.find_child("WardrobeButton", true, false) if sp else null
+		_check(wb != null, "wardrobe: button missing in the shop")
+		if wb:
+			wb.pressed.emit()
+			await _wait(0.3)
+			var wp: Node = sp.find_child("WardrobePanel", true, false)
+			_check(wp != null and wp.find_child("Row_outfit_none", true, false) != null and wp.find_child("Row_hat_hat_crown", true, false) != null, "wardrobe: screen rows missing")
+			if wp:
+				_check(wp.wear("", "outfit") and Game.outfit == "", "wardrobe screen: world default not chosen")
+				await _shot("01i_wardrobe")
+				wp.find_child("WardrobeClose", true, false).pressed.emit()
+				await _wait(0.2)
+		menu.find_child("ShopClose", true, false).pressed.emit()
+		await _wait(0.2)
+	Game.tickets = keep[0]
+	Game.owned = keep[1]
+	Game.outfit = keep[2]
+	Game.hat = keep[3]
+	Game.best = keep[4]
+	Game.full_version = keep[5]
+	Game._save()
+
+
+## v0.13 wardrobe in levels: world defaults, a recoloured outfit and a hat are drawn.
+func _wardrobe_level_checks() -> void:
+	var keep := [Game.owned.duplicate(true), Game.outfit, Game.hat]
+	# world defaults ("" = «پیش‌فرض دنیا»)
+	Game.outfit = ""
+	Game.hat = ""
+	Game.owned = {}
+	var want := {1: "classic", 16: "everyday", 15: "kapshan", 19: "suit", 25: "spacesuit"}
+	for n in want:
+		var lv = await _load_level(n)
+		if lv != null:
+			_check(lv.player.outfit_id() == want[n], "wardrobe: level %d wears %s, want %s" % [n, lv.player.outfit_id(), want[n]])
+			_check(lv.player.sprite.has_node("Hat"), "wardrobe: level %d has no hat layer" % n)
+			if n == 25:
+				_check(lv.player.sprite.material != null and str(lv.player.sprite.get_node("Hat").hat) == "helmet", "wardrobe: spacesuit not recoloured / no helmet")
+	Game.owned = {"hat_beanie": 1}
+	Game.outfit = "orange"
+	Game.owned["orange"] = 1
+	Game.hat = "hat_beanie"
+	var lv2 = await _load_level(2)
+	if lv2 != null:
+		_check(lv2.player.outfit_id() == "orange" and lv2.player.skin_prefix() == "" and lv2.player.sprite.material != null, "wardrobe: orange singlet not worn")
+		_check(str(lv2.player.sprite.get_node("Hat").hat) == "beanie", "wardrobe: worn hat not drawn")
+		await _shot("01h_wardrobe_orange_beanie")
+	Game.owned = keep[0]
+	Game.outfit = keep[1]
+	Game.hat = keep[2]
 	Game._save()
 
 
@@ -4349,6 +4448,7 @@ func _shop_level_checks() -> void:
 	Game.outfit = keep_outfit
 	Game.owned = keep_owned
 	Game._save()
+	await _wardrobe_level_checks()
 
 
 ## v0.12 level 42 "کبوترخانه‌ها": a pigeon flock is a perch; land on it and it carries Naghi over a

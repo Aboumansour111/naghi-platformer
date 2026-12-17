@@ -43,11 +43,28 @@ func _ready() -> void:
 	_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_msg.custom_minimum_size = Vector2(940, 0)
 	box.add_child(_msg)
+	var bottom := HBoxContainer.new()
+	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
+	bottom.add_theme_constant_override("separation", 20)
+	box.add_child(bottom)
+	var wr := Game.make_button("کمد لباس", Vector2(260, 76))   # v0.13 wardrobe
+	wr.name = "WardrobeButton"
+	wr.pressed.connect(open_wardrobe)
+	bottom.add_child(wr)
 	var close := Game.make_button("بستن", Vector2(220, 76))
 	close.name = "ShopClose"
 	close.pressed.connect(queue_free)
-	box.add_child(close)
+	bottom.add_child(close)
 	refresh()
+
+
+func open_wardrobe() -> Node:
+	var w: Node = preload("res://scripts/wardrobe.gd").new()
+	add_child(w)
+	w.tree_exited.connect(func():
+		if is_inside_tree():
+			refresh())
+	return w
 
 
 func refresh() -> void:

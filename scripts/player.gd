@@ -7,6 +7,7 @@ signal died
 signal stomped
 
 const Effects = preload("res://scripts/effects.gd")
+const Outfits = preload("res://scripts/outfits.gd")
 
 const RUN_SPEED := 390.0
 const ACCEL_GROUND := 2800.0
@@ -197,6 +198,7 @@ func _ready() -> void:
 	visual_scale_node.add_child(sprite)
 	sprite.play("idle")
 	sprite.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	Outfits.dress(sprite, outfit_id())   # v0.13: recolour + hat
 
 	dust = Effects.make_dust()
 	add_child(dust)
@@ -251,9 +253,14 @@ func _build_frames() -> SpriteFrames:
 func skin_prefix() -> String:
 	if level and str(level.HERO_SKIN) != "":
 		return str(level.HERO_SKIN) + "_"
-	if Game.outfit != "":   # v0.8: the outfit worn from the coin shop
-		return Game.outfit + "_"
-	return ""
+	return Outfits.prefix_of(outfit_id())
+
+
+## v0.13 wardrobe: the outfit worn in this level (the chosen one, else the world's own).
+func outfit_id() -> String:
+	if level and str(level.HERO_SKIN) != "":
+		return str(level.HERO_SKIN)
+	return Outfits.resolve(level)
 
 
 func _physics_process(delta: float) -> void:
