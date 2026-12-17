@@ -4570,6 +4570,9 @@ func _wardrobe_level_checks() -> void:
 	if lv2 != null:
 		_check(lv2.player.outfit_id() == "orange" and lv2.player.skin_prefix() == "" and lv2.player.sprite.material != null, "wardrobe: orange singlet not worn")
 		_check(str(lv2.player.sprite.get_node("Hat").hat) == "beanie", "wardrobe: worn hat not drawn")
+		for hid in ["beanie", "namad", "kasket", "araghchin", "cap", "straw", "crown"]:   # v0.15 painted hats
+			var ht: Texture2D = preload("res://scripts/outfits.gd").HatOverlay.painted(hid)
+			_check(ht != null and ht.get_width() <= 256 and ht.get_height() <= 256, "wardrobe: painted hat %s missing / too big" % hid)
 		await _shot("01h_wardrobe_orange_beanie")
 		if shots_dir != "":
 			await _hat_gallery()

@@ -1,6 +1,6 @@
 extends RefCounted
 ## v0.13 wardrobe («کمد لباس»): every outfit is one of the three drawn sprite sets (the red singlet,
-## the blue singlet, the suit) plus a recolour shader, and an optional small hat drawn over the head.
+## the blue singlet, the suit) plus a recolour shader, and an optional painted hat (hat_<id>.png) drawn over the head.
 ## No new sprite sheets (APK size). Outfits are NEVER bought with coins: they come from stars,
 ## achievements, the login streak, rewarded ads (3 ads each), tickets or the full version.
 ##
@@ -211,129 +211,34 @@ class HatOverlay extends Node2D:
 		var t := float(TILT.get(key, 0.0))
 		return Vector2(85.0 + a.x - sin(t) * 20.0, 200.0 + a.y + cos(t) * 20.0)
 
-	## v0.13.1 hats, painted style: dark outline, base, shade on the back, highlight on the front.
+	## v0.15 painted hats (assets/sprites/hat_<id>.png, drawn facing right): [width, bottom y, x offset]
+	## in the local space below; the height follows the picture. The space helmet stays drawn (glass).
+	const PAINTED := {"beanie": [46.0, 14.0, 0.0], "namad": [38.0, 13.0, 0.0], "kasket": [54.0, 12.0, 6.0],
+		"araghchin": [42.0, 10.0, 0.0], "cap": [58.0, 12.0, 8.0], "straw": [78.0, 10.0, 2.0], "crown": [38.0, 6.0, 0.0]}
+	static var _tex := {}
+
+	static func painted(id: String) -> Texture2D:
+		if not PAINTED.has(id):
+			return null
+		if not _tex.has(id):
+			_tex[id] = load("res://assets/sprites/hat_%s.png" % id)
+		return _tex[id]
+
 	## Local space: y = 0 at the top of the hair, +x = the way Naghi faces; eyes at y ~ +17, so every
-	## hat ends above +13 (the forehead).
+	## hat ends above +15 (the forehead).
 	func _draw() -> void:
-		match hat:
-			"beanie":
-				_beanie(Color(0.84, 0.17, 0.15))
-			"namad":   # rounded felt cylinder
-				var c := Color(0.6, 0.47, 0.33)
-				var pts := PackedVector2Array([Vector2(-20, 11), Vector2(-19, -5)])
-				pts.append_array(_arc(Vector2(0, -5), 19.0, 9.0, PI, TAU, 10))
-				pts.append_array(PackedVector2Array([Vector2(20, 11)]))
-				_shape(pts, c)
-				_shade(PackedVector2Array([Vector2(-20, 11), Vector2(-19, -5), Vector2(-10, -12), Vector2(-12, 11)]), c.darkened(0.25))
-				draw_line(Vector2(-19, 6), Vector2(20, 6), c.darkened(0.35), 2.5)
-				draw_line(Vector2(8, -8), Vector2(10, 3), Color(1, 1, 1, 0.18), 3.0)
-			"kasket":   # flat cap, peak to the front
-				var c := Color(0.42, 0.42, 0.46)
-				_shape(_ell_pts(Vector2(3, 6), 22.0, 13.0, PI, TAU, 14, Vector2(25, 10), Vector2(-21, 11)), c)
-				_shape(PackedVector2Array([Vector2(12, 7), Vector2(36, 8), Vector2(38, 12), Vector2(14, 13)]), c.darkened(0.2))
-				_herring(c)
-			"araghchin":   # embroidered skull cap on the crown
-				var c := Color(0.14, 0.38, 0.55)
-				_shape(_ell_pts(Vector2(0, 7), 19.0, 13.0, PI, TAU, 14, Vector2(19, 9), Vector2(-19, 9)), c)
-				for i in 5:
-					draw_circle(Vector2(-14 + i * 7, 4), 2.0, [Color(1, 0.85, 0.3), Color(0.92, 0.3, 0.3)][i % 2])
-				draw_arc(Vector2(0, 7), 12.0, PI + 0.4, TAU - 0.4, 10, Color(1, 0.85, 0.3, 0.8), 1.5)
-			"cap":   # baseball cap, visor to the front
-				var c := Color(0.82, 0.12, 0.14)
-				_shape(_ell_pts(Vector2(0, 8), 21.0, 18.0, PI, TAU, 14, Vector2(21, 10), Vector2(-21, 10)), c)
-				_shape(PackedVector2Array([Vector2(14, 6), Vector2(40, 9), Vector2(41, 13), Vector2(15, 12)]), c.darkened(0.25))
-				draw_circle(Vector2(0, -10), 2.5, c.darkened(0.3))
-				draw_arc(Vector2(0, 8), 14.0, PI + 0.5, PI + 1.3, 6, Color(1, 1, 1, 0.25), 3.0)
-			"straw":   # wide brim at the forehead + crown
-				var c := Color(0.88, 0.76, 0.45)
-				_shape(_ell_pts(Vector2(2, 10), 38.0, 6.0, 0.0, TAU, 22), c.darkened(0.08))
-				_shape(_ell_pts(Vector2(0, 8), 19.0, 18.0, PI, TAU, 14, Vector2(19, 9), Vector2(-19, 9)), c)
-				draw_rect(Rect2(-19, 3, 38, 5), Color(0.55, 0.2, 0.15))
-				for i in 4:
-					draw_line(Vector2(-14 + i * 9, -6), Vector2(-12 + i * 9, 2), c.darkened(0.2), 1.0)
-			"crown":
-				var c := Color(1.0, 0.8, 0.2)
-				_shape(PackedVector2Array([Vector2(-18, 11), Vector2(-20, -12), Vector2(-10, -1), Vector2(0, -17), Vector2(10, -1), Vector2(20, -12), Vector2(18, 11)]), c)
-				draw_rect(Rect2(-18, 5, 36, 5), c.darkened(0.2))
-				draw_circle(Vector2(0, 4), 3.5, Color(0.85, 0.15, 0.2))
-				for p in [Vector2(-20, -13), Vector2(0, -18), Vector2(20, -13)]:
-					draw_circle(p, 2.5, Color(1, 0.95, 0.75))
-			"helmet":   # glass bowl around the whole head
-				var hc := Vector2(1, 22)
-				draw_circle(hc, 38.0, Color(0.75, 0.88, 1.0, 0.2))
-				draw_arc(hc, 38.0, 0.0, TAU, 44, Color(0.95, 0.97, 1.0, 0.9), 4.0)
-				draw_arc(hc, 30.0, -2.6, -1.9, 8, Color(1, 1, 1, 0.75), 4.0)
-
-	## knit beanie: rounded dome hugging the skull, folded ribbed cuff at the forehead, pompom
-	func _beanie(c: Color) -> void:
-		var dark := c.darkened(0.45)
-		var dome := _ell_pts(Vector2(0, 5), 21.0, 20.0, PI, TAU, 18)
-		draw_colored_polygon(_grow(dome, 1.6), dark)
-		draw_colored_polygon(dome, c)
-		draw_colored_polygon(_ell_pts(Vector2(-6, 5), 15.0, 17.0, PI, PI * 1.5, 8, Vector2(-6, 5)), c.darkened(0.18))   # back shade
-		draw_colored_polygon(_ell_pts(Vector2(7, -5), 6.0, 5.0, 0.0, TAU, 10), c.lightened(0.22))   # highlight
-		for i in range(-3, 4):   # knit ribs converging to the crown
-			var x0 := i * 5.6
-			var pts := PackedVector2Array()
-			for k in 6:
-				var t := k / 5.0
-				pts.append(Vector2(x0 * (1.0 - 0.55 * t * t), 4.0 - t * (18.0 - absf(i) * 3.2)))
-			draw_polyline(pts, Color(dark, 0.45), 1.3)
-		var cuff := Rect2(-23, 2, 46, 11)
-		draw_rect(cuff.grow(1.5), dark)
-		draw_rect(cuff, c.lightened(0.1))
-		draw_rect(Rect2(-23, 2, 46, 2.5), c.lightened(0.28))
-		for k in 15:   # ribbing of the fold
-			var x := -21.5 + k * 3.1
-			draw_line(Vector2(x, 3), Vector2(x, 12.5), Color(dark, 0.5), 1.0)
-		var pp := Vector2(0, -17)
-		var cream := Color(0.96, 0.93, 0.87)
-		draw_circle(pp, 8.0, cream.darkened(0.45))
-		for o in [Vector2(-3, 1), Vector2(3, 1), Vector2(0, -3), Vector2(-2, -1), Vector2(2, 2)]:
-			draw_circle(pp + o, 5.0, cream.darkened(0.12))
-		draw_circle(pp + Vector2(1.5, -2), 4.0, cream)
-
-	func _shape(pts: PackedVector2Array, c: Color) -> void:
-		draw_colored_polygon(_grow(pts, 1.6), c.darkened(0.5))
-		draw_colored_polygon(pts, c)
-		draw_colored_polygon(_grow(pts, -4.0), c.lightened(0.1))
-
-	func _shade(pts: PackedVector2Array, c: Color) -> void:
-		draw_colored_polygon(pts, Color(c, 0.6))
-
-	func _herring(c: Color) -> void:
-		for i in 6:
-			draw_line(Vector2(-16 + i * 6, 0), Vector2(-13 + i * 6, 8), c.darkened(0.25), 1.0)
-
-	## outward offset of a convex-ish polygon from its centroid (outline / inset)
-	func _grow(pts: PackedVector2Array, d: float) -> PackedVector2Array:
-		var cen := Vector2.ZERO
-		for p in pts:
-			cen += p
-		cen /= max(pts.size(), 1)
-		var out := PackedVector2Array()
-		for p in pts:
-			var v := p - cen
-			out.append(cen + v + v.normalized() * d if v.length() > 0.01 else p)
-		return out
-
-	func _arc(c: Vector2, rx: float, ry: float, a0: float, a1: float, n: int) -> PackedVector2Array:
-		var pts := PackedVector2Array()
-		for i in n + 1:
-			var t := a0 + (a1 - a0) * i / float(n)
-			pts.append(c + Vector2(cos(t) * rx, sin(t) * ry))
-		return pts
-
-	## ellipse arc points, plus optional extra points closing the shape
-	func _ell_pts(c: Vector2, rx: float, ry: float, a0: float, a1: float, n: int, e1 = null, e2 = null) -> PackedVector2Array:
-		var pts := _arc(c, rx, ry, a0, a1, n)
-		if is_equal_approx(a1 - a0, TAU):
-			pts.remove_at(pts.size() - 1)
-		if e1 != null:
-			pts.append(e1)
-		if e2 != null:
-			pts.append(e2)
-		return pts
+		var tex := painted(hat)
+		if tex != null:
+			var p: Array = PAINTED[hat]
+			var w: float = p[0]
+			var h := w * tex.get_height() / float(tex.get_width())
+			draw_texture_rect(tex, Rect2(p[2] - w * 0.5, p[1] - h, w, h), false)
+			return
+		if hat == "helmet":   # glass bowl around the whole head
+			var hc := Vector2(1, 22)
+			draw_circle(hc, 38.0, Color(0.75, 0.88, 1.0, 0.2))
+			draw_arc(hc, 38.0, 0.0, TAU, 44, Color(0.95, 0.97, 1.0, 0.9), 4.0)
+			draw_arc(hc, 30.0, -2.6, -1.9, 8, Color(1, 1, 1, 0.75), 4.0)
 
 
 ## Dresses a sprite: material for the recolour, and the hat (outfit's own one, else the worn hat).
