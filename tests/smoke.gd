@@ -4459,6 +4459,47 @@ func _wardrobe_checks(menu: Node) -> void:
 	Game._save()
 
 
+## v0.13.1: every hat (and the jacket) on Naghi in several poses, facing right then left (screenshots only)
+func _hat_gallery() -> void:
+	const O = preload("res://scripts/outfits.gd")
+	var keep := Game.hat
+	var rows := [["kapshan", ""], ["classic", "hat_beanie"], ["suit", "hat_beanie"], ["classic", "hat_namad"], ["classic", "hat_kasket"], ["classic", "hat_araghchin"], ["classic", "hat_cap"], ["classic", "hat_straw"], ["classic", "hat_crown"], ["spacesuit", ""]]
+	var poses := [["idle", 0, false], ["run", 2, false], ["run", 5, false], ["jump", 0, false], ["fall", 0, false], ["idle", 0, true], ["run", 2, true], ["jump", 0, true], ["hurt", 0, true]]
+	for page in 2:
+		var cl := CanvasLayer.new()
+		cl.layer = 120
+		get_tree().root.add_child(cl)
+		var bg := ColorRect.new()
+		bg.color = Color(0.55, 0.68, 0.8)
+		bg.size = Vector2(1280, 720)
+		cl.add_child(bg)
+		for r in 5:
+			var row: Array = rows[page * 5 + r]
+			Game.hat = row[1]
+			for c in poses.size():
+				var spr := AnimatedSprite2D.new()
+				var pre := O.prefix_of(row[0])
+				var fr := SpriteFrames.new()
+				var anim: String = poses[c][0]
+				fr.add_animation(anim)
+				var names: Array = ["run1", "run2", "run3", "run4", "run5", "run6", "run7", "run8"] if anim == "run" else [anim]
+				for nm in names:
+					fr.add_frame(anim, load("res://assets/sprites/hero_%s%s.png" % [pre, nm]))
+				spr.sprite_frames = fr
+				spr.animation = anim
+				spr.frame = poses[c][1]
+				spr.flip_h = poses[c][2]
+				spr.offset = Vector2(0, -100)
+				spr.scale = Vector2(0.62, 0.62)
+				spr.position = Vector2(70 + c * 138, 138 + r * 142)
+				cl.add_child(spr)
+				O.dress(spr, row[0])
+		await _wait(0.2)
+		await _shot("01i_hat_gallery_%d" % (page + 1))
+		cl.queue_free()
+	Game.hat = keep
+
+
 ## v0.13 wardrobe in levels: world defaults, a recoloured outfit and a hat are drawn.
 func _wardrobe_level_checks() -> void:
 	var keep := [Game.owned.duplicate(true), Game.outfit, Game.hat]
@@ -4466,7 +4507,7 @@ func _wardrobe_level_checks() -> void:
 	Game.outfit = ""
 	Game.hat = ""
 	Game.owned = {}
-	var want := {1: "classic", 16: "everyday", 15: "kapshan", 19: "suit", 25: "spacesuit"}
+	var want := {1: "classic", 16: "everyday", 15: "kapshan", 30: "kapshan", 19: "suit", 25: "spacesuit"}
 	for n in want:
 		var lv = await _load_level(n)
 		if lv != null:
@@ -4483,6 +4524,8 @@ func _wardrobe_level_checks() -> void:
 		_check(lv2.player.outfit_id() == "orange" and lv2.player.skin_prefix() == "" and lv2.player.sprite.material != null, "wardrobe: orange singlet not worn")
 		_check(str(lv2.player.sprite.get_node("Hat").hat) == "beanie", "wardrobe: worn hat not drawn")
 		await _shot("01h_wardrobe_orange_beanie")
+		if shots_dir != "":
+			await _hat_gallery()
 		# v0.13 revive ad: once per level, back at the last checkpoint with one heart
 		var keep_ads := [Game.ad_total_day, Game.ad_total]
 		Game.ad_total = 0

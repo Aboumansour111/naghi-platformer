@@ -21,7 +21,7 @@ const ITEMS := {
 	# --- the world outfits (free)
 	"classic": {"name": "دوبندهٔ قرمز", "slot": "outfit", "base": "", "mode": 0, "unlock": ["free"]},
 	"everyday": {"name": "لباس روزمره", "slot": "outfit", "base": "suit", "mode": 2, "col": Color(0.5, 0.36, 0.22), "col2": Color(0.22, 0.26, 0.36), "tie": Color(0.92, 0.9, 0.84), "unlock": ["free"]},
-	"kapshan": {"name": "کاپشن", "slot": "outfit", "base": "suit", "mode": 2, "col": Color(0.78, 0.17, 0.14), "col2": Color(0.2, 0.21, 0.25), "tie": Color(0.25, 0.25, 0.28), "hat": "beanie", "unlock": ["free"]},
+	"kapshan": {"name": "کاپشن", "slot": "outfit", "base": "suit", "mode": 3, "col": Color(0.86, 0.2, 0.16), "col2": Color(0.2, 0.21, 0.25), "tie": Color(0.25, 0.25, 0.28), "hat": "beanie", "unlock": ["free"]},
 	"suit": {"name": "کت‌وشلوار", "slot": "outfit", "base": "suit", "mode": 0, "unlock": ["free"]},
 	"spacesuit": {"name": "لباس فضانوردی", "slot": "outfit", "base": "suit", "mode": 2, "col": Color(0.9, 0.91, 0.94), "col2": Color(0.82, 0.83, 0.87), "tie": Color(1.0, 0.5, 0.12), "hat": "helmet", "unlock": ["free"]},
 	# --- extra outfits
@@ -35,7 +35,7 @@ const ITEMS := {
 	"champion": {"name": "دوبندهٔ قهرمانی (سفید)", "slot": "outfit", "base": "", "mode": 1, "col": Color(0.96, 0.96, 0.98), "unlock": ["full"]},
 	"suit_white": {"name": "کت‌وشلوار سفید", "slot": "outfit", "base": "suit", "mode": 2, "col": Color(0.92, 0.92, 0.9), "col2": Color(0.9, 0.9, 0.88), "tie": Color(0.85, 0.12, 0.12), "unlock": ["stars", 80]},
 	"suit_gray": {"name": "کت‌وشلوار طوسی", "slot": "outfit", "base": "suit", "mode": 2, "col": Color(0.5, 0.52, 0.56), "col2": Color(0.42, 0.44, 0.48), "tie": Color(0.2, 0.35, 0.75), "unlock": ["tickets", 5]},
-	"kapshan_blue": {"name": "کاپشن آبی", "slot": "outfit", "base": "suit", "mode": 2, "col": Color(0.15, 0.4, 0.8), "col2": Color(0.2, 0.21, 0.25), "tie": Color(0.25, 0.25, 0.28), "unlock": ["ach", "no_hit10"]},
+	"kapshan_blue": {"name": "کاپشن آبی", "slot": "outfit", "base": "suit", "mode": 3, "col": Color(0.18, 0.45, 0.88), "col2": Color(0.2, 0.21, 0.25), "tie": Color(0.25, 0.25, 0.28), "unlock": ["ach", "no_hit10"]},
 	"everyday_green": {"name": "ژاکت سبز", "slot": "outfit", "base": "suit", "mode": 2, "col": Color(0.25, 0.45, 0.28), "col2": Color(0.3, 0.27, 0.22), "tie": Color(0.92, 0.9, 0.84), "unlock": ["ads", 3]},
 	# --- hats (worn over any outfit; "" = none)
 	"hat_namad": {"name": "کلاه نمدی", "slot": "hat", "hat": "namad", "unlock": ["stars", 50]},
@@ -47,11 +47,15 @@ const ITEMS := {
 	"hat_crown": {"name": "تاج طلایی", "slot": "hat", "hat": "crown", "unlock": ["streak"]},
 }
 
-## head top (x from the sprite centre, y from its feet) of every pose, measured from the sprites
+## v0.13.1: head anchor of every pose = (centre of the hair, top of the hair), x from the sprite centre
+## (facing right), y from its feet, measured from the sprites (tools: alpha rows of hero_*.png). Eyes sit
+## ~17 px below the anchor, so hats keep their lower edge above +13.
 const HEAD := {
-	"": {"idle": Vector2(-3, -190), "run1": Vector2(-6, -182), "run2": Vector2(6, -182), "run3": Vector2(6, -190), "run4": Vector2(0, -189), "run5": Vector2(-3, -182), "run6": Vector2(9, -179), "run7": Vector2(1, -188), "run8": Vector2(-1, -188), "jump": Vector2(-7, -165), "fall": Vector2(-41, -152), "hurt": Vector2(-38, -176), "victory": Vector2(-6, -187), "ride": Vector2(-25, -147)},
-	"suit": {"idle": Vector2(-1, -190), "run1": Vector2(-3, -184), "run2": Vector2(-8, -182), "run3": Vector2(7, -190), "run4": Vector2(-2, -188), "run5": Vector2(-3, -183), "run6": Vector2(10, -179), "run7": Vector2(-3, -188), "run8": Vector2(-1, -188), "jump": Vector2(2, -166), "fall": Vector2(-32, -152), "hurt": Vector2(-37, -177), "victory": Vector2(-3, -187), "ride": Vector2(-28, -153)},
+	"": {"idle": Vector2(4, -190), "run1": Vector2(0, -184), "run2": Vector2(12, -182), "run3": Vector2(12, -190), "run4": Vector2(7, -190), "run5": Vector2(4, -183), "run6": Vector2(16, -181), "run7": Vector2(8, -188), "run8": Vector2(5, -188), "jump": Vector2(1, -167), "fall": Vector2(-32, -154), "hurt": Vector2(-30, -181), "victory": Vector2(0, -188), "ride": Vector2(-20, -149)},
+	"suit": {"idle": Vector2(6, -190), "run1": Vector2(4, -184), "run2": Vector2(-2, -182), "run3": Vector2(13, -190), "run4": Vector2(4, -190), "run5": Vector2(3, -183), "run6": Vector2(16, -181), "run7": Vector2(4, -188), "run8": Vector2(5, -188), "jump": Vector2(-2, -167), "fall": Vector2(-33, -154), "hurt": Vector2(-29, -181), "victory": Vector2(-1, -188), "ride": Vector2(-24, -153)},
 }
+## head tilt (radians, facing right) of the leaning poses, so a hat follows the skull
+const TILT := {"fall": -0.35, "hurt": -0.3, "jump": 0.05, "run6": 0.08, "run2": 0.06}
 
 const SHADER := """
 shader_type canvas_item;
@@ -80,6 +84,21 @@ void fragment() {
 		} else if (l < 0.33 && c.b >= c.r - 0.03) {
 			vec3 t = UV.y > legs ? col2.rgb : col.rgb;
 			c.rgb = clamp(t * clamp(l / 0.16, 0.45, 1.45), 0.0, 1.0);
+		}
+	}
+	else if (mode == 3 && UV.y > cut) {   // v0.13.1 puffer jacket: zipped over the shirt + tie, quilted
+		float l = dot(c.rgb, vec3(0.3, 0.59, 0.11));
+		bool tiepx = h.x > 0.1 && h.x < 0.19 && h.y > 0.5 && h.z > 0.5;
+		bool shirt = UV.y < legs && h.y < 0.35 && h.z > 0.55;
+		if (UV.y < legs && (tiepx || shirt)) {
+			c.rgb = col.rgb * 1.08;
+		} else if (l < 0.33 && c.b >= c.r - 0.03) {
+			if (UV.y > legs) {
+				c.rgb = clamp(col2.rgb * clamp(l / 0.16, 0.45, 1.45), 0.0, 1.0);
+			} else {
+				float q = 0.8 + 0.2 * smoothstep(0.0, 0.5, abs(fract(UV.y * 22.0) - 0.5));
+				c.rgb = clamp(col.rgb * clamp(l / 0.14, 0.72, 1.5) * q, 0.0, 1.0);
+			}
 		}
 	}
 	COLOR = c * COLOR;
@@ -162,57 +181,135 @@ class HatOverlay extends Node2D:
 			key = "run%d" % (spr.frame + 1)
 		var a: Vector2 = anchors.get(key, anchors.idle)
 		var f := -1.0 if spr.flip_h else 1.0
-		position = Vector2(a.x * f, a.y + 16.0) + spr.offset + Vector2(0, 100)   # +16: the hat sits on the hair
+		position = Vector2(a.x * f, a.y) + spr.offset + Vector2(0, 100)   # origin = top of the hair
 		scale.x = f
+		rotation = float(TILT.get(key, 0.0)) * f
 		var m := spr.material as ShaderMaterial
 		if m != null:   # keep the hair and the face out of the recolour, whatever the pose
 			m.set_shader_parameter("cut", clampf((a.y + 200.0 + 46.0) / 200.0, 0.0, 1.0))
 
+	## v0.13.1 hats, painted style: dark outline, base, shade on the back, highlight on the front.
+	## Local space: y = 0 at the top of the hair, +x = the way Naghi faces; eyes at y ~ +17, so every
+	## hat ends above +13 (the forehead).
 	func _draw() -> void:
 		match hat:
 			"beanie":
-				_dome(26.0, 26.0, 10.0, Color(0.85, 0.2, 0.18))
-				draw_rect(Rect2(-26, 6, 52, 9), Color(0.95, 0.9, 0.85))
-				draw_circle(Vector2(0, -22), 7.0, Color(0.95, 0.9, 0.85))
-			"namad":
-				_dome(24.0, 30.0, 12.0, Color(0.62, 0.5, 0.36))
-				draw_line(Vector2(-22, 10), Vector2(22, 10), Color(0.45, 0.35, 0.24), 3.0)
-			"kasket":
-				_dome(26.0, 16.0, 12.0, Color(0.42, 0.42, 0.45))
-				draw_colored_polygon(PackedVector2Array([Vector2(14, 8), Vector2(40, 12), Vector2(36, 16), Vector2(12, 14)]), Color(0.32, 0.32, 0.35))
-			"araghchin":
-				_dome(22.0, 14.0, 12.0, Color(0.15, 0.4, 0.55))
+				_beanie(Color(0.84, 0.17, 0.15))
+			"namad":   # rounded felt cylinder
+				var c := Color(0.6, 0.47, 0.33)
+				var pts := PackedVector2Array([Vector2(-20, 11), Vector2(-19, -12)])
+				pts.append_array(_arc(Vector2(0, -12), 19.0, 9.0, PI, TAU, 10))
+				pts.append_array(PackedVector2Array([Vector2(20, 11)]))
+				_shape(pts, c)
+				_shade(PackedVector2Array([Vector2(-20, 11), Vector2(-19, -12), Vector2(-10, -19), Vector2(-12, 11)]), c.darkened(0.25))
+				draw_line(Vector2(-19, 6), Vector2(20, 6), c.darkened(0.35), 2.5)
+				draw_line(Vector2(8, -14), Vector2(10, 2), Color(1, 1, 1, 0.18), 3.0)
+			"kasket":   # flat cap, peak to the front
+				var c := Color(0.42, 0.42, 0.46)
+				_shape(_ell_pts(Vector2(3, 6), 22.0, 13.0, PI, TAU, 14, Vector2(25, 10), Vector2(-21, 11)), c)
+				_shape(PackedVector2Array([Vector2(12, 7), Vector2(36, 8), Vector2(38, 12), Vector2(14, 13)]), c.darkened(0.2))
+				_herring(c)
+			"araghchin":   # embroidered skull cap on the crown
+				var c := Color(0.14, 0.38, 0.55)
+				_shape(_ell_pts(Vector2(0, 7), 19.0, 13.0, PI, TAU, 14, Vector2(19, 9), Vector2(-19, 9)), c)
 				for i in 5:
-					draw_circle(Vector2(-16 + i * 8, 6), 2.2, [Color(1, 0.85, 0.3), Color(0.9, 0.3, 0.3)][i % 2])
-			"cap":
-				_dome(25.0, 20.0, 12.0, Color(0.82, 0.12, 0.14))
-				draw_colored_polygon(PackedVector2Array([Vector2(16, 6), Vector2(46, 10), Vector2(44, 16), Vector2(14, 14)]), Color(0.7, 0.08, 0.1))
-			"straw":
-				draw_colored_polygon(_ellipse(Vector2(0, 12), 46.0, 8.0), Color(0.86, 0.74, 0.42))
-				_dome(23.0, 20.0, 10.0, Color(0.9, 0.79, 0.48))
-				draw_rect(Rect2(-23, 4, 46, 5), Color(0.55, 0.2, 0.15))
+					draw_circle(Vector2(-14 + i * 7, 4), 2.0, [Color(1, 0.85, 0.3), Color(0.92, 0.3, 0.3)][i % 2])
+				draw_arc(Vector2(0, 7), 12.0, PI + 0.4, TAU - 0.4, 10, Color(1, 0.85, 0.3, 0.8), 1.5)
+			"cap":   # baseball cap, visor to the front
+				var c := Color(0.82, 0.12, 0.14)
+				_shape(_ell_pts(Vector2(0, 8), 21.0, 18.0, PI, TAU, 14, Vector2(21, 10), Vector2(-21, 10)), c)
+				_shape(PackedVector2Array([Vector2(14, 6), Vector2(40, 9), Vector2(41, 13), Vector2(15, 12)]), c.darkened(0.25))
+				draw_circle(Vector2(0, -10), 2.5, c.darkened(0.3))
+				draw_arc(Vector2(0, 8), 14.0, PI + 0.5, PI + 1.3, 6, Color(1, 1, 1, 0.25), 3.0)
+			"straw":   # wide brim at the forehead + crown
+				var c := Color(0.88, 0.76, 0.45)
+				_shape(_ell_pts(Vector2(2, 10), 38.0, 6.0, 0.0, TAU, 22), c.darkened(0.08))
+				_shape(_ell_pts(Vector2(0, 8), 19.0, 18.0, PI, TAU, 14, Vector2(19, 9), Vector2(-19, 9)), c)
+				draw_rect(Rect2(-19, 3, 38, 5), Color(0.55, 0.2, 0.15))
+				for i in 4:
+					draw_line(Vector2(-14 + i * 9, -6), Vector2(-12 + i * 9, 2), c.darkened(0.2), 1.0)
 			"crown":
-				var pts := PackedVector2Array([Vector2(-22, 14), Vector2(-24, -14), Vector2(-12, 0), Vector2(0, -20), Vector2(12, 0), Vector2(24, -14), Vector2(22, 14)])
-				draw_colored_polygon(pts, Color(1.0, 0.8, 0.2))
-				draw_circle(Vector2(0, 6), 4.0, Color(0.85, 0.15, 0.2))
-			"helmet":
-				var c := Vector2(2, 14)
-				draw_circle(c, 42.0, Color(0.75, 0.88, 1.0, 0.22))
-				draw_arc(c, 42.0, 0.0, TAU, 40, Color(0.95, 0.97, 1.0, 0.9), 4.0)
-				draw_arc(c, 33.0, -2.6, -1.9, 8, Color(1, 1, 1, 0.75), 4.0)
+				var c := Color(1.0, 0.8, 0.2)
+				_shape(PackedVector2Array([Vector2(-18, 11), Vector2(-20, -12), Vector2(-10, -1), Vector2(0, -17), Vector2(10, -1), Vector2(20, -12), Vector2(18, 11)]), c)
+				draw_rect(Rect2(-18, 5, 36, 5), c.darkened(0.2))
+				draw_circle(Vector2(0, 4), 3.5, Color(0.85, 0.15, 0.2))
+				for p in [Vector2(-20, -13), Vector2(0, -18), Vector2(20, -13)]:
+					draw_circle(p, 2.5, Color(1, 0.95, 0.75))
+			"helmet":   # glass bowl around the whole head
+				var hc := Vector2(1, 22)
+				draw_circle(hc, 38.0, Color(0.75, 0.88, 1.0, 0.2))
+				draw_arc(hc, 38.0, 0.0, TAU, 44, Color(0.95, 0.97, 1.0, 0.9), 4.0)
+				draw_arc(hc, 30.0, -2.6, -1.9, 8, Color(1, 1, 1, 0.75), 4.0)
 
-	func _dome(w: float, h: float, y0: float, c: Color) -> void:
-		var pts := PackedVector2Array()
-		for i in 13:
-			var t := PI + PI * i / 12.0
-			pts.append(Vector2(cos(t) * w, y0 + sin(t) * h))
+	## knit beanie: rounded dome hugging the skull, folded ribbed cuff at the forehead, pompom
+	func _beanie(c: Color) -> void:
+		var dark := c.darkened(0.45)
+		var dome := _ell_pts(Vector2(0, 5), 21.0, 20.0, PI, TAU, 18)
+		draw_colored_polygon(_grow(dome, 1.6), dark)
+		draw_colored_polygon(dome, c)
+		draw_colored_polygon(_ell_pts(Vector2(-6, 5), 15.0, 17.0, PI, PI * 1.5, 8, Vector2(-6, 5)), c.darkened(0.18))   # back shade
+		draw_colored_polygon(_ell_pts(Vector2(7, -5), 6.0, 5.0, 0.0, TAU, 10), c.lightened(0.22))   # highlight
+		for i in range(-3, 4):   # knit ribs converging to the crown
+			var x0 := i * 5.6
+			var pts := PackedVector2Array()
+			for k in 6:
+				var t := k / 5.0
+				pts.append(Vector2(x0 * (1.0 - 0.55 * t * t), 4.0 - t * (18.0 - absf(i) * 3.2)))
+			draw_polyline(pts, Color(dark, 0.45), 1.3)
+		var cuff := Rect2(-23, 2, 46, 11)
+		draw_rect(cuff.grow(1.5), dark)
+		draw_rect(cuff, c.lightened(0.1))
+		draw_rect(Rect2(-23, 2, 46, 2.5), c.lightened(0.28))
+		for k in 15:   # ribbing of the fold
+			var x := -21.5 + k * 3.1
+			draw_line(Vector2(x, 3), Vector2(x, 12.5), Color(dark, 0.5), 1.0)
+		var pp := Vector2(0, -17)
+		var cream := Color(0.96, 0.93, 0.87)
+		draw_circle(pp, 8.0, cream.darkened(0.45))
+		for o in [Vector2(-3, 1), Vector2(3, 1), Vector2(0, -3), Vector2(-2, -1), Vector2(2, 2)]:
+			draw_circle(pp + o, 5.0, cream.darkened(0.12))
+		draw_circle(pp + Vector2(1.5, -2), 4.0, cream)
+
+	func _shape(pts: PackedVector2Array, c: Color) -> void:
+		draw_colored_polygon(_grow(pts, 1.6), c.darkened(0.5))
 		draw_colored_polygon(pts, c)
+		draw_colored_polygon(_grow(pts, -4.0), c.lightened(0.1))
 
-	func _ellipse(c: Vector2, rx: float, ry: float) -> PackedVector2Array:
+	func _shade(pts: PackedVector2Array, c: Color) -> void:
+		draw_colored_polygon(pts, Color(c, 0.6))
+
+	func _herring(c: Color) -> void:
+		for i in 6:
+			draw_line(Vector2(-16 + i * 6, 0), Vector2(-13 + i * 6, 8), c.darkened(0.25), 1.0)
+
+	## outward offset of a convex-ish polygon from its centroid (outline / inset)
+	func _grow(pts: PackedVector2Array, d: float) -> PackedVector2Array:
+		var cen := Vector2.ZERO
+		for p in pts:
+			cen += p
+		cen /= max(pts.size(), 1)
+		var out := PackedVector2Array()
+		for p in pts:
+			var v := p - cen
+			out.append(cen + v + v.normalized() * d if v.length() > 0.01 else p)
+		return out
+
+	func _arc(c: Vector2, rx: float, ry: float, a0: float, a1: float, n: int) -> PackedVector2Array:
 		var pts := PackedVector2Array()
-		for i in 20:
-			var t := TAU * i / 20.0
+		for i in n + 1:
+			var t := a0 + (a1 - a0) * i / float(n)
 			pts.append(c + Vector2(cos(t) * rx, sin(t) * ry))
+		return pts
+
+	## ellipse arc points, plus optional extra points closing the shape
+	func _ell_pts(c: Vector2, rx: float, ry: float, a0: float, a1: float, n: int, e1 = null, e2 = null) -> PackedVector2Array:
+		var pts := _arc(c, rx, ry, a0, a1, n)
+		if is_equal_approx(a1 - a0, TAU):
+			pts.remove_at(pts.size() - 1)
+		if e1 != null:
+			pts.append(e1)
+		if e2 != null:
+			pts.append(e2)
 		return pts
 
 
