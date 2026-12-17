@@ -739,6 +739,7 @@ func goto_menu() -> void:
 	daily_active = false
 	get_tree().paused = false
 	get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	fade_in()
 
 
 ## Phase B: plays a level, or - when its world is still locked - goes to that world's page instead.
@@ -759,6 +760,32 @@ func goto_level(n := 0) -> void:
 	get_tree().paused = false
 	var path := "res://scenes/level.tscn" if current_level == 1 else "res://scenes/level%d.tscn" % current_level
 	get_tree().change_scene_to_file(path)
+	fade_in()
+
+
+## v0.13.1: every menu / level change opens from black with a short fade (looks only; the new scene
+## works from its first frame, the veil ignores touches). Off in screenshot mode (deterministic shots).
+var _veil: ColorRect
+func fade_in(sec := 0.35) -> void:
+	if screenshot_mode:
+		return
+	if _veil == null:
+		var cl := CanvasLayer.new()
+		cl.layer = 200
+		cl.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(cl)
+		_veil = ColorRect.new()
+		_veil.color = Color(0.03, 0.02, 0.05)
+		_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+		cl.add_child(_veil)
+	_veil.modulate.a = 1.0
+	_veil.visible = true
+	var t := _veil.create_tween()
+	t.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	t.tween_interval(0.05)
+	t.tween_property(_veil, "modulate:a", 0.0, sec).set_ease(Tween.EASE_OUT)
+	t.tween_callback(func(): _veil.visible = false)
 
 
 ## The game's display name lives in ONE place: application/config/name in project.godot
