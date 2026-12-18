@@ -124,6 +124,14 @@ func _ready() -> void:
 	shop.pressed.connect(open_shop)
 	add_child(shop)
 
+	var settings := Game.make_button("تنظیمات", Vector2(230, 60))   # v0.15 controls + volumes
+	settings.name = "SettingsButton"
+	Game.place(settings, [0, 0, 0, 0], [16, 180, 246, 240])   # top-left, under the daily button
+	settings.pressed.connect(func():
+		if get_tree().root.find_child("Settings", false, false) == null:
+			Game.open_settings())
+	add_child(settings)
+
 	var streak := Game.current_streak()
 	var dtext := "چالش روزانه" + (Game.SEP + "%s روز" % Game.fa(streak) if streak > 0 else "")
 	var daily := Game.make_button(dtext, Vector2(394, 60))
@@ -142,7 +150,7 @@ func _ready() -> void:
 	Game.play_music(true)
 	resized.connect(_layout)
 	_layout()
-	_intro([title, sub, play, levels, snd, daily, about, shop])
+	_intro([title, sub, play, levels, snd, daily, about, shop, settings])
 
 
 ## v0.11 menu polish: a short staggered fade/pop-in (visual only; buttons work from the first frame).

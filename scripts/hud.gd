@@ -97,14 +97,12 @@ func _ready() -> void:
 	btn_left = _touch("res://assets/ui/btn_left.png", "move_left")
 	btn_right = _touch("res://assets/ui/btn_right.png", "move_right")
 	btn_jump = _touch("res://assets/ui/btn_jump.png", "jump")
-	btn_jump.scale = Vector2(1.15, 1.15)
 	btn_down = _touch("res://assets/ui/btn_left.png", "move_down")
 	btn_down.name = "DownButton"
 	btn_down.rotation = -PI / 2.0
 	btn_down.visible = false
 	btn_shoot = _touch("res://assets/ui/btn_jump.png", "shoot")   # v0.5: only while armed
 	btn_shoot.name = "ShootButton"
-	btn_shoot.scale = Vector2(0.8, 0.8)
 	btn_shoot.passby_press = false
 	btn_shoot.visible = false
 	var gun := Sprite2D.new()
@@ -117,7 +115,6 @@ func _ready() -> void:
 	btn_shoot.add_child(ammo_label)
 	btn_dash = _touch("res://assets/ui/btn_right.png", "dash")
 	btn_dash.name = "DashButton"
-	btn_dash.scale = Vector2(0.85, 0.85)
 	btn_dash.passby_press = false
 	btn_dash.visible = false
 	btn_dash.self_modulate = Color(1.0, 0.72, 0.35)
@@ -131,6 +128,7 @@ func _ready() -> void:
 		ln.points = PackedVector2Array([Vector2(14 + i * 6, y), Vector2(44 + i * 2, y)])
 		btn_dash.add_child(ln)
 	get_viewport().size_changed.connect(_layout)
+	Game.controls_changed.connect(_layout)
 	_layout()
 
 	_build_pause()
@@ -153,14 +151,43 @@ func _touch(tex: String, action: String) -> TouchScreenButton:
 	return b
 
 
-func _layout() -> void:
+## v0.15: button centres at size «معمولی» (x from the near side, y from the bottom), base scales.
+## Button size (Game.btn_size) scales them away from their corner; left-handed mirrors the two sides
+## (jump / shoot / dash / down on the left, the arrows on the right, still left arrow left of right).
+const BTN_BASE := {"left": [111.0, 111.0, 1.0], "right": [295.0, 111.0, 1.0], "jump": [130.0, 124.0, 1.15],
+	"shoot": [360.0, 130.0, 0.8], "down": [325.0, 95.0, 1.0], "dash": [136.0, 336.0, 0.85]}
+
+
+func _btn_k() -> float:
+	return float(Game.BTN_SCALES[Game.btn_size])
+
+
+## where a button's centre goes now (screen px)
+func btn_centre(id: String) -> Vector2:
 	var s := get_viewport().get_visible_rect().size
-	btn_left.position = Vector2(36, s.y - 186)
-	btn_right.position = Vector2(220, s.y - 186)
-	btn_jump.position = Vector2(s.x - 216, s.y - 210)
-	btn_shoot.position = Vector2(s.x - 420, s.y - 190)
-	btn_down.position = Vector2(s.x - 400, s.y - 20)  # rotated -90 deg: arrow points down
-	btn_dash.position = Vector2(s.x - 200, s.y - 400)   # above jump, clear of pause and shoot
+	var k := _btn_k()
+	var b: Array = BTN_BASE[id]
+	if Game.left_handed and id in ["left", "right"]:
+		b = BTN_BASE["right" if id == "left" else "left"]   # keep the left arrow on the left
+	var move_side := id in ["left", "right"]
+	var on_left := move_side != Game.left_handed
+	var x := float(b[0]) * k
+	return Vector2(x if on_left else s.x - x, s.y - float(b[1]) * k)
+
+
+func _place_btn(btn: TouchScreenButton, id: String) -> void:
+	var sc := float(BTN_BASE[id][2]) * _btn_k()
+	btn.scale = Vector2(sc, sc)
+	btn.position = btn_centre(id) - (Vector2(75, 75) * sc).rotated(btn.rotation)
+
+
+func _layout() -> void:
+	_place_btn(btn_left, "left")
+	_place_btn(btn_right, "right")
+	_place_btn(btn_jump, "jump")
+	_place_btn(btn_shoot, "shoot")
+	_place_btn(btn_down, "down")   # rotated -90 deg: arrow points down
+	_place_btn(btn_dash, "dash")   # above jump, clear of pause and shoot
 
 
 ## v0.13.1 first-play hint: soft pulsing rings around the move and jump buttons with a word each.
@@ -175,7 +202,7 @@ func show_tutorial() -> void:
 	Game.full(tutorial)
 	tutorial.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(tutorial)
-	var spots := [[Vector2(218, s.y - 96), 230.0, "برای راه رفتن"], [Vector2(s.x - 126, s.y - 120), 120.0, "برای پریدن"]]
+	var spots := [[(btn_centre("left") + btn_centre("right")) / 2.0 + Vector2(0, 15), 230.0 * _btn_k(), "برای راه رفتن"], [btn_centre("jump") + Vector2(4, 4), 120.0 * _btn_k(), "برای پریدن"]]
 	for sp in spots:
 		var ring := Panel.new()
 		var sb := StyleBoxFlat.new()
@@ -292,9 +319,10 @@ func set_down_visible(v: bool) -> void:
 		return
 	btn_down.visible = v
 	if v:
-		btn_down.scale = Vector2(0.6, 0.6)
+		var full_sc := Vector2.ONE * _btn_k()
+		btn_down.scale = full_sc * 0.6
 		var tw := btn_down.create_tween()
-		tw.tween_property(btn_down, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(btn_down, "scale", full_sc, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func set_controls_visible(v: bool) -> void:
@@ -313,7 +341,7 @@ func set_controls_visible(v: bool) -> void:
 func _build_pause() -> void:
 	pause_layer = _overlay_base()
 	pause_layer.visible = false
-	var panel := Game.make_panel(Vector2(560, 600))
+	var panel := Game.make_panel(Vector2(560, 690))
 	_center(panel, pause_layer)
 	var box := _vbox(panel)
 	box.add_child(Game.make_label("مکث", Game.FS.title, Color(1, 0.88, 0.45), 12))
@@ -329,6 +357,12 @@ func _build_pause() -> void:
 	var snd := Game.make_sound_toggles(Vector2(220, 70))
 	snd.name = "SoundToggles"
 	box.add_child(snd)
+	var settings := Game.make_button("تنظیمات", Vector2(300, 70))   # v0.15
+	settings.name = "SettingsButton"
+	settings.pressed.connect(func():
+		if get_tree().root.find_child("Settings", false, false) == null:
+			Game.open_settings())
+	box.add_child(settings)
 
 
 func set_paused(p: bool) -> void:

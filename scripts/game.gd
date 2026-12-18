@@ -128,6 +128,16 @@ var screenshot_mode := false  # set by tests/screenshot tooling to freeze random
 # sound settings (saved in user://progress.cfg, section "settings")
 var music_on := true
 var sfx_on := true
+# v0.15 control settings (saved under [settings]): touch-button size 0/1/2, left-handed layout,
+# vibration, and separate music / sound-effect volumes (0..1, 1 = as before)
+const BTN_SCALES := [0.8, 1.0, 1.25]
+const BTN_SIZE_NAMES := ["کوچک", "معمولی", "بزرگ"]
+var btn_size := 1
+var left_handed := false
+var vibrate_on := true
+var music_vol := 1.0
+var sfx_vol := 1.0
+signal controls_changed
 const MUSIC_DB_GAME := -9.0
 const MUSIC_DB_MENU := -15.0   # calmer under the menu
 const DUCK_DB := 4.0           # music dips a little while an SFX plays
@@ -183,6 +193,11 @@ func reload_progress() -> void:
 		daily_streak = int(cfg.get_value("daily", "streak", 0))
 		music_on = bool(cfg.get_value("settings", "music", true))
 		sfx_on = bool(cfg.get_value("settings", "sfx", true))
+		btn_size = clampi(int(cfg.get_value("settings", "btn_size", 1)), 0, 2)
+		left_handed = bool(cfg.get_value("settings", "left_handed", false))
+		vibrate_on = bool(cfg.get_value("settings", "vibrate", true))
+		music_vol = clampf(float(cfg.get_value("settings", "music_vol", 1.0)), 0.0, 1.0)
+		sfx_vol = clampf(float(cfg.get_value("settings", "sfx_vol", 1.0)), 0.0, 1.0)
 		if bool(cfg.get_value("settings", "fps_overlay", false)):
 			set_fps_overlay(true)
 		if migrated:
@@ -655,7 +670,7 @@ func play_sfx(name: String, pitch_jitter := 0.0, volume_db := 0.0, pitch := 1.0)
 		if not p.playing:
 			p.stream = sfx[name]
 			p.pitch_scale = pitch + randf_range(-pitch_jitter, pitch_jitter)
-			p.volume_db = volume_db
+			p.volume_db = volume_db + vol_db(sfx_vol)
 			p.play()
 			return
 
@@ -663,7 +678,7 @@ func play_sfx(name: String, pitch_jitter := 0.0, volume_db := 0.0, pitch := 1.0)
 ## menu = true plays it quieter (calmer menu). Does nothing while music is switched off.
 func play_music(menu := false) -> void:
 	_music_base_db = MUSIC_DB_MENU if menu else MUSIC_DB_GAME
-	music_player.volume_db = _music_base_db
+	music_player.volume_db = _music_base_db + vol_db(music_vol)
 	if not music_on or music_player.playing:
 		return
 	if music_player.stream == null:
@@ -676,7 +691,7 @@ func play_music(menu := false) -> void:
 func _process(delta: float) -> void:
 	if _duck > 0.0:
 		_duck = maxf(0.0, _duck - delta * 2.5)
-		music_player.volume_db = _music_base_db - DUCK_DB * minf(1.0, _duck * 1.5)
+		music_player.volume_db = _music_base_db + vol_db(music_vol) - DUCK_DB * minf(1.0, _duck * 1.5)
 	if _fps_label and _fps_layer.visible:
 		_fps_acc += delta
 		_fps_frames += 1
@@ -693,6 +708,146 @@ func set_music_on(on: bool) -> void:
 	if not on:
 		music_player.stop()
 	_save()
+
+
+## v0.15 volume slider value (0..1) -> dB offset added to the usual levels (1 = unchanged, 0 = silent).
+static func vol_db(v: float) -> float:
+	return -80.0 if v <= 0.01 else linear_to_db(v)
+
+
+func set_music_vol(v: float) -> void:
+	music_vol = clampf(v, 0.0, 1.0)
+	if music_player:
+		music_player.volume_db = _music_base_db + vol_db(music_vol)
+	_save()
+
+
+func set_sfx_vol(v: float) -> void:
+	sfx_vol = clampf(v, 0.0, 1.0)
+	_save()
+
+
+func set_btn_size(i: int) -> void:
+	btn_size = clampi(i, 0, 2)
+	_save()
+	controls_changed.emit()
+
+
+func set_left_handed(on: bool) -> void:
+	left_handed = on
+	_save()
+	controls_changed.emit()
+
+
+func set_vibrate(on: bool) -> void:
+	vibrate_on = on
+	_save()
+	if on:
+		buzz(40)
+
+
+## v0.15 settings window («تنظیمات»), from the main menu and the pause menu; works while paused.
+func open_settings() -> CanvasLayer:
+	var cl := CanvasLayer.new()
+	cl.name = "Settings"
+	cl.layer = 90
+	cl.process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().root.add_child(cl)
+	var root := Control.new()
+	cl.add_child(root)
+	full(root)
+	var dim := ColorRect.new()
+	dim.color = Color(0.08, 0.05, 0.02, 0.6)
+	root.add_child(dim)
+	full(dim)
+	var cc := CenterContainer.new()
+	root.add_child(cc)
+	full(cc)
+	var panel := make_panel(Vector2(820, 640))
+	cc.add_child(panel)
+	var box := VBoxContainer.new()
+	panel.add_child(box)
+	place(box, [0, 0, 1, 1], [56, 34, -56, -34])
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 14)
+	box.add_child(make_label("تنظیمات", FS.title, Color(1, 0.88, 0.45), 12))
+	var sz := make_button("", Vector2(260, 70))
+	sz.name = "SizeButton"
+	var lh := make_button("", Vector2(260, 70))
+	lh.name = "LeftHandButton"
+	var vb := make_button("", Vector2(260, 70))
+	vb.name = "VibrateButton"
+	var refresh := func():
+		(sz.get_child(0) as Label).text = BTN_SIZE_NAMES[btn_size]
+		(lh.get_child(0) as Label).text = "روشن" if left_handed else "خاموش"
+		(vb.get_child(0) as Label).text = "روشن" if vibrate_on else "خاموش"
+		lh.modulate = Color.WHITE if left_handed else Color(0.75, 0.75, 0.75)
+		vb.modulate = Color.WHITE if vibrate_on else Color(0.75, 0.75, 0.75)
+	sz.pressed.connect(func():
+		set_btn_size((btn_size + 1) % 3)
+		refresh.call())
+	lh.pressed.connect(func():
+		set_left_handed(not left_handed)
+		refresh.call())
+	vb.pressed.connect(func():
+		set_vibrate(not vibrate_on)
+		refresh.call())
+	box.add_child(_settings_row("اندازهٔ دکمه‌ها", sz))
+	box.add_child(_settings_row("دکمه‌ها برای چپ‌دست‌ها", lh))
+	box.add_child(_settings_row("لرزش گوشی", vb))
+	var ms := _vol_slider(music_vol, set_music_vol)
+	ms.name = "MusicSlider"
+	box.add_child(_settings_row("بلندی موسیقی", ms))
+	var fs := _vol_slider(sfx_vol, func(v: float):
+		set_sfx_vol(v)
+		play_sfx("coin"))
+	fs.name = "SfxSlider"
+	box.add_child(_settings_row("بلندی صداها", fs))
+	var close := make_button("بستن", Vector2(260, 76))
+	close.name = "CloseButton"
+	close.pressed.connect(cl.queue_free)
+	box.add_child(close)
+	refresh.call()
+	return cl
+
+
+## one row of the settings window: the name on the right (RTL), the control on the left
+func _settings_row(text: String, ctl: Control) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var l := make_label(text, FS.body, Color(1, 0.97, 0.85), 8)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.custom_minimum_size = Vector2(330, 60)
+	row.add_child(ctl)
+	row.add_child(l)
+	return row
+
+
+## a big, thumb-friendly volume slider: a rounded track and the coin as the knob
+func _vol_slider(v: float, on_change: Callable) -> HSlider:
+	var sl := HSlider.new()
+	sl.min_value = 0.0
+	sl.max_value = 1.0
+	sl.step = 0.1
+	sl.value = v
+	sl.custom_minimum_size = Vector2(320, 60)
+	sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0.25, 0.13, 0.05, 0.85)
+	track.set_corner_radius_all(10)
+	track.content_margin_top = 10
+	track.content_margin_bottom = 10
+	var fill := track.duplicate()
+	fill.bg_color = Color(1.0, 0.66, 0.18)
+	sl.add_theme_stylebox_override("slider", track)
+	sl.add_theme_stylebox_override("grabber_area", fill)
+	sl.add_theme_stylebox_override("grabber_area_highlight", fill)
+	var kt: Texture2D = load("res://assets/ui/coin_icon.png")
+	sl.add_theme_icon_override("grabber", kt)
+	sl.add_theme_icon_override("grabber_highlight", kt)
+	sl.value_changed.connect(on_change)
+	return sl
 
 
 func set_sfx_on(on: bool) -> void:
@@ -1011,6 +1166,11 @@ func _save() -> void:
 	cfg.set_value("progress", "open", ids)
 	cfg.set_value("settings", "music", music_on)
 	cfg.set_value("settings", "sfx", sfx_on)
+	cfg.set_value("settings", "btn_size", btn_size)
+	cfg.set_value("settings", "left_handed", left_handed)
+	cfg.set_value("settings", "vibrate", vibrate_on)
+	cfg.set_value("settings", "music_vol", music_vol)
+	cfg.set_value("settings", "sfx_vol", sfx_vol)
 	cfg.set_value("settings", "fps_overlay", fps_overlay_on())
 	for n in best:
 		cfg.set_value("best", "level%d" % n, best[n])
@@ -1126,7 +1286,7 @@ func daily_check(coins: int, total: int, time_s: float, no_hit: bool) -> int:
 
 ## Short haptic tick on phones (VIBRATE permission is enabled in the Android preset).
 func buzz(ms: int) -> void:
-	if OS.has_feature("mobile") and not screenshot_mode:
+	if vibrate_on and OS.has_feature("mobile") and not screenshot_mode:
 		Input.vibrate_handheld(ms)
 
 

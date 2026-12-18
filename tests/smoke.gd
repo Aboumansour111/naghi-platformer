@@ -206,6 +206,41 @@ func _run() -> void:
 		cfg.load(Game.SAVE_PATH)
 		_check(cfg.get_value("settings", "music", false) == m0 and cfg.get_value("settings", "sfx", false) == s0, "sound settings not restored")
 		print("SETTINGS saved/restored OK")
+		# v0.15 control settings window: opens from the menu, values saved, no Latin digits
+		var sb: Node = menu.find_child("SettingsButton", true, false)
+		_check(sb != null, "settings button missing in menu")
+		if sb:
+			sb.pressed.emit()
+			await _wait(0.2)
+			var sw: Node = get_tree().root.find_child("Settings", false, false)
+			_check(sw != null, "settings window did not open")
+			if sw:
+				for nm in ["SizeButton", "LeftHandButton", "VibrateButton", "MusicSlider", "SfxSlider"]:
+					_check(sw.find_child(nm, true, false) != null, "settings: %s missing" % nm)
+				_check(_latin_digits(sw) == "", "settings: Latin digits on screen: " + _latin_digits(sw))
+				await _shot("01l_settings")
+				var keep_set := [Game.btn_size, Game.left_handed, Game.vibrate_on, Game.music_vol, Game.sfx_vol]
+				sw.find_child("SizeButton", true, false).pressed.emit()
+				(sw.find_child("MusicSlider", true, false) as HSlider).value = 0.5
+				(sw.find_child("SfxSlider", true, false) as HSlider).value = 0.3
+				sw.find_child("VibrateButton", true, false).pressed.emit()
+				sw.find_child("LeftHandButton", true, false).pressed.emit()
+				var c2 := ConfigFile.new()
+				c2.load(Game.SAVE_PATH)
+				_check(int(c2.get_value("settings", "btn_size", -1)) == (int(keep_set[0]) + 1) % 3 and is_equal_approx(float(c2.get_value("settings", "music_vol", 0)), 0.5)
+					and is_equal_approx(float(c2.get_value("settings", "sfx_vol", 0)), 0.3) and bool(c2.get_value("settings", "vibrate", true)) != bool(keep_set[2])
+					and bool(c2.get_value("settings", "left_handed", false)) != bool(keep_set[1]), "settings: values not saved")
+				_check(is_equal_approx(Game.vol_db(1.0), 0.0) and Game.vol_db(0.0) <= -79.0, "settings: volume 1 must leave the sound unchanged")
+				Game.reload_progress()
+				_check(is_equal_approx(Game.music_vol, 0.5) and Game.btn_size == (int(keep_set[0]) + 1) % 3, "settings: values not read back")
+				Game.btn_size = keep_set[0]
+				Game.left_handed = keep_set[1]
+				Game.vibrate_on = keep_set[2]
+				Game.set_music_vol(keep_set[3])
+				Game.set_sfx_vol(keep_set[4])
+				sw.find_child("CloseButton", true, false).pressed.emit()
+				await _wait(0.2)
+				_check(get_tree().root.find_child("Settings", false, false) == null, "settings window did not close")
 		_check(Game.sfx.get("cork_pop") is AudioStream, "cork_pop sfx missing (v0.5.2 blaster sound)")
 
 		Game.goto_level(1)
@@ -218,6 +253,20 @@ func _run() -> void:
 		var x0 := player.global_position.x
 		_check(player.is_on_floor(), "player not on floor at start")
 		_check(level.hud.find_child("SoundToggles", true, false) != null, "sound toggles missing in pause menu")
+		_check(level.hud.find_child("SettingsButton", true, false) != null, "settings button missing in pause menu")
+		# v0.15 left-handed + big buttons: jump on the left, arrows on the right (left arrow still left)
+		var hud: Node = level.hud
+		var vs: Vector2 = hud.get_viewport().get_visible_rect().size
+		var jx0: float = hud.btn_jump.position.x
+		Game.btn_size = 2
+		Game.set_left_handed(true)
+		_check(hud.btn_centre("jump").x < vs.x * 0.5 and hud.btn_centre("left").x > vs.x * 0.5 and hud.btn_centre("left").x < hud.btn_centre("right").x, "controls: left-handed layout wrong")
+		_check(is_equal_approx(hud.btn_jump.scale.x, 1.15 * 1.25) and hud.btn_jump.position.x < vs.x * 0.5, "controls: big buttons not applied")
+		_check(hud.btn_centre("right").x + 75.0 * 1.25 <= vs.x + 1.0 and hud.btn_centre("left").y + 75.0 * 1.25 <= vs.y + 1.0, "controls: big buttons off screen")
+		await _shot("02b_controls_left_big")
+		Game.btn_size = 1
+		Game.set_left_handed(false)
+		_check(is_equal_approx(hud.btn_jump.position.x, jx0) and is_equal_approx(hud.btn_jump.scale.x, 1.15), "controls: default layout changed")
 		# geese must already be awake (walking) before they can scroll into view, far ones asleep
 		var near_awake := 0
 		var far_asleep := 0
