@@ -5613,6 +5613,26 @@ func _v15_checks() -> void:
 	_check(ga.push == -130.0, "gadget: a belt does not carry Naghi")
 	ga.tick(0.1, Vector2(4400, 500), -300.0, false)
 	_check(ga.push == 0.0, "gadget: a belt carries Naghi in the air")
+	ga.setup("crab", 5000.0, 5000.0, 400.0, 0.0)
+	_check(ga.tick(0.0, Vector2(5000, 600), 0.0, true) == "hit", "gadget: a crab side does not hit")
+	_check(ga.tick(0.0, Vector2(5000, 560), 300.0, false) == "bonk", "gadget: landing on a crab does not bounce")
+	_check(ga.tick(0.0, Vector2(5000, 600), 0.0, true) == "", "gadget: a flipped crab still hits")
+	ga.setup("portal", 6000.0, 7000.0, 0.0, 0.0)
+	_check(ga.tick(0.0, Vector2(6000, 600), 0.0, true) == "teleport", "gadget: a portal does not teleport")
+	_check(ga.tick(0.1, Vector2(6000, 600), 0.0, true) == "", "gadget: a portal has no cool-down")
+	ga.setup("devil", 8000.0, 8000.0, 4.0, 0.0)
+	_check(ga.tick(0.0, Vector2(8000, 600), 0.0, true) == "whirl", "gadget: a dust devil does not throw Naghi up")
+	ga.setup("boost", 9000.0, 9000.0, 300.0, 0.0)
+	_check(ga.tick(0.0, Vector2(9000, 600), 0.0, true) == "boost" and ga.push > 0.0, "gadget: a boost tile does not push")
+	ga.setup("spear", 10000.0, 10000.0, 300.0, 0.0)
+	_check(ga.spear_state(0) == "in" and ga.tick(0.0, Vector2(10000, 600), 0.0, true) == "", "gadget: spears start out")
+	_check(ga.tick(2.0, Vector2(10000, 600), 0.0, true) == "hit", "gadget: spears out do not hit")
+	ga.setup("bees", 11000.0, 11000.0, 400.0, 0.0)
+	var bee_hit := false
+	for i in 200:
+		if ga.tick(1.0 / 60.0, Vector2(11000, 600), 0.0, true) == "hit":
+			bee_hit = true
+	_check(bee_hit, "gadget: bees never reach Naghi standing under them")
 	ga.queue_free()
 	# in a level: standing in its stretch costs a heart
 	var level = await _load_level(1)

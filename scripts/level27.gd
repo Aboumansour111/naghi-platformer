@@ -10,6 +10,7 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
+	GADGETS = [["devil", 1500, 2050, 4.0], ["devil", 15500, 16500, 5.0, 1.0]]   # v0.16 second world mechanic (final coords, after the remix)
 	LEVEL_END = 16300.0
 	FAR_BG = "res://assets/bg/bg_far_lut.webp"
 	FAR_Y = -60.0
@@ -17,8 +18,7 @@ func _setup() -> void:
 	GROUND_TEX = "res://assets/sprites/ground_sand.png"
 	SOIL_COLOR = Color(0.55, 0.4, 0.22)
 	START_TOAST = "مرحلهٔ ۲۷ — کویر لوت. داغِ داغ!"
-	HINTS = [[650, "شن روان! تند تند بپر وگرنه فرو میری"], [1450, "عقرب رو له نکن! از روش بپر"],
-		[11350, "توفان شن! جلوتو نمی‌بینی، آروم برو"]]
+	HINTS = [[650, "شن روان! تند تند بپر وگرنه فرو میری"], [1150, "گردباد! پرتت می‌کنه هوا، مواظب باش"], [1450, "عقرب رو له نکن! از روش بپر"], [11350, "توفان شن! جلوتو نمی‌بینی، آروم برو"]]
 	GROUND = [[0, 2400], [2630, 4800], [5030, 8100], [8330, 9600], [9830, 11200], [11430, 13600], [13830, 16300]]
 	QUICKSAND = [[900, 1300], [3200, 3650], [5600, 6000], [9000, 9350], [12050, 12450], [14600, 14950]]
 	ALIEN_TEX = "res://assets/sprites/scorpion.png"

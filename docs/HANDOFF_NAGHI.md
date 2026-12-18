@@ -43,6 +43,8 @@
 
 **کارهای مانده (به ترتیب):** آماده‌سازی ارسال جشنواره (`docs/FESTIVAL_SUBMISSION.md`: تریلر، اسکرین‌شات، متن)؛ تصمیم مالک دربارهٔ کاپشن در کل دنیای آذربایجان (برف می‌بارد ولی پیش‌فرضش «لباس روزمره» است — دست نخورده)؛ ادغام واقعی SDK ادیوری (نیاز به App ID، شناسهٔ جایگاه تبلیغ جایزه‌دار، و تأیید مالک برای مجوز INTERNET و gradle)؛ کلید امضای ریلیز از GitHub Secrets؛ بارگذاری در بازار؛ تست روی گوشی واقعی.
 
+22. سازوکار دوم برای دنیاهای ۳ تا ۱۲ (۲۰۲۶-۱۲-۱۸، به درخواست مالک چون بازی تکراری حس می‌شد): `scripts/gadget.gd` (کدی، بدون تصویر تازه) با دادهٔ `GADGETS = [[نوع، x0، x1، p، q]]` در `level.gd` (مختصات نهایی بعد از کشش remix، مثل `ROLLERS`). ترکیه: فانوس‌های تابان (۱۱، ۱۲، ۳۰)؛ سوریه: تشک فنری (۱۳، ۱۴، ۳۲)؛ آذربایجان: قندیل‌های ریزان (۱۵، ۱۶، ۱۸)؛ خوزستان: نوار نقالهٔ نیشکر (۱۹، ۲۰، ۲۲)؛ هرمزگان: خرچنگ‌های بندری (۲۳، ۳۴)؛ فضا: دروازه‌های فضایی (۲۵، ۲۶، ۳۶)؛ کرمان: گردباد کویر (۲۷، ۲۸، ۳۸)؛ اصفهان: کاشی‌های تندرو (۴۰، ۴۱، ۴۲)؛ فارس: تلهٔ نیزه (۴۴، ۴۵، ۴۶)؛ گلستان: زنبورها (۴۸، ۴۹). اولین مرحلهٔ هر دنیا راهنما دارد و خط «ویژه» کارت دنیا به‌روز شد. آسیب‌ها فقط یک قلب؛ سرعت/پرش/جاذبه دست نخورد.
+
 ## English
 
 See the HANDOFF PROMPT below — it is self-contained.
@@ -80,6 +82,8 @@ DONE on 2026-12-18 (phase B, owner-approved additive mechanics):
 10. Goals: victory screen + pause menu show three chips (all coins / under par / no hit) from the saved record bits (`hud.objectives_row`). Star maths and economy unchanged.
 11. World 1 souvenir «بستهٔ چای شمال» (level 4, `assets/sprites/souvenir_tea.png`, 14 KB); all 12 worlds now have one; `SOUVENIR_TOTAL` 39.
 12. Nowruz event (offline, device date 20 Mar–2 Apr, clock-rollback guard): menu ribbon, petals in levels, a once-per-year «عیدی» of `NOWRUZ_EIDI` = 2 tickets (owner may change).
+
+13. Second mechanic for worlds 3-12 (2026-12-18, owner said the mechanics felt repetitive): `scripts/gadget.gd` (code-drawn) + `GADGETS = [[kind, x0, x1, p, q]]` in `level.gd`, FINAL coordinates like `ROLLERS`. Turkey `lantern` swinging lanterns (11, 12, 30); Syria `pad` spring cushions (13, 14, 32); Azerbaijan `icicle` falling icicles (15, 16, 18); Khuzestan `belt` sugar-cane conveyor (19, 20, 22); Hormozgan `crab` (23, 34); space `portal` pairs (25, 26, 36); Kerman `devil` dust devils (27, 28, 38); Isfahan `boost` tiles (40, 41, 42); Fars `spear` traps (44, 45, 46); Golestan `bees` (48, 49). Hint in the first level that uses each; `MECH_LINES` updated. Smoke: unit checks in `_v15_checks`, every stretch passes `_roller_zone_checks` (portal: both mouths).
 
 REMAINING, in priority order:
 1. Festival submission (by 2026-12-26): owner reviews `docs/FESTIVAL_SUBMISSION.md`, picks screenshots, records a 30–60 s trailer on a real phone, owner tests the build on a phone.
