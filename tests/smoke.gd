@@ -428,6 +428,24 @@ func _run() -> void:
 		await _moves_checks()
 		await _brick_rule_check()
 
+	if shots_dir != "" and lo <= 1:   # v0.15 Nowruz event: the menu ribbon and the petals in a level
+		var keep_t: int = Game.tickets
+		var keep_y: int = Game.nowruz_year
+		Game.daily_date_override = "2027-03-21"
+		Game.goto_menu()
+		await _wait(1.6)
+		_check(get_tree().current_scene.find_child("NowruzRibbon", true, false) != null, "nowruz: no menu ribbon")
+		await _shot("01n_nowruz_menu")
+		Game.goto_level(1)
+		await _wait(1.5)
+		var sc: Node = get_tree().current_scene
+		_check(sc != null and "nowruz_on" in sc and sc.nowruz_on, "nowruz: no petals in the level")
+		await _shot("02d_nowruz_level")
+		Game.daily_date_override = ""
+		Game.tickets = keep_t
+		Game.nowruz_year = keep_y
+		Game._save()
+
 	if shots_dir == "" and not part.begins_with("checks"):
 		for p in range(1, Game.LEVEL_COUNT + 1):
 			await _bot_playthrough(Game.id_at(p))
