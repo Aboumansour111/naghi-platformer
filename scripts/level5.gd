@@ -12,6 +12,7 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
+	ROLLERS = [[2740, 4560, 6.5, "melon"], [11560, 13060, 5.5, "melon", 2.0], [26410, 27670, 5.0, "melon", 1.0]]   # v0.15 world mechanic (final coords, after the remix)
 	LEVEL_END = 16900.0
 	FAR_BG = "res://assets/bg/bg_far_caspian.webp"
 	MID_TINT = Color(1, 1, 1, 0)           # open sea: no hills layer

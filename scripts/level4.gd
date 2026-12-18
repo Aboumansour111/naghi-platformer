@@ -11,6 +11,8 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
+	SOUVENIR = [5020, 255, "res://assets/sprites/souvenir_tea.png", "بستهٔ چای شمال"]   # v0.15: world 1's hidden souvenir, over the high forest ledge
+	ROLLERS = [[2760, 3860, 5.5, "melon"], [10760, 11960, 5.0, "melon", 2.0], [25260, 26360, 4.5, "melon", 1.0]]   # v0.15 world mechanic (final coords, after the remix)
 	LEVEL_END = 16600.0
 	FAR_BG = "res://assets/bg/bg_far_forest.webp"
 	MID_TINT = Color(0.62, 0.78, 0.62, 0.85)

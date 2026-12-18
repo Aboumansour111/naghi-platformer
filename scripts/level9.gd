@@ -7,6 +7,7 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
+	ROLLERS = [[15080, 15960, 4.5, "tire"], [26170, 27340, 5.0, "tire", 1.0]]   # v0.15 world mechanic (final coords, after the remix)
 	LEVEL_END = 16500.0
 	FAR_BG = "res://assets/bg/bg_far_desert.webp"
 	MID_TINT = Color(1, 1, 1, 0)   # v0.6 polish: no ghosted green Mazandaran village layer here

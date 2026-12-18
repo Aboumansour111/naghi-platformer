@@ -11,6 +11,8 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
+	ICE = [[1400, 2500], [5900, 6700], [9100, 10600]]   # v0.15: the snow world's signature - frozen patches in every level
+	ICE_COLD = false   # the outfit default stays «everyday» (owner decision pending)
 	LEVEL_END = 17400.0
 	FAR_BG = "res://assets/bg/bg_far_sarein.webp"
 	MID_TINT = Color(1, 1, 1, 0)   # v0.6 polish: no ghosted green Mazandaran village layer here

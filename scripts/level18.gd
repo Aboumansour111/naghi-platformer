@@ -18,6 +18,8 @@ const RAMPART_X1 := 13040.0
 
 
 func _setup() -> void:
+	ICE = [[600, 2400], [5200, 6800], [10100, 10800]]   # v0.15: the snow world's signature - frozen patches in every level
+	ICE_COLD = false   # the outfit default stays «everyday» (owner decision pending)
 	LEVEL_END = 17600.0
 	FAR_BG = "res://assets/bg/bg_far_zanjan.webp"   # the Zanjan plain: Soltaniyeh dome, old stone bridge, bazaar roofs
 	FAR_Y = 0.0                                     # keep the dome top in frame

@@ -134,7 +134,7 @@ static func resolve(level) -> String:
 		return o
 	if level == null:
 		return "classic"
-	if level.SNOW or not level.ICE.is_empty():
+	if level.SNOW or (not level.ICE.is_empty() and level.ICE_COLD):
 		return COLD_DEFAULT
 	return WORLD_DEFAULT.get(Game.world_of_id(level.level_id()), "classic")
 

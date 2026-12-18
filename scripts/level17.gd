@@ -12,6 +12,8 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
+	ICE = [[5400, 7200], [7700, 9200], [12100, 13400]]   # v0.15: the snow world's signature - frozen patches in every level
+	ICE_COLD = false   # the outfit default stays «everyday» (owner decision pending)
 	LEVEL_END = 17400.0
 	FAR_BG = "res://assets/bg/bg_far_elgoli.webp"     # starts outside at the El-Goli pavilion
 	FAR_BG2 = [3600.0, "res://assets/bg/bg_far_tabriz.webp"]  # then into the brick vaults (timches) of the bazaar

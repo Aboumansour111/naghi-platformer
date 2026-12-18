@@ -51,7 +51,7 @@ var ads = preload("res://scripts/store/fake_ads.gd").new()
 ## v0.4 souvenirs: one hidden keepsake per level of the Turkey world, kept forever (collection)
 var souvenirs: Dictionary = {}  # level -> true
 ## how many levels hide a souvenir (Turkey 11-12, then one per Azerbaijan level as they are built)
-const SOUVENIR_TOTAL := 38
+const SOUVENIR_TOTAL := 39
 var best: Dictionary = {}  # level number -> {"stars", "time", "coins"}
 # --- v0.8 coin shop: ONLY in-game coins, never real money (no payment SDK). The wallet grows by the
 # part of a level's coins that beats its old record (first clear = all coins), so replays can't farm.
@@ -320,6 +320,31 @@ func clock_back() -> bool:
 	if daily_date_override != "" and not clock_test:
 		return false
 	return last_seen != "" and today_key() < last_seen
+
+
+## v0.15 Nowruz event (offline, from the phone's own date): 20 March .. 2 April (Farvardin 1..13 give or
+## take a day). While it runs: a Nowruz ribbon on the menu, blossom petals in the levels and once per
+## Nowruz (per year) an «عیدی» of NOWRUZ_EIDI tickets. Never while the clock was turned back.
+const NOWRUZ_EIDI := 2
+var nowruz_year := 0          # the year whose عیدی was already given
+func nowruz_active() -> bool:
+	if clock_back():
+		return false
+	var md := today_key().substr(5)   # "MM-DD"
+	return md >= "03-20" and md <= "04-02"
+
+
+## Gives this year's عیدی once. Returns true when it was given now.
+func claim_nowruz_eidi() -> bool:
+	if not nowruz_active():
+		return false
+	var y := int(today_key().substr(0, 4))
+	if nowruz_year >= y:
+		return false
+	nowruz_year = y
+	tickets += NOWRUZ_EIDI
+	_save()
+	return true
 
 
 ## Moves last_seen forward to today (never back).
@@ -595,6 +620,7 @@ func _load_economy(cfg: ConfigFile) -> void:
 			worlds_bought[int(v)] = true
 	full_version = bool(cfg.get_value("economy", "full", false))
 	gift_last = str(cfg.get_value("economy", "gift_last", ""))
+	nowruz_year = int(cfg.get_value("economy", "nowruz_year", 0))
 	ad_day = str(cfg.get_value("economy", "ad_day", ""))
 	ad_count = int(cfg.get_value("economy", "ad_count", 0))
 	# v0.13: saves from the old one-ticket daily gift continue as day 1 of the streak
@@ -1208,6 +1234,7 @@ func _save() -> void:
 	note_today()
 	cfg.set_value("economy", "day7_doubled", day7_doubled)
 	cfg.set_value("economy", "last_seen", last_seen)
+	cfg.set_value("economy", "nowruz_year", nowruz_year)
 	cfg.set_value("economy", "sessions", sessions)
 	cfg.set_value("economy", "completions", completions)
 	cfg.save(SAVE_PATH)

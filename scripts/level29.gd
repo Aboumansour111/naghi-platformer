@@ -10,6 +10,7 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
+	ROLLERS = [[11270, 12540, 5.0, "tire"], [24530, 25500, 4.5, "tire", 1.0]]   # v0.15 world mechanic (final coords, after the remix)
 	LEVEL_END = 16800.0
 	FAR_BG = "res://assets/bg/bg_far_manjil.webp"
 	FAR_Y = -60.0

@@ -10,6 +10,7 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
+	CHASERS = [[13000, "goose", 28450, 31150]]   # v0.15 end-of-world climax: a goose stampede to the goal (start < remix cut, so trigger/stop are final coords)
 	LEVEL_END = 16500.0
 	FAR_BG = "res://assets/bg/bg_far_pamukkale.webp"
 	FAR_Y = -60.0

@@ -8,6 +8,7 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
+	ROLLERS = [[2670, 3820, 5.0, "tire"], [7856, 9560, 6.0, "tire", 2.0], [14270, 16120, 6.5, "tire", 1.0]]   # v0.15 world mechanic (final coords, after the remix)
 	LEVEL_END = 17400.0
 	FAR_BG = "res://assets/bg/bg_far_site.webp"
 	MID_TINT = Color(1, 1, 1, 0)

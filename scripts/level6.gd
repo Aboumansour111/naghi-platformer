@@ -11,6 +11,7 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
+	ROLLERS = [[5080, 6320, 5.5, "melon"], [18360, 19860, 5.5, "melon", 2.0]]   # v0.15 world mechanic (final coords, after the remix)
 	LEVEL_END = 16900.0
 	FAR_BG = "res://assets/bg/bg_far_chalus.webp"
 	MID_TINT = Color(0.45, 0.55, 0.75, 0.9)

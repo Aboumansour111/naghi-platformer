@@ -14,6 +14,7 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
+	CHASERS = [[15000, "ram", 28400, 31000]]   # v0.15 end-of-world climax: a mad ram chase to the goal (start < remix cut, so trigger/stop are final coords)
 	LEVEL_END = 16800.0
 	FAR_BG = "res://assets/bg/bg_far_hama.webp"
 	FAR_Y = -60.0

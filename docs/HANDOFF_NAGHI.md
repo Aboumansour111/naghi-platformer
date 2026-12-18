@@ -31,6 +31,16 @@
 13. تنظیمات کنترل (دکمهٔ «تنظیمات» در منو و مکث): اندازهٔ دکمه‌ها ۳ پله، چیدمان چپ‌دست، لرزش، بلندی جدای موسیقی و صداها؛ ذخیره در `[settings]`.
 14. داستان: کمیک آغازین ۴ صفحه (`assets/story/comic*.webp`، `scripts/story.gd`) یک بار پیش از اولین مرحله، قابل رد کردن و تکرار از «درباره»؛ کارت معرفی هر دنیا در اولین مرحله‌اش (یک بار برای هر دنیا). جمله‌های «پلنگ مازندران» دست نخورد.
 
+**کارهای ۱۸ دسامبر ۲۰۲۶ (فاز B — سازوکار دنیاها، با تأیید مالک):**
+15. سازوکار تازهٔ «قِل‌خورها» (`scripts/roller.gd`، داده `ROLLERS` در `level.gd`، مختصات نهایی بعد از کشش remix): در دنیای ۱ هندوانه (مرحله‌های ۱، ۲، ۴، ۵، ۶؛ معرفی آرام در مرحلهٔ ۱ با راهنما) و در دنیای ۲ لاستیک کامیون (۸، ۹، ۱۰، ۲۹؛ راهنما در ۸) از راست به چپ روی زمینِ خالی قِل می‌خورند: پهلو = یک قلب، پریدن روی آن = جهش. بدون تصویر تازه (کدی).
+16. دنیای برفی (آذربایجان): یخ لیز حالا در هر چهار مرحله (۱۶، ۱۷، ۱۸ اضافه شد). سرعت/پرش/جاذبه دست نخورد؛ فقط تکه‌های یخ با همان `ICE_GRIP`.
+17. اوج پایان دنیا: مرحلهٔ ۳۱ (آخر ترکیه) گلهٔ غاز و مرحلهٔ ۳۳ (آخر سوریه) قوچ دیوانه، در دویدن آخر تا خط پایان دنبال نقی می‌کنند (همان `CHASERS` پارک‌شده مثل کامیون ۲۹؛ `CHASER_SLOWER` دست نخورد). بقیهٔ دنیاها از قبل غول یا تعقیب پایانی داشتند. جشن پایان دنیا: آخرین مرحلهٔ هر دنیا با پنج موج آتش‌بازی و پیام «دنیای … تمام شد!».
+18. کارت معرفی دنیا یک خط طلایی «ویژه: …» دارد که سازوکار آن دنیا را می‌گوید (`MECH_LINES` در `scripts/story.gd`).
+19. هدف‌های سه‌گانه: روی صفحهٔ پیروزی و در منوی مکث سه برچسب «همهٔ سکه‌ها / زیر زمان استاندارد / بی‌آسیب» (طلایی = همین بار، کم‌رنگ = قبلاً، خاکستری = هنوز)؛ از بیت‌های ذخیره‌شدهٔ رکورد (`bits`) خوانده می‌شود. حساب ستاره‌ها و اقتصاد عوض نشد (ستاره‌ها همان پایان/سکه/زمان‌اند؛ «بی‌آسیب» هدف جداست).
+20. سوغاتی دنیای ۱: «بستهٔ چای شمال» بالای سکوی بلند جنگل (مرحلهٔ ۴)؛ حالا هر ۱۲ دنیا سوغاتی دارند (`SOUVENIR_TOTAL` = ۳۹).
+21. رویداد نوروز (آفلاین، از تاریخ خود گوشی، ۲۰ مارس تا ۲ آوریل، با نگهبان عقب‌کشیدن ساعت): روبان سبز «نوروزتان پیروز!» در منو، شکوفه‌های صورتی در مرحله‌ها، و یک بار در هر سال «عیدی» ۲ بلیت (`NOWRUZ_EIDI`، قابل تغییر به نظر مالک).
+گرد فرود، کش‌وفشار پرش و لرزش آسیب از قبل بودند؛ فقط لرزش کوچک شروع تعقیب و جشن پایان دنیا اضافه شد.
+
 **کارهای مانده (به ترتیب):** آماده‌سازی ارسال جشنواره (`docs/FESTIVAL_SUBMISSION.md`: تریلر، اسکرین‌شات، متن)؛ تصمیم مالک دربارهٔ کاپشن در کل دنیای آذربایجان (برف می‌بارد ولی پیش‌فرضش «لباس روزمره» است — دست نخورده)؛ ادغام واقعی SDK ادیوری (نیاز به App ID، شناسهٔ جایگاه تبلیغ جایزه‌دار، و تأیید مالک برای مجوز INTERNET و gradle)؛ کلید امضای ریلیز از GitHub Secrets؛ بارگذاری در بازار؛ تست روی گوشی واقعی.
 
 ## English
@@ -61,6 +71,15 @@ DONE on 2026-12-18 (phase A):
 3. External review: clock-rollback guard (no daily gift, streak day or ad-cap reset while the date is earlier than the latest seen), restore purchases on start (full version only), project.godot description fixed (51 levels in 12 worlds).
 4. Control settings window («تنظیمات», main menu top-left + pause menu): button size small/normal/large, left-handed layout, vibration, separate music and SFX volume; saved in `user://progress.cfg` [settings]. Screenshots `01l_settings.png`, `02b_controls_left_big.png`.
 5. Story: 4-panel painted opening comic with Persian captions (skippable, shown once before the first level, replay via «درباره» → «داستان نقی»; existing players who already saw the tutorial skip it) and a world intro card at each world's first level, once per world (name, funny line, strip of the world's own background). Art 330 KB. Screenshots `01m_comic_1.png`, `01m_comic_3.png`, `02c_world_card.png`.
+
+DONE on 2026-12-18 (phase B, owner-approved additive mechanics):
+6. New mechanic ROLLERS (`scripts/roller.gd`; `level.gd` `ROLLERS = [[x0, x1, period, "melon"|"tire", phase]]` in FINAL coordinates, i.e. after the remix stretch, not shifted): world 1 rolling watermelons (levels 1, 2, 4, 5, 6; gentle intro + hint in level 1), world 2 rolling lorry tyres (8, 9, 10, 29; hint in 8). Side = one heart, landing on top = bounce. Code-drawn, no new art. Smoke test checks every stretch is on one ground segment with no crate/pillar/pipe/wall.
+7. Snow world: ICE patches now in all four Azerbaijan levels (16, 17, 18 added). Base movement values untouched.
+8. End-of-world climax: level 31 (last of Turkey) goose stampede and level 33 (last of Syria) mad ram chase on the run-in to the goal (parked CHASERS like the level 29 truck). All other worlds already end with a boss or chase. Every world's last level ends with a fireworks party + toast (`_world_end_party`).
+9. World card shows the world's mechanic (`MECH_LINES` in `scripts/story.gd`).
+10. Goals: victory screen + pause menu show three chips (all coins / under par / no hit) from the saved record bits (`hud.objectives_row`). Star maths and economy unchanged.
+11. World 1 souvenir «بستهٔ چای شمال» (level 4, `assets/sprites/souvenir_tea.png`, 14 KB); all 12 worlds now have one; `SOUVENIR_TOTAL` 39.
+12. Nowruz event (offline, device date 20 Mar–2 Apr, clock-rollback guard): menu ribbon, petals in levels, a once-per-year «عیدی» of `NOWRUZ_EIDI` = 2 tickets (owner may change).
 
 REMAINING, in priority order:
 1. Festival submission (by 2026-12-26): owner reviews `docs/FESTIVAL_SUBMISSION.md`, picks screenshots, records a 30–60 s trailer on a real phone, owner tests the build on a phone.

@@ -162,6 +162,9 @@ var ammo := 0
 ## ICE = [[x0, x1]]: frozen ground, grip 0.14 (you keep sliding; a touch more grip than oil at 0.12)
 var ICE: Array = []
 const ICE_GRIP := 0.14
+## v0.15: false = the ice patches do not switch the default outfit to the jacket (levels 16-18: the
+## Azerbaijan default outfit stays as it was until the owner decides)
+var ICE_COLD := true
 ## GEYSERS = [[x, period, phase]]: hot-spring vent; steam warning, then a water column that
 ## launches Naghi high (never hurts). Timed: it erupts GEYSER_ERUPT s at the end of every period.
 var GEYSERS: Array = []
@@ -225,6 +228,13 @@ var _flares: Array = []
 ## CHASERS = [[start_x, kind("goose"|"ram")]]: they run after Naghi at CHASER_SPEED (the donkey
 ## runs 390); a bump hurts. After a respawn they restart CHASER_GAP px behind him.
 var CHASERS: Array = []
+## v0.15 world mechanic (worlds 1-2): ROLLERS = [[x0, x1, period_s, "melon"|"tire", phase_s]]: a
+## watermelon / lorry tyre rolls right -> left along a clear stretch of ground, again every period.
+## FINAL coordinates (after the remix stretch). See scripts/roller.gd.
+var ROLLERS: Array = []
+var _rollers: Array = []
+var roller_hits := 0          # read by the smoke test
+var roller_bonks := 0         # read by the smoke test
 ## v0.7.1: how much slower the pack runs than the donkey (390). A catch costs ONE heart (+1.6 s of
 ## invulnerability) and that chaser drops back CHASER_GAP px behind Naghi; it never falls more than
 ## CHASER_GAP + 200 px behind. 50 is the current (untested-on-phone) value; 70 would give 320 px/s.
@@ -500,6 +510,8 @@ func _ready() -> void:
 	_apply_ext()
 	_auto_cam_top()
 	_build_parallax()
+	if Game.nowruz_active():
+		call_deferred("_nowruz_petals")
 	_world = Node2D.new()
 	_world.name = "World"
 	add_child(_world)
@@ -651,6 +663,13 @@ func _ready() -> void:
 			_chasers[-1]["trigger"] = float(c[2])
 			_chasers[-1]["stop"] = float(c[3])
 			_chasers[-1]["state"] = "parked"
+	for rl in ROLLERS:
+		var ro := Node2D.new()
+		ro.set_script(preload("res://scripts/roller.gd"))
+		ro.name = "Roller"
+		ro.setup(float(rl[0]), float(rl[1]), float(rl[2]), str(rl[3]), float(rl[4]) if rl.size() > 4 else 0.0)
+		_world.add_child(ro)
+		_rollers.append(ro)
 	for sl in STOPLIGHTS:
 		_add_stoplight(sl)
 	for qw in QUAKE_WALLS:
@@ -1842,6 +1861,16 @@ func _physics_process(_delta: float) -> void:
 		_tick_v07(_delta)
 	if not _stoplights.is_empty():
 		_tick_stoplights(_delta)
+	for ro in _rollers:
+		var res: String = ro.tick(_delta, player.global_position, player.velocity.y > 0.0)
+		if res == "bonk" and not finished:
+			roller_bonks += 1
+			player.bounce()
+			Game.play_sfx("stomp")
+			spawn_puff(ro.position + Vector2(0, -ro.r), 0.8)
+		elif res == "hit" and player.invuln <= 0.0 and not player.is_invincible() and not finished:
+			roller_hits += 1
+			player.take_hit(ro.position.x)
 	if not _quakes.is_empty():
 		_tick_quakes(_delta)
 	if not _wheels.is_empty():
@@ -2098,6 +2127,7 @@ func _win() -> void:
 	for i in 4:
 		Effects.burst(_fx, player.position + Vector2(randf_range(-200, 200), randf_range(-320, -160)),
 			[Color(1, 0.85, 0.3), Color(1, 0.4, 0.3), Color(0.5, 0.9, 1.0), Color(0.6, 1, 0.5)][i], 24, 380.0, 1.0, 1.1, 500.0)
+	_world_end_party()
 	# v0.13 stars: finish / every coin / under the par time (from the level's length)
 	var bits := Game.STAR_FINISH
 	if coins >= total_coins:
@@ -2132,6 +2162,60 @@ func _win() -> void:
 
 
 ## v0.13: the par time of the third star, from the level's length (about 230 px/s + 10 s, in 5 s steps).
+## v0.15 Nowruz event: spring blossom petals drift over the screen (a layer above the world).
+var nowruz_on := false   # read by the smoke test
+func _nowruz_petals() -> void:
+	nowruz_on = true
+	var layer := CanvasLayer.new()
+	layer.name = "NowruzPetals"
+	layer.layer = 2
+	add_child(layer)
+	var p := CPUParticles2D.new()
+	p.position = Vector2(640, -20)
+	p.amount = 26
+	p.lifetime = 9.0
+	p.preprocess = 9.0
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = Vector2(760, 10)
+	p.direction = Vector2(-0.3, 1)
+	p.spread = 25.0
+	p.initial_velocity_min = 40.0
+	p.initial_velocity_max = 80.0
+	p.gravity = Vector2(-6, 18)
+	p.angular_velocity_min = -90.0
+	p.angular_velocity_max = 90.0
+	p.scale_amount_min = 4.0
+	p.scale_amount_max = 7.0
+	p.color = Color(1.0, 0.78, 0.86, 0.85)
+	layer.add_child(p)
+	if hud:
+		hud.show_toast("نوروز مبارک!", Color(0.6, 1.0, 0.6))
+
+
+## v0.15: the last level of a world ends with a party: waves of fireworks over Naghi and a toast.
+var world_party := false   # read by the smoke test
+func _world_end_party() -> void:
+	var wi := Game.world_of_id(level_id())
+	if wi < 0:
+		return
+	var w: Dictionary = preload("res://scripts/level_select.gd").WORLDS[wi]
+	if Game.PLAY_ORDER[int(w.to) - 1] != level_id():
+		return
+	world_party = true
+	if hud:
+		hud.show_toast("دنیای «%s» تمام شد! هورا!" % str(w.name), Color(1.0, 0.86, 0.35))
+	shake(6.0)
+	var cols := [Color(1, 0.85, 0.3), Color(1, 0.4, 0.3), Color(0.5, 0.9, 1.0), Color(0.6, 1, 0.5), Color(1, 0.55, 0.9)]
+	for wave in 5:
+		get_tree().create_timer(0.35 + wave * 0.45, false).timeout.connect(func():
+			if not is_instance_valid(player) or _fx == null:
+				return
+			for k in 3:
+				Effects.burst(_fx, player.position + Vector2(randf_range(-420, 420), randf_range(-420, -200)),
+					cols[(wave + k) % cols.size()], 30, 420.0, 1.1, 1.2, 420.0)
+			Game.play_sfx("coin", 0.0, -6.0))
+
+
 func par_time() -> float:
 	return ceilf((LEVEL_END / 230.0 + 10.0) / 5.0) * 5.0
 
@@ -3617,7 +3701,9 @@ func _tick_v07(delta: float) -> void:
 				n.global_position.x = minf(n.global_position.x, pp.x - CHASER_GAP)
 				Game.play_sfx("hurt")   # the horn (no new sound file yet)
 				if hud:
-					hud.show_toast("گراز وحشی! برو رو طناب‌ها!" if str(c.get("kind", "")) == "boar" else "کامیون! فرار کن!", Color(1.0, 0.5, 0.3))
+					hud.show_toast({"boar": "گراز وحشی! برو رو طناب‌ها!", "goose": "غازهای استانبول دنبالتن! تا خط پایان بدو!",
+						"ram": "قوچ دیوونه! تا خط پایان فرار کن!"}.get(str(c.get("kind", "")), "کامیون! فرار کن!"), Color(1.0, 0.5, 0.3))
+				shake(8.0)   # v0.15: the end-of-world chase starts with a jolt
 			if c.state == "done":
 				continue
 			if n.global_position.x >= float(c.stop) or pp.x >= float(c.stop) + 300.0:

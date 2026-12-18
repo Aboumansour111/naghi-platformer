@@ -150,6 +150,24 @@ func _ready() -> void:
 		tw.tween_property(daily, "scale", Vector2(1.05, 1.05), 0.6).set_trans(Tween.TRANS_SINE)
 		tw.tween_property(daily, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_SINE)
 
+	if Game.nowruz_active():   # v0.15 Nowruz event: a ribbon (and the year's عیدی, once)
+		var eidi := Game.claim_nowruz_eidi()
+		var rib := PanelContainer.new()
+		rib.name = "NowruzRibbon"
+		var rsb := StyleBoxFlat.new()
+		rsb.bg_color = Color(0.12, 0.45, 0.2, 0.92)
+		rsb.border_color = Color(1, 0.84, 0.35)
+		rsb.set_border_width_all(4)
+		rsb.set_corner_radius_all(18)
+		rsb.content_margin_left = 22
+		rsb.content_margin_right = 22
+		rib.add_theme_stylebox_override("panel", rsb)
+		rib.add_child(Game.make_label("نوروزتان پیروز! سبزه، سمنو و نقی!" + (Game.SEP + "عیدی: %s بلیت" % Game.fa(Game.NOWRUZ_EIDI) if eidi else ""), Game.FS.small, Color(1, 0.97, 0.85), 7))
+		add_child(rib)
+		Game.place(rib, [0.5, 1, 0.5, 1], [-330, -128, 330, -74])
+		if eidi:
+			Game.play_sfx("powerup", 0.0, -4.0)
+
 	if Game.pending_world >= 0:   # Phase B: a "next level" in a locked world lands on that world's page
 		call_deferred("open_level_select")
 	Game.play_music(true)

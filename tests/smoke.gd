@@ -3716,11 +3716,14 @@ func _mover_for(gap: Array) -> Node2D:
 ## Simple auto-player: holds right and jumps at pits, walls and geese. Damage is
 ## disabled so this only checks the level geometry can be completed.
 func _bot_playthrough(n: int) -> void:
+	if n == 1:
+		await _v15_checks()
 	Game.goto_level(n)
 	await _wait(0.6)
 	var level := get_tree().current_scene
 	var player: CharacterBody2D = level.player
 	_remix_checks(level, n)
+	_roller_zone_checks(level, n)
 	_look_checks(level, n)
 	Engine.time_scale = 4.0
 	# deterministic pit-jump check: run up to each pit edge and jump late
@@ -4076,6 +4079,10 @@ func _bot_playthrough(n: int) -> void:
 	Engine.time_scale = 1.0
 	_note_goose_turns()
 	bot_stats[n] = {"time": snappedf(t, 0.1), "coins": level.coins, "total": level.total_coins, "falls": falls[0]}
+	if level.finished:   # v0.15: only a world's last level throws the world-end party
+		var wi: int = Game.world_of_id(n)
+		var is_last: bool = Game.PLAY_ORDER[int(preload("res://scripts/level_select.gd").WORLDS[wi].to) - 1] == n
+		_check(level.world_party == is_last, "level %d: world-end party %s" % [n, "missing" if is_last else "on a middle level"])
 	print("BOT level=", n, " finished=", level.finished, " x=", int(player.global_position.x), " game_time=", snappedf(t, 0.1), "s coins=", level.coins, "/", level.total_coins, " falls=", falls[0])
 	_check(level.finished, "bot could not reach the goal of level %d" % n)
 
@@ -5517,3 +5524,112 @@ class RestoreStore extends RefCounted:
 
 	func owned_skus() -> Array:
 		return skus
+
+
+## v0.15 rollers (worlds 1-2): every rolling stretch lies on one ground segment with nothing solid in it.
+func _roller_zone_checks(level: Node, n: int) -> void:
+	for rl in level.ROLLERS:
+		var x0 := float(rl[0])
+		var x1 := float(rl[1])
+		var on_one := false
+		for g in level.GROUND:
+			if x0 >= float(g[0]) and x1 <= float(g[1]):
+				on_one = true
+		_check(on_one, "level %d: roller stretch %d..%d crosses a pit" % [n, int(x0), int(x1)])
+		for c in level.CRATES:
+			_check(float(c[0]) < x0 - 50.0 or float(c[0]) > x1 + 50.0, "level %d: crate in roller stretch at %d" % [n, int(c[0])])
+		for p in level.PILLARS:
+			_check(float(p[0]) < x0 - 50.0 or float(p[0]) > x1 + 50.0, "level %d: pillar in roller stretch at %d" % [n, int(p[0])])
+		for p in level.PIPES:
+			_check(float(p[0]) < x0 - 50.0 or float(p[0]) > x1 + 50.0, "level %d: pipe in roller stretch at %d" % [n, int(p[0])])
+		for w in level.STONE_WALLS:
+			_check(float(w[1]) < x0 or float(w[0]) > x1, "level %d: wall in roller stretch at %d" % [n, int(w[0])])
+		_check(x1 < level.GOAL_X - 300.0, "level %d: roller at the goal" % n)
+
+
+## v0.15: rollers, world card mechanic line, goal chips, Nowruz event, souvenir count, chase climaxes.
+func _v15_checks() -> void:
+	# a roller: side = hit, from above while falling = bonk, far = nothing
+	var ro := Node2D.new()
+	ro.set_script(preload("res://scripts/roller.gd"))
+	add_child(ro)
+	ro.setup(0.0, 1000.0, 10.0, "melon", 0.0)
+	_check(ro.tick(0.0, Vector2(1000, 600), false) == "hit", "roller: side contact is not a hit")
+	_check(ro.tick(0.0, Vector2(1000, 600 - 2.0 * ro.r - 4.0), true) == "bonk", "roller: landing on it is not a bounce")
+	_check(ro.tick(0.0, Vector2(1400, 600), false) == "", "roller: hits from afar")
+	_check(ro.tick(2.0, Vector2(1000, 600), false) == "" and absf(ro.position.x - (1000.0 - 2.0 * ro.SPEED)) < 1.0, "roller: does not roll left")
+	ro.queue_free()
+	# in a level: standing in its stretch costs a heart
+	var level = await _load_level(1)
+	if level != null:
+		var player: CharacterBody2D = level.player
+		var rl: Array = level.ROLLERS[0]
+		_place(player, Vector2(float(rl[0]) + 120.0, level.GY - 5))
+		player.invuln = 0.0
+		var h0: int = player.hearts
+		var t := 0.0
+		while level.roller_hits == 0 and t < float(rl[2]) + 6.0:
+			await get_tree().physics_frame
+			t += get_physics_process_delta_time()
+		print("V15 roller hit after ", snappedf(t, 0.1), " s hearts ", h0, " -> ", player.hearts)
+		_check(level.roller_hits >= 1 and player.hearts < h0, "roller never hit Naghi standing in its stretch")
+		player.hearts = 3
+		player.invuln = 3.0
+	# world card: every world names its mechanic
+	var Story = preload("res://scripts/story.gd")
+	_check(Story.MECH_LINES.size() == 12, "world card: mechanic lines for 12 worlds")
+	if level != null:
+		var wc: Control = Story.world_card(level.hud.root, 4)
+		var ml: Label = wc.find_child("WorldMech", true, false)
+		_check(ml != null and ml.text.contains("یخ"), "world card: no mechanic line")
+		wc.queue_free()
+		var row: HBoxContainer = level.hud.objectives_row(Game.STAR_COINS, Game.BIT_NOHIT, 95.0)
+		_check(row.get_child_count() == 4 and _latin_digits(row) == "", "goal chips: wrong count or Latin digits")
+		row.free()
+	# snow world: ice in every level; desert worlds keep their sand
+	for id in [15, 16, 17, 18]:
+		var lv = load("res://scripts/level%d.gd" % id).new()
+		lv._setup()
+		_check(not lv.ICE.is_empty(), "snow world: level %d has no ice" % id)
+		lv.free()
+	# souvenirs: SOUVENIR_TOTAL levels hide one, and every world has at least one
+	var with_sv := 0
+	var worlds_sv := {}
+	for id in range(1, Game.LEVEL_COUNT + 1):
+		var lv = load("res://scripts/level%d.gd" % id).new()
+		lv._setup()
+		if not lv.SOUVENIR.is_empty():
+			with_sv += 1
+			worlds_sv[Game.world_of_id(id)] = true
+			_check(ResourceLoader.exists(str(lv.SOUVENIR[2])), "souvenir art missing in level %d" % id)
+		lv.free()
+	_check(with_sv == Game.SOUVENIR_TOTAL and worlds_sv.size() == 12, "souvenirs: %d levels / %d worlds" % [with_sv, worlds_sv.size()])
+	# Nowruz: 20 Mar .. 2 Apr, one عیدی per year, nothing while the clock was turned back
+	var keep_t: int = Game.tickets
+	var keep_y: int = Game.nowruz_year
+	Game.nowruz_year = 0
+	Game.daily_date_override = "2027-03-10"
+	_check(not Game.nowruz_active() and not Game.claim_nowruz_eidi(), "nowruz: active before 20 March")
+	Game.daily_date_override = "2027-03-21"
+	_check(Game.nowruz_active() and Game.claim_nowruz_eidi() and Game.tickets == keep_t + Game.NOWRUZ_EIDI, "nowruz: no عیدی")
+	_check(not Game.claim_nowruz_eidi() and Game.tickets == keep_t + Game.NOWRUZ_EIDI, "nowruz: عیدی given twice")
+	Game.daily_date_override = "2027-04-03"
+	_check(not Game.nowruz_active(), "nowruz: still on after 2 April")
+	Game.clock_test = true
+	Game.last_seen = "2028-04-10"
+	Game.daily_date_override = "2028-03-25"
+	_check(not Game.nowruz_active() and not Game.claim_nowruz_eidi(), "nowruz: turned-back clock gave the عیدی")
+	Game.last_seen = ""
+	_check(Game.claim_nowruz_eidi() and Game.nowruz_year == 2028, "nowruz: next year's عیدی missing")
+	Game.clock_test = false
+	Game.daily_date_override = ""
+	Game.tickets = keep_t
+	Game.nowruz_year = keep_y
+	Game._save()
+	# end-of-world chases: Turkey and Syria now end with one, parked until the run-in to the goal
+	for id in [31, 33]:
+		var lv = load("res://scripts/level%d.gd" % id).new()
+		lv._setup()
+		lv._apply_ext()
+		_check(lv.CHASERS.size() == 1 and float(lv.CHASERS[0][2]) > lv.GOAL_X - 4000.0 and float(lv.CHASERS[0][3]) < lv.GOAL_X, "level %d: no end chase before the goal" % id)
+		lv.free()

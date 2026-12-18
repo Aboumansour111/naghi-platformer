@@ -29,6 +29,21 @@ const WORLD_LINES := [
 	"تخت جمشید منتظر یک قهرمانِ سبیلو بود.",
 	"آخر سفر نزدیک است؛ گل‌ها هم برای نقی دست می‌زنند!",
 ]
+## v0.15: each world's signature mechanic, shown on the world card under the funny line
+const MECH_LINES := [
+	"ویژه: هندوانه‌های قِل‌خوران و تخته‌های پوسیده!",
+	"ویژه: باد جاده و لاستیک‌های قِل‌خوران!",
+	"ویژه: سوار بالن شو؛ آخرش غازها دنبالتن!",
+	"ویژه: تفنگ چوب‌پنبه‌ای؛ آخرش قوچ دیوانه!",
+	"ویژه: یخ لیز است؛ ترمز نداری!",
+	"ویژه: دکمهٔ دَش، جهش کوتاه در هوا!",
+	"ویژه: زیر آب نفس بگیر، با جزر و مد بازی کن!",
+	"ویژه: جاذبهٔ کم و شهاب‌سنگ‌های داغ!",
+	"ویژه: شن روان؛ بایستی فرو می‌روی!",
+	"ویژه: کبوترها پروازت می‌دهند، موتور می‌تازد!",
+	"ویژه: ستون‌های سنگی و تاب‌های باغ ارم!",
+	"ویژه: از طناب‌ها تاب بخور!",
+]
 
 
 static func worlds() -> Array:
@@ -160,7 +175,7 @@ static func world_card(parent: Control, wi: int) -> Control:
 	card.name = "WorldCard"
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(card)
-	Game.place(card, [0.5, 0, 0.5, 0], [-400, 86, 400, 376])
+	Game.place(card, [0.5, 0, 0.5, 0], [-400, 86, 400, 436])
 	var frame := Panel.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.1, 0.05, 0.0, 0.85)
@@ -199,9 +214,14 @@ static func world_card(parent: Control, wi: int) -> Control:
 	line.name = "WorldLine"
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(line)
-	Game.place(line, [0, 0, 1, 1], [24, 156, -24, -10])
+	Game.place(line, [0, 0, 1, 0], [24, 156, -24, 286])
+	var mech := Game.make_label(MECH_LINES[wi] if wi < MECH_LINES.size() else "", Game.FS.body, Color(1, 0.82, 0.3), 7)
+	mech.name = "WorldMech"
+	mech.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card.add_child(mech)
+	Game.place(mech, [0, 0, 1, 1], [24, 290, -24, -10])
 	card.modulate.a = 0.0
-	card.pivot_offset = Vector2(400, 145)
+	card.pivot_offset = Vector2(400, 175)
 	card.scale = Vector2(0.85, 0.85)
 	var tw := card.create_tween()
 	tw.set_parallel()

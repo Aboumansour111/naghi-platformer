@@ -345,6 +345,10 @@ func _build_pause() -> void:
 	_center(panel, pause_layer)
 	var box := _vbox(panel)
 	box.add_child(Game.make_label("مکث", Game.FS.title, Color(1, 0.88, 0.45), 12))
+	box.add_theme_constant_override("separation", 10)
+	_pause_goals = VBoxContainer.new()   # v0.15: this level's three goals (filled on pause)
+	_pause_goals.name = "PauseGoals"
+	box.add_child(_pause_goals)
 	var resume := Game.make_button("ادامه")
 	resume.pressed.connect(func(): set_paused(false))
 	box.add_child(resume)
@@ -365,11 +369,46 @@ func _build_pause() -> void:
 	box.add_child(settings)
 
 
+var _pause_goals: VBoxContainer
+
+
+## v0.15 the three level goals (all coins, under the par time, no hit) as chips: bright gold = reached
+## in this run, pale gold = reached in an earlier run (saved in the record bits), grey = not yet.
+func objectives_row(run_bits: int, saved_bits: int, par: float) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "Objectives"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	row.add_child(Game.make_label("هدف‌ها:", Game.FS.tiny, Color(1, 0.92, 0.75), 6))
+	var goals := [[Game.STAR_COINS, "همهٔ سکه‌ها"], [Game.STAR_FAST, "زیر %s" % Game.fa_time(par)], [Game.BIT_NOHIT, "بی‌آسیب"]]
+	for g in goals:
+		var bit: int = g[0]
+		var now := (run_bits & bit) != 0
+		var before := (saved_bits & bit) != 0
+		var col := Color(1, 0.84, 0.25) if now else (Color(0.95, 0.88, 0.6) if before else Color(0.6, 0.6, 0.6, 0.8))
+		var chip := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.25, 0.15, 0.02, 0.7) if (now or before) else Color(0.1, 0.1, 0.1, 0.5)
+		sb.border_color = col
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(12)
+		sb.content_margin_left = 10
+		sb.content_margin_right = 10
+		chip.add_theme_stylebox_override("panel", sb)
+		chip.add_child(Game.make_label(str(g[1]), Game.FS.tiny, col, 5))
+		row.add_child(chip)
+	return row
+
+
 func set_paused(p: bool) -> void:
 	if level and level.finished:
 		return
 	get_tree().paused = p
 	pause_layer.visible = p
+	if p and _pause_goals and level:
+		for c in _pause_goals.get_children():
+			c.queue_free()
+		_pause_goals.add_child(objectives_row(0, int(Game.best.get(Game.current_level, {}).get("bits", 0)), level.par_time()))
 	set_controls_visible(not p)
 	pause_toggled.emit(p)
 
@@ -415,11 +454,12 @@ func show_victory(coins: int, total: int, time_s: float, stars: int, record := f
 	var has_next := Game.next_id(Game.current_level) > 0
 	var daily: int = Game.last_result.get("daily", -1)
 	var news_h := 44 if not Game.last_result.get("news", []).is_empty() else 0
-	var panel := Game.make_panel(Vector2(680, mini((670 if has_next else 560) + (44 if daily >= 0 else 0) + news_h, 716)))
+	var want_h := (670 if has_next else 560) + (44 if daily >= 0 else 0) + news_h + 40   # +40: v0.15 goals row
+	var panel := Game.make_panel(Vector2(680, mini(want_h, 716)))
 	_center(panel, o)
 	var box := _vbox(panel)
-	if news_h > 0 and daily >= 0 and has_next:
-		box.add_theme_constant_override("separation", 8)
+	if want_h > 716:
+		box.add_theme_constant_override("separation", 6 if want_h > 760 else 9)
 	box.add_child(Game.make_label("فدایی داری!" if stars == 3 else "من نوکرتم!", Game.FS.title, Color(1, 0.86, 0.35), 14))
 	var star_row := HBoxContainer.new()
 	star_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -444,9 +484,10 @@ func show_victory(coins: int, total: int, time_s: float, stars: int, record := f
 	var cl := Game.make_label(ct, Game.FS.big, Color(1, 0.97, 0.88), 9)
 	cl.name = "CoinsLabel"
 	box.add_child(cl)
-	var tl := Game.make_label(("زمان: %s" + Game.SEP + "استاندارد: %s%s") % [Game.fa_time(time_s), Game.fa_time(par), Game.SEP + "ستاره!" if bits & Game.STAR_FAST else ""], Game.FS.body, Color(1, 0.97, 0.88), 9)
+	var tl := Game.make_label(("زمان: %s" + Game.SEP + "استاندارد: %s%s") % [Game.fa_time(time_s), Game.fa_time(par), Game.SEP + "ستاره!" if bits & Game.STAR_FAST else ""], Game.FS.small, Color(1, 0.97, 0.88), 9)
 	tl.name = "StarGoals"
 	box.add_child(tl)
+	box.add_child(objectives_row(bits, int(Game.best.get(Game.current_level, {}).get("bits", 0)), par))
 	var best := Game.best_text(Game.current_level)   # v0.13.2: «رکورد تازه!» is now the badge on the panel
 	var best_l := Game.make_label(best, Game.FS.small, Color(0.75, 1.0, 0.6) if record else Color(1, 0.92, 0.75), 7)
 	best_l.name = "BestLabel"
