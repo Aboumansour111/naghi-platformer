@@ -1,5 +1,8 @@
 # HANDOFF — «معمولیِ دونده» (naghi-platformer)
 
+> **⚠️ مهلت / DEADLINE:** بازی باید تا **شنبه ۵ دی ۱۴۰۵ (2026-12-26)** برای ارسال به **جشنوارهٔ بازی‌های ویدئویی ایران** آماده باشد. اولویت با کارهایی است که به این ارسال کمک می‌کنند (ساخت صیقل‌خورده و پایدار، تریلر و اسکرین‌شات، متن معرفی به سبک فروشگاه — پیش‌نویس در `docs/FESTIVAL_SUBMISSION.md`)، نه قابلیت‌های بعد از انتشار.
+> **The game must be ready for submission to the Iran Video Game Festival by Saturday 5 Dey 1405 = 2026-12-26. Prioritise work that serves that submission (polished build, trailer/screenshots, store-style description — draft in `docs/FESTIVAL_SUBMISSION.md`) over post-launch features.**
+
 ## فارسی (خلاصه)
 
 **مخزن:** `Aboumansour111/naghi-platformer` شاخهٔ `main` — موتور Godot 4.3 stable (GL Compatibility)، نسخهٔ برنامه 0.11.0.
@@ -21,7 +24,14 @@
 8. نشان جشن «رکورد تازه!» روی صفحهٔ پایان مرحله: ستارهٔ طلایی با پرتوهای آرام‌چرخان، روبان قرمز با فونت لاله‌زار، تپش ملایم و جرقه‌های طلایی (`_record_badge` در `scripts/hud.gd`؛ عکس `05b_victory_record.png`).
 9. رابط یکدست: یک مقیاس قلم (`Game.FS`) برای HUD، پیروزی، فروشگاه، کمد لباس و چالش روزانه؛ شمارنده‌های سکه/ستاره/بلیت با آیکون (`Game.make_counter`، بلیت با `TicketIcon` کشیده می‌شود و فایل تازه‌ای ندارد)؛ جداکنندهٔ «|» (`Game.SEP`) به جای «·» که در فونت وزیرمتن عین صفر فارسی «۰» دیده می‌شد؛ تست جدید که روی این صفحه‌ها رقم لاتین نباشد. عکس‌های تازه: `01k_daily.png`. در اسکرین‌شات‌های CI دیده شد: دست بالا در پرش/افتادن/پیروزی حالا هم‌رنگ لباس است، جای کلاه‌ها در گالری‌ها درست است (تغییری لازم نبود)، نشان رکورد، سربرگ فروشگاه و کمد لباس، پنجرهٔ دنیای قفل، چالش روزانه و HUD.
 
-**کارهای مانده (به ترتیب):** تصمیم مالک دربارهٔ کاپشن در کل دنیای آذربایجان (برف می‌بارد ولی پیش‌فرضش «لباس روزمره» است — دست نخورده)؛ ادغام واقعی SDK ادیوری (نیاز به App ID، شناسهٔ جایگاه تبلیغ جایزه‌دار، و تأیید مالک برای مجوز INTERNET و gradle)؛ کلید امضای ریلیز از GitHub Secrets؛ بارگذاری در بازار؛ تست روی گوشی واقعی.
+**کارهای ۱۸ دسامبر ۲۰۲۶ (فاز A):**
+10. کلاه‌های نقاشی‌شده: هفت کلاه (بافتنی، نمدی، کاسکت، عرقچین، کپ، حصیری، تاج) حالا تصویر PNG کوچک (`assets/sprites/hat_*.png`، حداکثر ۱۶۰ پیکسل) هم‌سبک نقی‌اند، نه شکل کدی؛ جای هر کلاه با `HatOverlay.PAINTED` (پهنا، لبهٔ پایین، جابه‌جایی افقی) و همان نقطه‌های سر/چرخش هر ژست. کلاه فضانوردی همان حباب شیشه‌ای کدی است. در گالری CI همهٔ ژست‌ها دیده شد.
+11. کوچک‌کردن APK: ۵۴ پس‌زمینه از JPEG به WebP کیفیت ۸۵ (۱۴٫۴ → ۸٫۲ مگ، همان واردکنندهٔ Image)؛ ۱۶ بافت بزرگ WebP پرت‌دار ۰٫۹. موسیقی دست نخورد. بیشتر حجم APK (حدود ۴۶ از ۷۴٫۷ مگ) کتابخانه‌های موتور برای دو معماری armeabi-v7a و arm64 است؛ حذف armeabi-v7a حدود ۲۲ مگ کم می‌کند ولی گوشی‌های قدیمی ۳۲بیتی را کنار می‌گذارد — تصمیم با مالک.
+12. از بازبینی بیرونی: نگهبان عقب‌کشیدن ساعت (`last_seen` در ذخیره؛ `Game.clock_back()`)، بازگرداندن خرید نسخهٔ کامل با `store.owned_skus()` هنگام شروع (`Game.restore_purchases()`)، توضیح project.godot (۵۱ مرحله در ۱۲ دنیا). نسخه/versionCode تغییر نکرد.
+13. تنظیمات کنترل (دکمهٔ «تنظیمات» در منو و مکث): اندازهٔ دکمه‌ها ۳ پله، چیدمان چپ‌دست، لرزش، بلندی جدای موسیقی و صداها؛ ذخیره در `[settings]`.
+14. داستان: کمیک آغازین ۴ صفحه (`assets/story/comic*.webp`، `scripts/story.gd`) یک بار پیش از اولین مرحله، قابل رد کردن و تکرار از «درباره»؛ کارت معرفی هر دنیا در اولین مرحله‌اش (یک بار برای هر دنیا). جمله‌های «پلنگ مازندران» دست نخورد.
+
+**کارهای مانده (به ترتیب):** آماده‌سازی ارسال جشنواره (`docs/FESTIVAL_SUBMISSION.md`: تریلر، اسکرین‌شات، متن)؛ تصمیم مالک دربارهٔ کاپشن در کل دنیای آذربایجان (برف می‌بارد ولی پیش‌فرضش «لباس روزمره» است — دست نخورده)؛ ادغام واقعی SDK ادیوری (نیاز به App ID، شناسهٔ جایگاه تبلیغ جایزه‌دار، و تأیید مالک برای مجوز INTERNET و gradle)؛ کلید امضای ریلیز از GitHub Secrets؛ بارگذاری در بازار؛ تست روی گوشی واقعی.
 
 ## English
 
@@ -29,30 +39,32 @@ See the HANDOFF PROMPT below — it is self-contained.
 
 ### HANDOFF PROMPT
 
-You are continuing development of the Android platformer «معمولیِ دونده» (Naghi runner), a Godot 4.3-stable game (GL Compatibility renderer), app version 0.11.0.
+**DEADLINE — the game must be ready for submission to the Iran Video Game Festival (جشنوارهٔ بازی‌های ویدئویی ایران) by Saturday 5 Dey 1405 = 2026-12-26. Prioritise work that serves that submission (polished, stable build; trailer/screenshots; store-style description — draft in `docs/FESTIVAL_SUBMISSION.md`) over post-launch features.**
 
-- Repo: GitHub `Aboumansour111/naghi-platformer`, branch `main`. Check the latest commit sha on main before starting.
-- Build/test: Godot 4.3 stable. Import once with `godot --headless --path . --import`. Smoke test: `godot --headless --path . -- --smoke` (full; long) or `godot --headless --path . -- --smoke --only=N` (N = level id 1..51; 0 = movement checks; 98 = order/economy checks; 99 = shop + wardrobe checks). Prints `SMOKE OK` / `SMOKE ONLY … OK` or `FAIL: …`. Screenshots need a real renderer: `xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 -- --shots=$PWD/shots`.
-- CI: `.github/workflows/build.yml` (headless smoke test, xvfb screenshots uploaded as artifact `screenshots`, debug + release APK artifacts). A run takes ~40 minutes.
-- Code map: `scripts/level.gd` (base level, effects, coins, night tint `NIGHT_TINT`), `scripts/levelN.gd` (51 levels), `scripts/player.gd`, `scripts/hud.gd` (HUD, victory screen + record badge, first-play tutorial), `scripts/game.gd` (autoload: save, economy, scene changes + `fade_in()`, `Game.fa` Persian digits, type scale `FS`, separator `SEP`, `make_counter`), `scripts/outfits.gd` (wardrobe: outfits = recolour shader over 3 sprite sets, hats drawn by `HatOverlay` with per-pose head anchors `HEAD` and tilts `TILT`; the head ellipse kept out of the recolour follows the same anchors), `scripts/world_look.gd` (per-world grade, particles, vignette, coin halos, night lights), `scripts/store/fake_ads.gd` (fake ad/store drivers), `tests/smoke.gd`.
+You are continuing development of the Android platformer «معمولیِ دونده» (Naghi runner), a Godot 4.3-stable game (GL Compatibility renderer). Config version 0.11.0 / versionCode 18 (the owner calls the current builds "v0.15"; do not change version/versionCode).
+
+- Repo: GitHub `Aboumansour111/naghi-platformer`, branch `main`. Last handed-off commit: f79f76f982c0ecdbe872067bb1399fa5116074d2. Check the latest sha on main before starting.
+- Build/test: Godot 4.3 stable. Import once with `godot --headless --path . --import`. Smoke test: `godot --headless --path . -- --smoke` (full; long) or `--smoke --only=N` (N = level id 1..51; 0 = movement checks; 98 = order/economy checks; 99 = shop + wardrobe + clock guard + restore checks) or `--smoke --part=checks` (everything but the bot playthroughs, ~15 min). Prints `SMOKE OK` / `SMOKE ONLY … OK` or a failure. Screenshots need a real renderer: `xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 -- --shots=$PWD/shots`.
+- CI: `.github/workflows/build.yml` (headless smoke, xvfb screenshots uploaded as artifact `screenshots`, debug APK artifact `naghi-0.11.0-debug-apk`; release APK only with secrets). A run takes ~40–60 minutes.
+- Code map: `scripts/level.gd` (base level; world intro card call at level start), `scripts/levelN.gd` (51 levels), `scripts/player.gd`, `scripts/hud.gd` (HUD; touch buttons placed by `BTN_BASE` / `btn_centre()` / `_place_btn()` from the size + left-handed settings; pause menu; victory + record badge; first-play tutorial), `scripts/game.gd` (autoload: save, economy, settings incl. `btn_size`, `left_handed`, `vibrate_on`, `music_vol`, `sfx_vol`, `open_settings()`; clock guard `last_seen`/`clock_back()`/`note_today()`; `restore_purchases()`; `story_seen`, `intro_seen`), `scripts/story.gd` (opening comic `COMIC`, world lines `WORLD_LINES`, `show_comic()`, `world_card()`), `scripts/outfits.gd` (wardrobe; recolour shader; `HatOverlay` draws painted hat PNGs `assets/sprites/hat_<id>.png` using `PAINTED` [width, bottom y, x offset] with per-pose anchors `HEAD`/`TILT`; the space helmet stays code-drawn glass), `scripts/bg_tex.gd` (backgrounds and comic panels are `.webp` imported as Image and turned into textures), `scripts/world_look.gd`, `scripts/store/fake_store.gd` + `fake_ads.gd` (fake drivers; a real driver must implement `purchase(sku, done)` and `owned_skus()`), `tests/smoke.gd`.
 
 STANDING RULES (do not break):
-- No changes to physics, movement values, camera, music, `CHASER_SLOWER=50`, or the «پلنگ مازندران» lines.
-- Keep 51 levels and 3 free worlds.
+- No changes to physics, movement values, camera, music (asset or how it plays; the volume slider at 1.0 = unchanged), `CHASER_SLOWER=50`, or the «پلنگ مازندران» lines.
+- Keep 51 levels and 3 free worlds; coins never buy outfits; Azerbaijan world default outfit unchanged until the owner decides.
 - No INTERNET permission, no gradle build, no version/signing/package changes without the owner's explicit approval.
-- Commit messages in Persian. Tests + CI must be green; stop after 2 failed CI fix attempts per change and report.
-- Keep APK growth under 2 MB. Never claim the game was tested on a phone.
+- Commit messages in Persian, one feature per commit. Tests + CI green; stop after 2 failed CI fix attempts per change and report.
+- APK growth only from new art, offset by size savings. Never claim the game was tested on a phone.
 
-DONE on 2026-12-17: hats redrawn (proper knit beanie with ribbed cuff above the eyes and pompom; all hats re-anchored per pose/facing with outline + shading; hat gallery screenshots `01i_hat_gallery_1/2` in CI); snow/ice levels (15, 30) wear a real puffer jacket (zipped over shirt/tie, quilted) — previously the recoloured suit read as a suit; night levels ~35% brighter with softer vignette, a soft light around the player and stronger coin halos; coin "+۱" popup + sparkle; red hit flash; fade-in on every menu/level change; first-play controls hint (shown once).
-
-DONE later on 2026-12-17 (part 2):
-- Recoloured outfits are consistent in every pose: the recolour shader no longer skips everything above a horizontal "cut" line; it skips only an ellipse around the face plus the hair above it (uniforms `head`, `head_r`, set per pose from `HEAD`/`TILT`/`HEAD_RX` by `HatOverlay`), so the arm raised over the head (jump, fall, victory) is recoloured too. Per-pose jacket/trouser split `LEGS` (jump, fall). Third gallery page `01i_hat_gallery_3.png` shows recoloured outfits large in those poses.
-- Festive «رکورد تازه!» badge on the level-complete panel on a new record (gold burst with slowly turning rays, red ribbon in Lalezar, gentle pulse, gold star sparkles via CPUParticles2D): `_record_badge` in `scripts/hud.gd`; screenshot `05b_victory_record.png`.
-- One UI type scale `Game.FS` (HUD, victory, pause, shop, wardrobe, daily, about); icon counters `Game.make_counter("coin"|"star"|"ticket", text, size)` (the ticket icon is drawn by `Game.TicketIcon`, no new asset) in the shop header, wardrobe header and locked-world popup; separator `Game.SEP` = «|» replaces «·», which rendered exactly like the Persian zero «۰»; smoke test `_latin_digits` fails if a visible label on the HUD/victory, shop, wardrobe or daily screen shows a Latin digit. New screenshot `01k_daily.png`. Checked in CI screenshots: raised arm now recoloured in jump/fall/victory; hat placement in galleries 1–3 judged fine (no anchor change needed); record badge, shop/wardrobe headers, locked-world popup, daily popup and HUD.
+DONE on 2026-12-18 (phase A):
+1. Painted hats: 7 hand-painted PNG hats (beanie, namad, kasket, araghchin, cap, straw, crown; ≤160 px, ~170 KB total) replace the code-drawn ones; same per-pose anchors/tilt/facing flip. Checked in CI hat galleries `01i_hat_gallery_1/2/3.png` and `01h_wardrobe_orange_beanie.png`.
+2. APK size: 54 backgrounds JPEG→WebP q85 (14.4 → 8.2 MB), 16 large textures lossy WebP 0.9 (~2 MB less). Before: 74.7 MB debug APK. After: 66.9 MB debug APK artifact (67,433,770 bytes APK; CI run 50191256085 green). About 46 MB of the APK is the engine's native libraries for two ABIs (armeabi-v7a + arm64-v8a); dropping armeabi-v7a in `export_presets.cfg` would save ~22 MB but excludes old 32-bit phones — owner decision, not done. Music untouched.
+3. External review: clock-rollback guard (no daily gift, streak day or ad-cap reset while the date is earlier than the latest seen), restore purchases on start (full version only), project.godot description fixed (51 levels in 12 worlds).
+4. Control settings window («تنظیمات», main menu top-left + pause menu): button size small/normal/large, left-handed layout, vibration, separate music and SFX volume; saved in `user://progress.cfg` [settings]. Screenshots `01l_settings.png`, `02b_controls_left_big.png`.
+5. Story: 4-panel painted opening comic with Persian captions (skippable, shown once before the first level, replay via «درباره» → «داستان نقی»; existing players who already saw the tutorial skip it) and a world intro card at each world's first level, once per world (name, funny line, strip of the world's own background). Art 330 KB. Screenshots `01m_comic_1.png`, `01m_comic_3.png`, `02c_world_card.png`.
 
 REMAINING, in priority order:
-1. Owner decision: should the whole Azerbaijan world (falling snow, default «لباس روزمره») default to the jacket too? (Unchanged — waiting for the owner.)
-2. Real Adivery SDK integration — pending the owner's App ID, rewarded placement ID, and approval for INTERNET permission + gradle build.
-3. Release keystore via GitHub Secrets (no signing changes without approval).
-4. Cafe Bazaar upload.
-5. Real phone testing by the owner.
+1. Festival submission (by 2026-12-26): owner reviews `docs/FESTIVAL_SUBMISSION.md`, picks screenshots, records a 30–60 s trailer on a real phone, owner tests the build on a phone.
+2. Owner decision: drop armeabi-v7a to cut ~22 MB?
+3. Owner decision: should the whole Azerbaijan world default to the jacket?
+4. Real Adivery / Poolakey integration — needs App IDs and approval for INTERNET + gradle.
+5. Release keystore via GitHub Secrets; Cafe Bazaar upload.
