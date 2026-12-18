@@ -32,6 +32,7 @@ var area: Area2D
 
 func _ready() -> void:
 	add_to_group("crows")
+	z_index = 2   # draw over the travertine slides and other z=1 terrain (owner bug: the gull vanished into the slope)
 	home = position
 	_t = randf() * TAU
 	sprite = AnimatedSprite2D.new()
