@@ -10,6 +10,7 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
+	GADGETS = [["belt", 5800, 7150, -130.0]]   # v0.16 second world mechanic (final coords, after the remix)
 	LEVEL_END = 17000.0
 	FAR_BG = "res://assets/bg/bg_far_ahvaz.webp"   # Karun: white suspension bridge + old black steel bridge
 	FAR_Y = -60.0
@@ -20,7 +21,7 @@ func _setup() -> void:
 	DASH = true
 	WALL_JUMP = false
 	PIT_WATER = true
-	HINTS = [[700, "دکمهٔ نارنجی = دَش! یه جهش کوتاه"], [3150, "بپر، بعد تو هوا دَش بزن!"]]
+	HINTS = [[700, "دکمهٔ نارنجی = دَش! یه جهش کوتاه"], [3150, "بپر، بعد تو هوا دَش بزن!"], [5450, "نوار نقالهٔ نیشکر! خلاف جهتت می‌بَره، محکم بدو"]]
 	GROUND = [[0, 2400], [2620, 3500], [3900, 5300], [5750, 7200], [7600, 8500], [8900, 9800], [10250, 11000], [11220, 12900], [13120, 14400], [14800, 17000]]
 	BOATS = [[5200, 5770, 596, 2.3], [9700, 10270, 596, 2.3]]               # motor boat over the wide river 3 (450 px)
 	GULLS = [[4500, 330, 200.0], [10600, 330, 200.0], [12200, 320, 200.0], [15400, 330, 220.0]]

@@ -5546,7 +5546,17 @@ class RestoreStore extends RefCounted:
 
 ## v0.15 rollers (worlds 1-2): every rolling stretch lies on one ground segment with nothing solid in it.
 func _roller_zone_checks(level: Node, n: int) -> void:
+	var zones: Array = []
 	for rl in level.ROLLERS:
+		zones.append([float(rl[0]), float(rl[1])])
+	for gd in level.GADGETS:   # v0.16 second world mechanics use the same clear-stretch rule
+		if str(gd[0]) == "portal":   # a portal pair: both mouths on clear ground (it skips what is between)
+			zones.append([float(gd[1]) - 80.0, float(gd[1]) + 80.0])
+			zones.append([float(gd[2]) - 80.0, float(gd[2]) + 250.0])
+		else:
+			zones.append([float(gd[1]), float(gd[2])])
+		_check(["lantern", "pad", "icicle", "belt", "crab", "portal", "devil", "boost", "spear", "bees"].has(str(gd[0])), "level %d: unknown gadget %s" % [n, str(gd[0])])
+	for rl in zones:
 		var x0 := float(rl[0])
 		var x1 := float(rl[1])
 		var on_one := false
@@ -5577,6 +5587,33 @@ func _v15_checks() -> void:
 	_check(ro.tick(0.0, Vector2(1400, 600), false) == "", "roller: hits from afar")
 	_check(ro.tick(2.0, Vector2(1000, 600), false) == "" and absf(ro.position.x - (1000.0 - 2.0 * ro.SPEED)) < 1.0, "roller: does not roll left")
 	ro.queue_free()
+	# v0.16 gadgets: a low lantern hits, a pad launches, a falling icicle hits, a belt carries
+	var G = preload("res://scripts/gadget.gd")
+	var ga := Node2D.new()
+	ga.set_script(G)
+	add_child(ga)
+	ga.setup("lantern", 1000.0, 1000.0, 3.0, 0.0)
+	_check(ga.tick(0.0, Vector2(1000, 600), 0.0, true) == "hit", "gadget: a lantern at the bottom of its swing misses Naghi")
+	ga.t = 0.75 - 0.0001   # a quarter swing: up on a side
+	_check(ga.tick(0.0, Vector2(1000, 600), 0.0, true) == "", "gadget: a lantern up on its side still hits")
+	ga.setup("pad", 2000.0, 2000.0, 600.0, 0.0)
+	_check(ga.tick(0.0, Vector2(2000, 600), 0.0, true) == "launch", "gadget: a pad does not launch")
+	_check(ga.tick(0.0, Vector2(2200, 600), 0.0, true) == "", "gadget: a pad launches from afar")
+	ga.setup("icicle", 3000.0, 3000.0, 400.0, 0.0)
+	ga.tick(0.0, Vector2(2800, 600), 0.0, true)
+	var got := ""
+	for i in 120:
+		var r: String = ga.tick(1.0 / 60.0, Vector2(3000, 600), 0.0, true)
+		if r == "hit":
+			got = r
+			break
+	_check(got == "hit", "gadget: an icicle never fell on Naghi standing under it")
+	ga.setup("belt", 4000.0, 4800.0, -130.0, 0.0)
+	ga.tick(0.1, Vector2(4400, 600), 0.0, true)
+	_check(ga.push == -130.0, "gadget: a belt does not carry Naghi")
+	ga.tick(0.1, Vector2(4400, 500), -300.0, false)
+	_check(ga.push == 0.0, "gadget: a belt carries Naghi in the air")
+	ga.queue_free()
 	# in a level: standing in its stretch costs a heart
 	var level = await _load_level(1)
 	if level != null:

@@ -10,6 +10,8 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
+	HINTS = [[3150, "فانوس‌ها تاب می‌خورن! وقتی رفت بالا، از زیرش رد شو"]]
+	GADGETS = [["lantern", 3600, 5400, 2.6, 0.0], ["lantern", 13700, 15800, 2.3, 1.0]]   # v0.16 second world mechanic (final coords, after the remix)
 	LEVEL_END = 17000.0
 	FAR_BG = "res://assets/bg/bg_far_istanbul.webp"
 	MID_TINT = Color(1, 1, 1, 0)

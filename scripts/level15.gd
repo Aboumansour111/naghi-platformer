@@ -13,6 +13,8 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
+	HINTS = [[2700, "قندیل‌ها می‌ریزن! وقتی لرزید، تند رد شو"]]
+	GADGETS = [["icicle", 3000, 4600, 450.0]]   # v0.16 second world mechanic (final coords, after the remix)
 	LEVEL_END = 17400.0
 	FAR_BG = "res://assets/bg/bg_far_sabalan.webp"   # Sabalan peak + crater lake, Kandovan cliff houses
 	FAR_BG2 = [7700.0, "res://assets/bg/bg_far_urmia.webp"]   # then the salt-white shore of Lake Urmia

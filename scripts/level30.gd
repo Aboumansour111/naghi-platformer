@@ -9,6 +9,7 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
+	GADGETS = [["lantern", 3800, 5400, 2.5, 2.0]]   # v0.16 second world mechanic (final coords, after the remix)
 	LEVEL_END = 16500.0
 	FAR_BG = "res://assets/bg/bg_far_bursa.webp"
 	FAR_Y = -60.0

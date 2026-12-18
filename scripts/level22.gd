@@ -10,6 +10,7 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
+	GADGETS = [["belt", 2400, 4260, -130.0]]   # v0.16 second world mechanic (final coords, after the remix)
 	LEVEL_END = 18500.0
 	FAR_BG = "res://assets/bg/bg_far_arvand.webp"   # palm groves, canals, river boats at sunset
 	FAR_Y = -60.0

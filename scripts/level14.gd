@@ -10,6 +10,7 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
+	GADGETS = [["pad", 5400, 7400, 700.0]]   # v0.16 second world mechanic (final coords, after the remix)
 	LEVEL_END = 17400.0
 	FAR_BG = "res://assets/bg/bg_far_syria.webp"
 	MID_TINT = Color(1, 1, 1, 0)   # v0.6 polish: no ghosted green Mazandaran village layer here

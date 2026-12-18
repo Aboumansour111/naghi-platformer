@@ -235,6 +235,12 @@ var ROLLERS: Array = []
 var _rollers: Array = []
 var roller_hits := 0          # read by the smoke test
 var roller_bonks := 0         # read by the smoke test
+## v0.16 second world mechanic (worlds 3+): GADGETS = [[kind, x0, x1, p, q]] - swinging lanterns,
+## spring pads, falling icicles, conveyor belts... FINAL coordinates. See scripts/gadget.gd.
+var GADGETS: Array = []
+var _gadgets: Array = []
+var gadget_hits := 0          # read by the smoke test
+var gadget_launches := 0      # read by the smoke test
 ## v0.7.1: how much slower the pack runs than the donkey (390). A catch costs ONE heart (+1.6 s of
 ## invulnerability) and that chaser drops back CHASER_GAP px behind Naghi; it never falls more than
 ## CHASER_GAP + 200 px behind. 50 is the current (untested-on-phone) value; 70 would give 320 px/s.
@@ -670,6 +676,13 @@ func _ready() -> void:
 		ro.setup(float(rl[0]), float(rl[1]), float(rl[2]), str(rl[3]), float(rl[4]) if rl.size() > 4 else 0.0)
 		_world.add_child(ro)
 		_rollers.append(ro)
+	for gd in GADGETS:
+		var ga := Node2D.new()
+		ga.set_script(preload("res://scripts/gadget.gd"))
+		ga.name = "Gadget"
+		ga.setup(str(gd[0]), float(gd[1]), float(gd[2]), float(gd[3]) if gd.size() > 3 else 0.0, float(gd[4]) if gd.size() > 4 else 0.0)
+		_world.add_child(ga)
+		_gadgets.append(ga)
 	for sl in STOPLIGHTS:
 		_add_stoplight(sl)
 	for qw in QUAKE_WALLS:
@@ -1871,6 +1884,33 @@ func _physics_process(_delta: float) -> void:
 		elif res == "hit" and player.invuln <= 0.0 and not player.is_invincible() and not finished:
 			roller_hits += 1
 			player.take_hit(ro.position.x)
+	for ga in _gadgets:
+		var gr: String = ga.tick(_delta, player.global_position, player.velocity.y, player.is_on_floor())
+		if ga.push != 0.0 and not finished:
+			player.position.x += ga.push * _delta
+		if (gr == "launch" or gr == "whirl") and not finished:
+			gadget_launches += 1
+			player.spring_bounce(1.4 if gr == "launch" else 1.15)
+			Game.play_sfx("stomp")
+			if gr == "whirl":
+				spawn_puff(player.global_position, 0.8)
+		elif gr == "bonk" and not finished:
+			gadget_launches += 1
+			player.bounce()
+			Game.play_sfx("stomp")
+		elif gr == "teleport" and not finished:
+			spawn_puff(player.global_position + Vector2(0, -60), 1.0)
+			player.global_position.x = ga.x1 + 90.0
+			player.velocity.x = maxf(player.velocity.x, 0.0)
+			spawn_puff(player.global_position + Vector2(0, -60), 1.0)
+			Game.play_sfx("stomp")
+		elif gr == "shatter":
+			var sp: Vector2 = ga.shatter_pos()
+			if sp != Vector2.INF:
+				spawn_puff(sp, 0.7)
+		elif gr == "hit" and player.invuln <= 0.0 and not player.is_invincible() and not finished:
+			gadget_hits += 1
+			player.take_hit(player.global_position.x + 10.0)
 	if not _quakes.is_empty():
 		_tick_quakes(_delta)
 	if not _wheels.is_empty():

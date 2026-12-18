@@ -11,6 +11,7 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
+	GADGETS = [["icicle", 12750, 14000, 420.0]]   # v0.16 second world mechanic (final coords, after the remix)
 	ICE = [[1400, 2500], [5900, 6700], [9100, 10600]]   # v0.15: the snow world's signature - frozen patches in every level
 	ICE_COLD = false   # the outfit default stays «everyday» (owner decision pending)
 	LEVEL_END = 17400.0

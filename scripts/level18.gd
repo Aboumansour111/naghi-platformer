@@ -18,6 +18,7 @@ const RAMPART_X1 := 13040.0
 
 
 func _setup() -> void:
+	GADGETS = [["icicle", 7300, 8400, 400.0]]   # v0.16 second world mechanic (final coords, after the remix)
 	ICE = [[600, 2400], [5200, 6800], [10100, 10800]]   # v0.15: the snow world's signature - frozen patches in every level
 	ICE_COLD = false   # the outfit default stays «everyday» (owner decision pending)
 	LEVEL_END = 17600.0

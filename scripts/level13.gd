@@ -11,6 +11,8 @@ extends "res://scripts/level.gd"
 
 
 func _setup() -> void:
+	HINTS = [[5150, "تشک فنری! پاتو بذار روش تا پرت شی بالا"]]
+	GADGETS = [["pad", 5500, 7500, 650.0]]   # v0.16 second world mechanic (final coords, after the remix)
 	LEVEL_END = 17000.0
 	FAR_BG = "res://assets/bg/bg_far_syria.webp"
 	MID_TINT = Color(1, 1, 1, 0)   # v0.6 polish: no ghosted green Mazandaran village layer here
