@@ -2,6 +2,7 @@ extends Control
 ## Main menu: painted village backdrop, hero, Persian title and a play button.
 
 const BgTex = preload("res://scripts/bg_tex.gd")
+const Story = preload("res://scripts/story.gd")
 
 var _hero: TextureRect
 var _truck: TextureRect
@@ -80,7 +81,11 @@ func _ready() -> void:
 	play.texture_normal = load("res://assets/ui/button_play.png")   # v0.11: warm orange = the main action
 	(play.get_child(0) as Label).add_theme_color_override("font_color", Color.WHITE)
 	(play.get_child(0) as Label).add_theme_color_override("font_outline_color", Color(0.42, 0.14, 0.02))
-	play.pressed.connect(func(): Game.play_or_gate(cont))
+	play.pressed.connect(func():
+		if not Game.story_seen and not Game.screenshot_mode:   # v0.15: the opening comic, once
+			Story.show_comic(get_tree(), func(): Game.play_or_gate(cont))
+		else:
+			Game.play_or_gate(cont))
 	box.add_child(play)
 	_play_btn = play
 	var spacer2 := Control.new()
@@ -252,11 +257,19 @@ func _show_about() -> void:
 	txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	txt.custom_minimum_size = Vector2(880, 0)
 	box.add_child(txt)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 24)
+	box.add_child(row)
+	var story := Game.make_button("داستان نقی", Vector2(260, 76))   # v0.15: replay the opening comic
+	story.name = "StoryButton"
+	story.pressed.connect(func(): Story.show_comic(get_tree()))
+	row.add_child(story)
 	var close := Game.make_button("باشه", Vector2(220, 76))
 	close.name = "AboutClose"
 	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	close.pressed.connect(dim.queue_free)
-	box.add_child(close)
+	row.add_child(close)
 
 
 func _show_daily() -> void:

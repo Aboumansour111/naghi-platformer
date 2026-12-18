@@ -241,6 +241,39 @@ func _run() -> void:
 				sw.find_child("CloseButton", true, false).pressed.emit()
 				await _wait(0.2)
 				_check(get_tree().root.find_child("Settings", false, false) == null, "settings window did not close")
+		# v0.15 opening comic: 4 panels with captions, tap = next, «رد کردن» / the end calls on_done once
+		const ST = preload("res://scripts/story.gd")
+		var story_bytes := 0
+		for pg in ST.COMIC:
+			_check(ST.BgTex.load_tex(str(pg[0])) != null and str(pg[1]) != "", "comic: panel %s missing" % str(pg[0]))
+			story_bytes += FileAccess.get_file_as_bytes(str(pg[0])).size()
+		_check(story_bytes > 0 and story_bytes < 1500000, "comic: story art too big (%d bytes)" % story_bytes)
+		_check(ST.WORLD_LINES.size() == ST.worlds().size(), "world cards: one funny line per world")
+		for wi in ST.worlds().size():
+			_check(ST.world_starting_at(Game.id_at(int(ST.worlds()[wi].from))) == wi, "world cards: first level of world %d not found" % (wi + 1))
+		var keep_story: bool = Game.story_seen
+		var done_n := [0]
+		var cm: CanvasLayer = ST.show_comic(get_tree(), func(): done_n[0] += 1)
+		await _wait(0.6)
+		_check(Game.story_seen and cm.cap.text != "" and _latin_digits(cm) == "", "comic: first panel / caption")
+		await _shot("01m_comic_1")
+		for i in 2:
+			cm.find_child("NextTap", true, false).pressed.emit()
+		await _wait(0.8)
+		_check(cm.page == 2, "comic: tap did not turn the page")
+		await _shot("01m_comic_3")
+		cm.find_child("SkipButton", true, false).pressed.emit()
+		cm.find_child("SkipButton", true, false).pressed.emit()
+		await _wait(0.2)
+		_check(done_n[0] == 1 and get_tree().root.find_child("Comic", false, false) == null, "comic: skip did not close it once (%d)" % done_n[0])
+		Game.story_seen = keep_story
+		ab = menu.find_child("AboutButton", true, false)
+		if ab:
+			ab.pressed.emit()
+			await get_tree().process_frame
+			_check(menu.find_child("StoryButton", true, false) != null, "about: replay-story button missing")
+			menu.find_child("AboutClose", true, false).pressed.emit()
+			await get_tree().process_frame
 		_check(Game.sfx.get("cork_pop") is AudioStream, "cork_pop sfx missing (v0.5.2 blaster sound)")
 
 		Game.goto_level(1)
@@ -267,6 +300,12 @@ func _run() -> void:
 		Game.btn_size = 1
 		Game.set_left_handed(false)
 		_check(is_equal_approx(hud.btn_jump.position.x, jx0) and is_equal_approx(hud.btn_jump.scale.x, 1.15), "controls: default layout changed")
+		# v0.15 world intro card (shown over the HUD at a world's first level; here forced for world 3)
+		var wc: Control = preload("res://scripts/story.gd").world_card(hud.root, 2)
+		_check(str(wc.find_child("WorldName", true, false).text) != "" and wc.find_child("Art", true, false).texture != null and _latin_digits(wc) == "", "world card: name / art / digits")
+		await _wait(0.7)
+		await _shot("02c_world_card")
+		wc.queue_free()
 		# geese must already be awake (walking) before they can scroll into view, far ones asleep
 		var near_awake := 0
 		var far_asleep := 0

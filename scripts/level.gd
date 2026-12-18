@@ -5,6 +5,7 @@ extends Node2D
 
 const Effects = preload("res://scripts/effects.gd")
 const BgTex = preload("res://scripts/bg_tex.gd")
+const Story = preload("res://scripts/story.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const GooseScript = preload("res://scripts/goose.gd")
 const HudScript = preload("res://scripts/hud.gd")
@@ -791,6 +792,11 @@ func _ready() -> void:
 	hud.set_dash_visible(DASH)
 	if not Game.tutorial_seen and not Game.screenshot_mode:   # v0.13.1: first play ever: show the controls
 		hud.show_tutorial()
+	var wi: int = Story.world_starting_at(level_id())   # v0.15: the world intro card, once per world
+	if wi >= 0 and not Game.intro_seen.has(wi) and not Game.screenshot_mode and not Game.daily_active:
+		Game.intro_seen[wi] = true
+		Game._save()
+		Story.world_card(hud.root, wi)
 	Game.play_music()
 	hud.show_toast(toast)
 

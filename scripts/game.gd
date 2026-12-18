@@ -71,6 +71,8 @@ const Outfits = preload("res://scripts/outfits.gd")
 const STAR_MAX := 153            # 51 levels x 3 stars
 var hat := ""                    # worn hat id ("" = none)
 var tutorial_seen := false       # v0.13.1: the first-play controls hint was shown once
+var story_seen := false          # v0.15: the opening comic was shown (before the first level)
+var intro_seen := {}             # v0.15: display worlds whose intro card was shown
 ## ~12 achievements: each gives tickets and/or an outfit (scripts/outfits.gd "ach" unlocks)
 const ACHIEVEMENTS := {
 	"first_clear": {"name": "اولین قدم", "desc": "اولین مرحله را تمام کن.", "tickets": 1},
@@ -1035,6 +1037,12 @@ func _load_wallet(cfg: ConfigFile) -> void:
 	outfit = str(cfg.get_value("shop", "outfit", ""))
 	hat = str(cfg.get_value("shop", "hat", ""))
 	tutorial_seen = bool(cfg.get_value("progress", "tutorial_seen", false))
+	story_seen = bool(cfg.get_value("progress", "story_seen", tutorial_seen))   # old players skip it
+	intro_seen = {}
+	var isn = cfg.get_value("progress", "intro_seen", [])
+	if isn is Array:
+		for v in isn:
+			intro_seen[int(v)] = true
 	var a = cfg.get_value("rewards", "achieved", [])
 	achieved = {}
 	if a is Array:
@@ -1180,6 +1188,8 @@ func _save() -> void:
 	cfg.set_value("shop", "outfit", outfit)
 	cfg.set_value("shop", "hat", hat)
 	cfg.set_value("progress", "tutorial_seen", tutorial_seen)
+	cfg.set_value("progress", "story_seen", story_seen)
+	cfg.set_value("progress", "intro_seen", intro_seen.keys())
 	cfg.set_value("rewards", "achieved", achieved.keys())
 	cfg.set_value("daily", "last", daily_last)
 	cfg.set_value("daily", "streak", daily_streak)
