@@ -5688,11 +5688,28 @@ func _festival_shots() -> void:
 		m.t = float(m.period) - lv.METEOR_FALL - 0.3
 		await _wait(0.4)
 		await _fest_shot(lv.player, "festival_7_meteor")
+	# store set: a world-one level mid-run and the shop screen
+	lv = await _load_level(3)
+	if lv != null:
+		lv.player.invuln = 60.0
+		_place(lv.player, Vector2(1400, lv.GY - 5))
+		await _wait(1.0)
+		await _fest_shot(lv.player, "store_world1")
 	Game.tutorial_seen = keep_tut
 	Game.intro_seen = keep_intro
 	Game._save()
 	Game.goto_menu()
 	await _wait(1.0)
+	var menu: Node = get_tree().current_scene
+	var sb: Node = menu.find_child("ShopButton", true, false) if menu else null
+	if sb:
+		sb.pressed.emit()
+		await _wait(0.6)
+		await _shot("store_shop")
+		var sp: Node = menu.find_child("ShopPanel", true, false)
+		if sp:
+			sp.queue_free()
+		await _wait(0.3)
 
 
 ## A festival picture with Naghi drawn: the invulnerability blink can hide his sprite on the frame.
