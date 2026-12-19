@@ -173,6 +173,7 @@ func _run() -> void:
 		_check(dc == Game.daily_challenge(), "daily challenge not stable within a day")
 		_check(Game.open_ids.has(int(dc.level)), "daily level is not an open level")
 		var lvl0 := Game.current_level
+		var tk0 := Game.tickets
 		for day in ["2026-12-09", "2026-12-10"]:
 			Game.daily_date_override = day
 			Game.current_level = int(Game.daily_challenge().level)
@@ -183,6 +184,9 @@ func _run() -> void:
 		Game.current_level = int(Game.daily_challenge().level)
 		Game.daily_check(100, 100, 1.0, true)
 		_check(Game.daily_streak == 2, "streak counted twice on one day")
+		_check(Game.tickets == tk0 + 2 * Game.DAILY_CHALLENGE_TICKETS and Game.DAILY_CHALLENGE_TICKETS == 1, "daily: want 1 ticket per day, once (%d -> %d)" % [tk0, Game.tickets])
+		_check(Game.AD_MAX_PER_DAY == 2 and Game.AD_DAY_CAP == 8, "daily: ad caps changed")
+		Game.tickets = tk0
 		Game.daily_date_override = "2026-12-12"
 		_check(Game.current_streak() == 0, "streak not reset after a missed day")
 		Game.daily_date_override = ""
@@ -479,6 +483,9 @@ func _order_checks() -> void:
 	var had := FileAccess.file_exists(Game.SAVE_PATH)
 	var backup := FileAccess.get_file_as_bytes(Game.SAVE_PATH) if had else PackedByteArray()
 	var order0: Array[int] = Game.play_order.duplicate()
+	var had_bak := FileAccess.file_exists(Game.SAVE_BAK)
+	var bak_bytes := FileAccess.get_file_as_bytes(Game.SAVE_BAK) if had_bak else PackedByteArray()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_BAK))   # a pre-1.0 install has no backup
 	# an old v0.10 save: levels 1..12 open, 1..11 cleared, a souvenir from 11, no wallet key
 	var old := ConfigFile.new()
 	old.set_value("progress", "unlocked", 12)
@@ -518,8 +525,36 @@ func _order_checks() -> void:
 	_check(Game.open_ids.has(30), "unlock_level(next of 12) did not open 30")
 	Game.reload_progress()
 	_check(Game.open_ids.has(30) and Game.open_ids.has(29) and Game.best.size() == 11 and Game.souvenirs.has(11), "new-format reload lost progress")
+	# v1.0 save integrity: a tampered file is refused and the last good save comes back, no crash
+	Game._save()
+	Game._save()   # now the backup holds a sealed copy too
+	var good := FileAccess.get_file_as_string(Game.SAVE_PATH)
+	_check(good.find("[integrity]") >= 0, "integrity: save not sealed")
+	var rej0 := Game.save_rejected
+	var tam := ConfigFile.new()   # the sum stays, the tickets change
+	tam.parse(good)
+	tam.set_value("economy", "tickets", 999)
+	tam.save(Game.SAVE_PATH)
+	Game.reload_progress()
+	Game.reload_economy()
+	_check(Game.save_rejected > rej0 and Game.tickets != 999 and Game.best.size() == 11, "integrity: tampered save accepted (tickets %d)" % Game.tickets)
+	_check(FileAccess.get_file_as_string(Game.SAVE_PATH).find("tickets=999") < 0, "integrity: backup not written back")
+	var stripped := ConfigFile.new()   # removing the sum does not help once a sealed backup exists
+	stripped.parse(good)
+	stripped.erase_section("integrity")
+	stripped.set_value("economy", "tickets", 777)
+	stripped.save(Game.SAVE_PATH)
+	Game.reload_economy()
+	_check(Game.tickets != 777, "integrity: unsealed tampered save accepted")
+	var gf := FileAccess.open(Game.SAVE_PATH, FileAccess.WRITE)   # garbage: no crash, backup again
+	gf.store_string("[[[ not a config \u0000")
+	gf.close()
+	Game.reload_progress()
+	_check(Game.best.size() == 11, "integrity: garbage save lost the records")
+	print("INTEGRITY OK: tampered=", Game.save_rejected - rej0)
 	# a fresh install: only level 1 open
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_BAK))
 	Game.reload_progress()
 	_check(Game.open_ids.size() == 1 and Game.open_ids.has(1) and Game.continue_id() == 1, "fresh save: not just level 1 open")
 	# restore the real save
@@ -530,6 +565,12 @@ func _order_checks() -> void:
 		f.close()
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
+	if had_bak:
+		var bf := FileAccess.open(Game.SAVE_BAK, FileAccess.WRITE)
+		bf.store_buffer(bak_bytes)
+		bf.close()
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_BAK))
 	Game.reload_progress()
 	print("ORDER + save migration OK: ", Game.PLAY_ORDER.size(), " levels")
 
@@ -4347,7 +4388,7 @@ func _shop_checks() -> void:
 			for id in Game.SHOP_ITEMS:
 				if Game.SHOP_ITEMS[id].kind == "consumable":
 					_check(sp.try_buy(id) == "tickets", "shop screen: bought %s with 0 tickets" % id)
-			_check(sp.find_child("Pack_tickets_5", true, false) != null and sp.find_child("Pack_tickets_40", true, false) != null, "shop: ticket packs missing")
+			_check(sp.find_child("Pack_tickets_5", true, false) != null and sp.find_child("Pack_tickets_15", true, false) != null and sp.find_child("Pack_tickets_40", true, false) == null, "shop: ticket packs wrong (5 and 15 only)")
 			var ap: Node = sp.open_achievements()
 			await get_tree().process_frame
 			_check(ap.find_child("Ach_world1", true, false) != null, "shop: achievements screen rows missing")
@@ -4541,15 +4582,18 @@ func _rewards_checks() -> void:
 	var pr := []
 	for sku in ["tickets_5", "tickets_15", "tickets_40"]:
 		Game.buy_tickets(sku, func(x): pr.append(x))
-	_check(pr == ["", "", ""] and Game.tickets == 60, "store: ticket packs %s -> %d" % [str(pr), Game.tickets])
-	_check(Game.TICKET_PACKS.tickets_5[1] == 9000 and Game.TICKET_PACKS.tickets_15[1] == 19000 and Game.TICKET_PACKS.tickets_40[1] == 39000 and Game.FULL_PRICE_TOMAN == 49000, "store: prices")
+	_check(pr.size() == 3 and pr[0] == "" and pr[1] == "" and pr[2] != "" and Game.tickets == 20 and not Game.TICKET_PACKS.has("tickets_40"), "store: ticket packs %s -> %d" % [str(pr), Game.tickets])
+	_check(Game.TICKET_PACKS.tickets_5[1] == 9000 and Game.TICKET_PACKS.tickets_15[1] == 19000 and Game.FULL_PRICE_TOMAN == 49000, "store: prices")
+	_check(str(ProjectSettings.get_setting("application/config/version", "")) == "1.0.0", "version: want 1.0.0 in the menu label")
+	var _gd = preload("res://scripts/gadget.gd")
+	_check(_gd.BEE_R == 85.0 and _gd.ICE_SHAKE == 0.5, "gadget: bee radius 85 / icicle shake 0.5")
 	_check(Game.WORLD_TICKET_COST == 3 and Game.FREE_WORLDS == 3, "store: world unlock must stay 3 tickets, 3 free worlds")
 	for id in Game.DAILY_PAR:   # the daily "finish fast" goal follows the remixed (longer) levels
 		var lv_end := float(preload("res://scripts/level_ext.gd").EXT[id].end)
 		_check(Game.daily_time_goal(id) >= Game.DAILY_PAR[id] and Game.daily_time_goal(id) >= lv_end / 230.0 + 10.0, "daily: time goal of level %d too short" % id)
 	Game.full_version = false
 	Game.buy_full_version(func(x): pr.append(x))
-	_check(Game.full_version and Game.tickets == 70 and Game.item_unlocked("champion"), "store: full version bonus")
+	_check(Game.full_version and Game.tickets == 20 + Game.FULL_BONUS_TICKETS and Game.item_unlocked("champion"), "store: full version bonus")
 	Game.daily_date_override = ""
 	Game.tickets = keep[0]; Game.best = keep[1]; Game.owned = keep[2]; Game.achieved = keep[3]; Game.gift_last = keep[4]
 	Game.login_day = keep[5]; Game.ad_day = keep[6]; Game.ad_count = keep[7]; Game.ad_total_day = keep[8]; Game.ad_total = keep[9]
@@ -4768,6 +4812,12 @@ func _economy_checks(menu: Node) -> void:
 	_check(Game.is_open(free_last), "economy: last level of a free world closed")
 	_check(not Game.is_open(w4_first), "economy: world %d open without tickets" % (Game.FREE_WORLDS + 1))
 	_check(not Game.open_in_order().has(w4_first), "economy: daily challenge could pick a locked world")
+	var best_free_last = Game.best.get(free_last)
+	Game.best.erase(free_last)
+	Game.tickets = 10
+	_check(Game.unlock_world(Game.FREE_WORLDS) == "prev" and Game.tickets == 10, "economy: world opened before the previous one was finished")
+	Game.tickets = 0
+	Game.best[free_last] = {"stars": 1, "time": 99.0, "coins": 0}
 	_check(Game.unlock_world(Game.FREE_WORLDS) == "tickets" and Game.tickets == 0, "economy: world opened with 0 tickets")
 	_check(Game.claim_daily_gift() and Game.tickets == Game.DAILY_GIFT_TICKETS, "economy: daily gift not given")
 	_check(not Game.claim_daily_gift() and Game.tickets == Game.DAILY_GIFT_TICKETS, "economy: daily gift given twice in one day")
@@ -4781,6 +4831,11 @@ func _economy_checks(menu: Node) -> void:
 	Game.daily_date_override = ""
 	_check(Game.unlock_world(Game.FREE_WORLDS) == "" and Game.tickets == Game.DAILY_GIFT_TICKETS + Game.AD_MAX_PER_DAY * Game.AD_TICKETS - Game.WORLD_TICKET_COST, "economy: world did not cost %d tickets" % Game.WORLD_TICKET_COST)
 	_check(Game.is_open(w4_first) and Game.unlock_world(Game.FREE_WORLDS) == "open", "economy: bought world still closed")
+	if best_free_last == null:
+		Game.best.erase(free_last)
+	else:
+		Game.best[free_last] = best_free_last
+	_check(Game.world_unlocked(Game.FREE_WORLDS), "economy: a bought world closed again when the previous one has no record")
 	# save + load
 	var t := Game.tickets
 	Game.tickets = -5
@@ -4811,13 +4866,21 @@ func _economy_checks(menu: Node) -> void:
 			ls.go_to_world(Game.FREE_WORLDS, false)
 			await get_tree().process_frame
 			_check(ls.find_child("WorldLock", true, false) != null, "economy: no lock sign on a locked world")
+			_check(ls.try_unlock(Game.FREE_WORLDS) == "prev", "economy: lock sign opened before the previous world was finished")
+			var bfl = Game.best.get(free_last)
+			Game.best[free_last] = {"stars": 1, "time": 99.0, "coins": 0}
 			_check(ls.try_unlock(Game.FREE_WORLDS) == "tickets", "economy: lock sign opened without tickets")
+
 			await _shot("01f_world_locked")
 			Game.tickets = Game.WORLD_TICKET_COST
 			_check(ls.try_unlock(Game.FREE_WORLDS) == "" and Game.tickets == 0, "economy: lock sign did not open the world")
 			await get_tree().process_frame
 			await get_tree().process_frame
 			_check(ls.find_child("WorldLock", true, false) == null, "economy: lock sign still shown on an opened world")
+			if bfl == null:
+				Game.best.erase(free_last)
+			else:
+				Game.best[free_last] = bfl
 			ls.queue_free()
 			await get_tree().process_frame
 	var sb: Node = menu.find_child("ShopButton", true, false) if menu else null

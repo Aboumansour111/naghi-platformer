@@ -29,6 +29,8 @@ const PAD_W := 100.0
 const ICE_TOP := 170.0
 const ICE_LEN := 74.0
 const ICE_G := 2200.0
+const ICE_SHAKE := 0.5       # s an icicle shakes before it drops (was 0.35: a full-speed run was hit)
+const BEE_R := 85.0          # px half-width of the bee figure-8 (was 95: some phases had no safe jump)
 const BODY_R := 22.0         # player capsule radius (player.gd), axis y-96..y-22 above the feet
 
 var kind := "lantern"
@@ -111,7 +113,7 @@ func tick(delta: float, pp: Vector2, vy: float, on_floor: bool) -> String:
 					"hang":
 						if pp.x > items[i] - 300.0 and pp.x < items[i] - 100.0:
 							s.state = "shake"
-							s.timer = 0.35
+							s.timer = ICE_SHAKE
 					"shake":
 						s.timer -= delta
 						if s.timer <= 0.0:
@@ -201,7 +203,7 @@ func spear_state(i: int) -> String:
 
 func bee_pos(i: int, b: int) -> Vector2:
 	var a := t * 2.4 + b * TAU / 5.0 + i
-	return Vector2(items[i] + cos(a) * 95.0, GY - 110.0 + sin(a * 2.0) * 45.0)
+	return Vector2(items[i] + cos(a) * BEE_R, GY - 110.0 + sin(a * 2.0) * 45.0)
 
 
 ## where the last icicle shattered (for the puff), or Vector2.INF

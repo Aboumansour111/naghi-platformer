@@ -1,6 +1,6 @@
 # معمولیِ دونده — Mamooli-ye Davandeh (Godot 4 platformer)
 
-v0.11.0 (versionCode 18) — a painted-style 2D platformer for Android with **39 levels** in nine worlds (۳۹ مرحله در ۹ دنیا), each
+v1.0.0 (versionCode 19) — a painted-style 2D platformer for Android with **51 levels** in twelve worlds (۵۱ مرحله در ۱۲ دنیا), each
 unlocked by finishing the one before:
 1. «روستا» green village — geese, sheep springs, tea power-up
 2. «شالیزار» rice paddies — golden coin bricks, secret blocks, sticky mud
@@ -31,12 +31,11 @@ Level design notes, sources and the bot measurements per level: `docs/LEVEL_DESI
 - Package `ir.mamooli.naghi`, offline, no ads, only the VIBRATE permission.
 - CI: `.github/workflows/build.yml` imports the project, runs a headless smoke test,
   renders screenshots under xvfb, and exports a signed **debug** APK (artifact
-  `naghi-0.11.0-debug-apk`). With release secrets set it also exports a **release** APK
-  (artifact `naghi-0.11.0-release-apk`), see below.
+  `naghi-1.0.0-debug-apk`). With release secrets set it also exports a **release** APK
+  (artifact `naghi-1.0.0-release-apk`), see below.
 - Settings: music on/off and sound effects on/off (main menu and pause menu), saved in
   `user://progress.cfg` together with progress and best results.
 - Debug: long-press the pause button (≥ 0.8 s) to toggle an FPS / frame-time overlay.
-- Design: `docs/IDEA.md`. Hand-off prompt (Persian): `docs/CONTINUE_PROMPT_FA.md`.
 
 Coin shop (v0.8, main menu «فروشگاه»): spends only the coins collected in the game (a level adds the coins
 above its old record): extra heart, extra tea, blue singlet. No real money, no in-app purchase, no payment SDK.
@@ -60,7 +59,7 @@ Create your own keystore once and keep it safe (losing it means you can never up
 Then in GitHub → Settings → Secrets and variables → Actions add:
 `RELEASE_KEYSTORE_BASE64` (output of `base64 -w0 naghi-release.keystore`),
 `RELEASE_KEYSTORE_USER` (`naghi`), `RELEASE_KEYSTORE_PASSWORD`.
-The next push builds `naghi-0.11.0-release.apk` signed with it. Never commit the keystore.
+The next push builds `naghi-1.0.0-release.apk` signed with it. Never commit the keystore.
 
 ## Local build (when GitHub Actions cannot run)
 Since 2026-12-10 the Actions jobs fail before starting ("recent account payments have failed or your

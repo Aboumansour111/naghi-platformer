@@ -99,7 +99,8 @@ const AD_ITEM_ADS := 3
 const INTERSTITIAL_ENABLED := false             # off until the owner turns it on
 const INTERSTITIAL_EVERY := 3                   # only after every 3rd level completion
 const INTERSTITIAL_GAP_S := 180.0
-const TICKET_PACKS := {"tickets_5": [5, 9000], "tickets_15": [15, 19000], "tickets_40": [40, 39000]}
+const TICKET_PACKS := {"tickets_5": [5, 9000], "tickets_15": [15, 19000]}   # v1.0: the 40 pack is gone (27 tickets open every paid world)
+const DAILY_CHALLENGE_TICKETS := 1
 const FULL_BONUS_TICKETS := 10
 const STAR_FINISH := 1
 const STAR_COINS := 2
@@ -179,7 +180,7 @@ func reload_progress() -> void:
 	open_ids = {1: true}
 	_refresh_unlocked()
 	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) == OK:
+	if load_save(cfg) == OK:
 		for n in range(1, LEVEL_COUNT + 1):
 			var b = cfg.get_value("best", "level%d" % n, {})
 			if b is Dictionary and not b.is_empty():
@@ -298,10 +299,24 @@ func world_unlocked(wi: int) -> bool:
 	return wi < FREE_WORLDS or full_version or worlds_bought.has(wi) or unlock_all()
 
 
-## Opens a world with tickets. Returns "" (opened), "open" (already open) or "tickets" (not enough).
+## v1.0: a world can be bought only after the previous world is finished (its last level has a record).
+## Worlds bought earlier stay open (world_unlocked checks worlds_bought first); the full version opens all.
+func prev_world_done(wi: int) -> bool:
+	if wi <= 0:
+		return true
+	var worlds: Array = preload("res://scripts/level_select.gd").WORLDS
+	if wi > worlds.size():
+		return false
+	return best.has(id_at(int(worlds[wi - 1].to)))
+
+
+## Opens a world with tickets. Returns "" (opened), "open" (already open), "prev" (the previous world
+## is not finished yet) or "tickets" (not enough).
 func unlock_world(wi: int) -> String:
 	if world_unlocked(wi):
 		return "open"
+	if not prev_world_done(wi):
+		return "prev"
 	if tickets < WORLD_TICKET_COST:
 		return "tickets"
 	tickets -= WORLD_TICKET_COST
@@ -644,7 +659,7 @@ func _load_economy(cfg: ConfigFile) -> void:
 ## Re-reads the ticket economy from disk (the smoke test checks save + load with it).
 func reload_economy() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) == OK:
+	if load_save(cfg) == OK:
 		_load_economy(cfg)
 
 
@@ -1083,7 +1098,7 @@ func _load_wallet(cfg: ConfigFile) -> void:
 ## Re-reads wallet / owned / outfit from disk (the smoke test checks save + load with it).
 func reload_shop() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) == OK:
+	if load_save(cfg) == OK:
 		_load_wallet(cfg)
 
 
@@ -1237,7 +1252,7 @@ func _save() -> void:
 	cfg.set_value("economy", "nowruz_year", nowruz_year)
 	cfg.set_value("economy", "sessions", sessions)
 	cfg.set_value("economy", "completions", completions)
-	cfg.save(SAVE_PATH)
+	_write_sealed(cfg)
 
 
 func today_key() -> String:
@@ -1317,6 +1332,7 @@ func daily_check(coins: int, total: int, time_s: float, no_hit: bool) -> int:
 	if not daily_done_today() and not clock_back():
 		daily_streak = current_streak() + 1
 		daily_last = today_key()
+		tickets += DAILY_CHALLENGE_TICKETS   # v1.0: one ticket, once a day (clock guard above)
 		_save()
 	return 1
 
@@ -1447,3 +1463,91 @@ func make_panel(size: Vector2) -> NinePatchRect:
 	p.custom_minimum_size = size
 	p.size = size
 	return p
+
+
+# --- v1.0 save integrity: the file carries [integrity] sum = sha256(SAVE_SALT + the rest of the file).
+# Every save first copies the current (valid) file to SAVE_BAK. A file whose sum is wrong, or that has
+# no sum while a sealed backup exists, is not trusted: the backup is loaded instead (and written back).
+# A save with no sum and no backup is an old (pre-1.0) save: accepted once and sealed on the next save.
+const SAVE_BAK := "user://progress.bak.cfg"
+const SAVE_SALT := "naghi-maamooli-1.0"
+var save_rejected := 0          # tests: how many tampered files load_save() refused
+
+
+## The text a ConfigFile settles on after a few parse/encode rounds (so float printing can never make
+## a good save look tampered).
+static func _canon(text: String) -> String:
+	for k in 3:
+		var c := ConfigFile.new()
+		if c.parse(text) != OK:
+			return text
+		text = c.encode_to_text()
+	return text
+
+
+static func _seal_sum(body: String) -> String:
+	return (SAVE_SALT + _canon(body)).sha256_text()
+
+
+## "ok", "legacy" (no sum), "bad" or "missing" for the file at path; fills cfg when it is ok/legacy.
+func _read_checked(path: String, cfg: ConfigFile) -> String:
+	if not FileAccess.file_exists(path):
+		return "missing"
+	var c := ConfigFile.new()
+	if c.load(path) != OK:
+		return "bad"
+	var sum := str(c.get_value("integrity", "sum", ""))
+	if c.has_section("integrity"):
+		c.erase_section("integrity")
+	if sum != "" and sum != _seal_sum(c.encode_to_text()):
+		return "bad"
+	cfg.clear()
+	if cfg.parse(c.encode_to_text()) != OK:
+		return "bad"
+	return "ok" if sum != "" else "legacy"
+
+
+## Loads the save into cfg with the integrity check; returns OK or an error (never crashes).
+func load_save(cfg: ConfigFile) -> Error:
+	var st := _read_checked(SAVE_PATH, cfg)
+	if st == "ok":
+		return OK
+	if st == "missing":
+		return ERR_FILE_NOT_FOUND
+	var bak_cfg := ConfigFile.new()
+	var bst := _read_checked(SAVE_BAK, bak_cfg)
+	if st == "legacy" and bst == "missing":
+		return OK                       # an old save from before 1.0
+	save_rejected += 1
+	push_warning("save file failed its integrity check; restoring the backup")
+	if bst == "ok":
+		cfg.clear()
+		cfg.parse(bak_cfg.encode_to_text())
+		_write_file(SAVE_PATH, _sealed_text(bak_cfg))
+		return OK
+	cfg.clear()
+	return ERR_FILE_CORRUPT
+
+
+func _sealed_text(cfg: ConfigFile) -> String:
+	var c := ConfigFile.new()
+	c.parse(cfg.encode_to_text())
+	if c.has_section("integrity"):
+		c.erase_section("integrity")
+	var body := c.encode_to_text()
+	c.set_value("integrity", "sum", _seal_sum(body))
+	return c.encode_to_text()
+
+
+func _write_file(path: String, text: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f:
+		f.store_string(text)
+		f.close()
+
+
+func _write_sealed(cfg: ConfigFile) -> void:
+	var cur := ConfigFile.new()
+	if _read_checked(SAVE_PATH, cur) == "ok":
+		_write_file(SAVE_BAK, _sealed_text(cur))
+	_write_file(SAVE_PATH, _sealed_text(cfg))

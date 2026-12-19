@@ -5,11 +5,11 @@
 
 ## فارسی (خلاصه)
 
-**مخزن:** `Aboumansour111/naghi-platformer` شاخهٔ `main` — موتور Godot 4.3 stable (GL Compatibility)، نسخهٔ برنامه 0.11.0.
+**مخزن:** `Aboumansour111/naghi-platformer` شاخهٔ `main` — موتور Godot 4.3 stable (GL Compatibility)، نسخهٔ برنامه 1.0.0 (versionCode 19).
 
 **تست:** `godot --headless --path . -- --smoke` (کل تست) یا `--smoke --only=N` (N = شمارهٔ مرحله؛ 0 = حرکت‌ها، 98 = ترتیب/اقتصاد، 99 = فروشگاه و کمد لباس). CI در `.github/workflows/build.yml`: تست هدلس، اسکرین‌شات با xvfb (`--shots=`)، ساخت APK دیباگ و ریلیز (حدود ۴۰ دقیقه).
 
-**قانون‌های ثابت:** به فیزیک، مقدارهای حرکت، دوربین، موسیقی، `CHASER_SLOWER=50` و جمله‌های «پلنگ مازندران» دست نزنید؛ ۵۱ مرحله و ۳ دنیای رایگان بمانند؛ بدون مجوز INTERNET، بدون gradle، بدون تغییر نسخه/امضا/پکیج؛ پیام کامیت فارسی؛ تست و CI سبز (برای هر تغییر حداکثر ۲ بار تلاش برای رفع CI)؛ هرگز ادعای تست روی گوشی نکنید؛ رشد APK کمتر از ۲ مگابایت.
+**قانون‌های ثابت:** به فیزیک، مقدارهای حرکت، دوربین، موسیقی، `CHASER_SLOWER=50` و جمله‌های «پلنگ مازندران» دست نزنید؛ ۵۱ مرحله و ۳ دنیای رایگان بمانند؛ بدون مجوز INTERNET، بدون gradle، بدون تغییر پکیج؛ نسخه فقط با دستور مالک (۱۹ دسامبر: 1.0.0 / 19)؛ پیام کامیت فارسی؛ تست و CI سبز (برای هر تغییر حداکثر ۲ بار تلاش برای رفع CI)؛ هرگز ادعای تست روی گوشی نکنید؛ رشد APK کمتر از ۲ مگابایت.
 
 **کارهای امروز (۱۷ دسامبر ۲۰۲۶):**
 1. کلاه‌ها از نو کشیده شدند: کلاه بافتنیِ گرد با لبهٔ کشباف بالای ابرو و منگوله؛ نقطهٔ سر برای هر ژست دوباره از روی تصویرها اندازه‌گیری شد، چرخش سر در ژست‌های خم‌شده؛ همهٔ کلاه‌ها (نمدی، کاسکت، عرقچین، کپ، حصیری، تاج، کلاه فضانوردی) با خط دور و سایه.
@@ -45,6 +45,16 @@
 
 22. سازوکار دوم برای دنیاهای ۳ تا ۱۲ (۲۰۲۶-۱۲-۱۸، به درخواست مالک چون بازی تکراری حس می‌شد): `scripts/gadget.gd` (کدی، بدون تصویر تازه) با دادهٔ `GADGETS = [[نوع، x0، x1، p، q]]` در `level.gd` (مختصات نهایی بعد از کشش remix، مثل `ROLLERS`). ترکیه: فانوس‌های تابان (۱۱، ۱۲، ۳۰)؛ سوریه: تشک فنری (۱۳، ۱۴، ۳۲)؛ آذربایجان: قندیل‌های ریزان (۱۵، ۱۶، ۱۸)؛ خوزستان: نوار نقالهٔ نیشکر (۱۹، ۲۰، ۲۲)؛ هرمزگان: خرچنگ‌های بندری (۲۳، ۳۴)؛ فضا: دروازه‌های فضایی (۲۵، ۲۶، ۳۶)؛ کرمان: گردباد کویر (۲۷، ۲۸، ۳۸)؛ اصفهان: کاشی‌های تندرو (۴۰، ۴۱، ۴۲)؛ فارس: تلهٔ نیزه (۴۴، ۴۵، ۴۶)؛ گلستان: زنبورها (۴۸، ۴۹). اولین مرحلهٔ هر دنیا راهنما دارد و خط «ویژه» کارت دنیا به‌روز شد. آسیب‌ها فقط یک قلب؛ سرعت/پرش/جاذبه دست نخورد.
 
+**کارهای ۱۹ دسامبر ۲۰۲۶ (دور ۱.۰ — بخش اول):**
+23. انصاف سازوکارها (شبیه‌سازی عددی با سرعت دویدن ۳۹۰ و پرش ۱۱۵۰-): شعاع زنبور `BEE_R` از ۹۵ به ۸۵ (فازهایی که پرش امن دارند: ۳۱۰ از ۳۶۰ ← ۳۶۰ از ۳۶۰؛ کمترین پنجرهٔ پرش ۵ ← ۱۵ پیکسل)؛ لرزش قندیل `ICE_SHAKE` از ۰٫۳۵ به ۰٫۵ ثانیه (با ۰٫۳۵ دویدن با سرعت کامل ضربه می‌خورد، با ۰٫۵ نه؛ راهنمای «وقتی لرزید، تند رد شو» درست است).
+24. باز شدن ترتیبی دنیاها: `Game.prev_world_done(wi)` (آخرین مرحلهٔ دنیای قبلی رکورد دارد)؛ `unlock_world` پاسخ تازهٔ «prev» دارد و صفحهٔ قفل «اول دنیای قبلی را تمام کن» می‌گوید. دنیاهای خریده‌شده و نسخهٔ کامل مثل قبل باز می‌مانند.
+25. چالش روزانه یک بلیت (`DAILY_CHALLENGE_TICKETS = 1`، یک بار در روز، با نگهبان ساعت)؛ سقف‌های تبلیغ (۲ و ۸) دست نخورد.
+26. پک ۴۰ بلیتی و SKU آن حذف شد (فقط ۵ و ۱۵ و نسخهٔ کامل). هشدار برای مالک: دو پک ۱۵تایی (۳۰ بلیت، ۳۸٬۰۰۰ تومان) هنوز هر ۹ دنیای پولی را ارزان‌تر از نسخهٔ کامل (۴۹٬۰۰۰) باز می‌کند؛ قیمت‌ها بدون تصمیم مالک عوض نشد.
+27. سلامت ذخیره: بخش `[integrity] sum` (SHA-256 با نمک) در `progress.cfg` و پشتیبان `progress.bak.cfg`؛ فایل دست‌کاری‌شده یا خراب رد می‌شود و پشتیبان برمی‌گردد (`Game.load_save`)؛ ذخیرهٔ قدیمی بدون پشتیبان یک بار پذیرفته و مهر می‌شود. تست دست‌کاری در smoke.
+28. نسخه 1.0.0 / versionCode 19؛ نام آرتیفکت‌ها `naghi-1.0.0-*`. پرامپت‌های قدیمی (`NEXT_SESSION_PROMPT_FA`، `NEXT_PROMPT_NAGHI`، `CONTINUE_PROMPT_FA`) حذف شدند؛ این فایل تنها منبع است.
+
+**مانده برای بخش دوم:** قیمت از `price_of(sku)` درایور فروشگاه با «—» در نبود فروشگاه؛ تست مصرف پک (خرید، consume، خرید دوباره) و بازیابی فقط نسخهٔ کامل؛ کی‌استور ریلیز در GitHub Secrets و تحویل پشتیبان به مالک؛ ۷ اسکرین‌شات 1280×720 جشنواره. بعد از جشنواره: پولکی و ادیوری (INTERNET + بیلد گریدل، خروجی AAB).
+
 ## English
 
 See the HANDOFF PROMPT below — it is self-contained.
@@ -53,11 +63,11 @@ See the HANDOFF PROMPT below — it is self-contained.
 
 **DEADLINE — the game must be ready for submission to the Iran Video Game Festival (جشنوارهٔ بازی‌های ویدئویی ایران) by Saturday 5 Dey 1405 = 2026-12-26. Prioritise work that serves that submission (polished, stable build; trailer/screenshots; store-style description — draft in `docs/FESTIVAL_SUBMISSION.md`) over post-launch features.**
 
-You are continuing development of the Android platformer «معمولیِ دونده» (Naghi runner), a Godot 4.3-stable game (GL Compatibility renderer). Config version 0.11.0 / versionCode 18 (the owner calls the current builds "v0.15"; do not change version/versionCode).
+You are continuing development of the Android platformer «معمولیِ دونده» (Naghi runner), a Godot 4.3-stable game (GL Compatibility renderer). Config version 1.0.0 / versionCode 19 (set by the owner on 2026-12-19; change it only when the owner asks).
 
 - Repo: GitHub `Aboumansour111/naghi-platformer`, branch `main`. Last handed-off commit: f79f76f982c0ecdbe872067bb1399fa5116074d2. Check the latest sha on main before starting.
 - Build/test: Godot 4.3 stable. Import once with `godot --headless --path . --import`. Smoke test: `godot --headless --path . -- --smoke` (full; long) or `--smoke --only=N` (N = level id 1..51; 0 = movement checks; 98 = order/economy checks; 99 = shop + wardrobe + clock guard + restore checks) or `--smoke --part=checks` (everything but the bot playthroughs, ~15 min). Prints `SMOKE OK` / `SMOKE ONLY … OK` or a failure. Screenshots need a real renderer: `xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 -- --shots=$PWD/shots`.
-- CI: `.github/workflows/build.yml` (headless smoke, xvfb screenshots uploaded as artifact `screenshots`, debug APK artifact `naghi-0.11.0-debug-apk`; release APK only with secrets). A run takes ~40–60 minutes.
+- CI: `.github/workflows/build.yml` (headless smoke, xvfb screenshots uploaded as artifact `screenshots`, debug APK artifact `naghi-1.0.0-debug-apk`; release APK only with secrets). A run takes ~40–60 minutes.
 - Code map: `scripts/level.gd` (base level; world intro card call at level start), `scripts/levelN.gd` (51 levels), `scripts/player.gd`, `scripts/hud.gd` (HUD; touch buttons placed by `BTN_BASE` / `btn_centre()` / `_place_btn()` from the size + left-handed settings; pause menu; victory + record badge; first-play tutorial), `scripts/game.gd` (autoload: save, economy, settings incl. `btn_size`, `left_handed`, `vibrate_on`, `music_vol`, `sfx_vol`, `open_settings()`; clock guard `last_seen`/`clock_back()`/`note_today()`; `restore_purchases()`; `story_seen`, `intro_seen`), `scripts/story.gd` (opening comic `COMIC`, world lines `WORLD_LINES`, `show_comic()`, `world_card()`), `scripts/outfits.gd` (wardrobe; recolour shader; `HatOverlay` draws painted hat PNGs `assets/sprites/hat_<id>.png` using `PAINTED` [width, bottom y, x offset] with per-pose anchors `HEAD`/`TILT`; the space helmet stays code-drawn glass), `scripts/bg_tex.gd` (backgrounds and comic panels are `.webp` imported as Image and turned into textures), `scripts/world_look.gd`, `scripts/store/fake_store.gd` + `fake_ads.gd` (fake drivers; a real driver must implement `purchase(sku, done)` and `owned_skus()`), `tests/smoke.gd`.
 
 STANDING RULES (do not break):

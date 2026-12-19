@@ -585,6 +585,10 @@ func try_unlock(wi: int) -> String:
 		var l: Label = find_child("LockTickets", true, false)
 		if l:
 			l.text = "بلیت کافی نداری (%s از %s)" % [Game.fa(Game.tickets), Game.fa(Game.WORLD_TICKET_COST)]
+	elif r == "prev":
+		var l2: Label = find_child("LockTickets", true, false)
+		if l2:
+			l2.text = "اول دنیای قبلی را تمام کن"
 	return r
 
 
