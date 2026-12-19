@@ -4353,6 +4353,7 @@ func _shop_checks() -> void:
 	_check(Game.wallet == 55, "shop: a better replay should add only 15 (wallet %d)" % Game.wallet)
 	_check(Game.buy("no_such_item") == "unknown", "shop: unknown item sold")
 	_consume_checks()
+	_driver_config_checks()
 	var keep_tickets: int = Game.tickets
 	for id in Game.SHOP_ITEMS:   # v0.13: tickets, never coins
 		var it: Dictionary = Game.SHOP_ITEMS[id]
@@ -5721,6 +5722,25 @@ func _btn_text(root: Node, nm: String) -> String:
 	if b == null or b.get_child_count() == 0 or not (b.get_child(0) is Label):
 		return ""
 	return (b.get_child(0) as Label).text
+
+
+## v1.0: empty owner config keeps the fake drivers (release: "—" prices); a filled config without the
+## plugin singleton also keeps them; the shipped store_config.cfg must stay empty.
+func _driver_config_checks() -> void:
+	var D = preload("res://scripts/store/drivers.gd")
+	var shipped: Dictionary = D.read_config()
+	_check(shipped.rsa == "" and shipped.ad_app == "" and shipped.ad_rewarded == "", "drivers: store_config.cfg in the repo is not empty")
+	_check(D.store_state(shipped) == "empty_config" and D.ads_state(shipped) == "empty_config", "drivers: empty config state wrong")
+	var missing: Dictionary = D.read_config("res://no_such_config.cfg")
+	_check(D.store_state(missing) == "empty_config", "drivers: missing config not empty")
+	var filled := {"rsa": "MIIB-test", "ad_app": "app-test", "ad_rewarded": "zone-test"}
+	_check(D.store_state(filled) == "no_plugin" and D.ads_state(filled) == "no_plugin", "drivers: filled config without plugin: %s %s" % [D.store_state(filled), D.ads_state(filled)])
+	var s1 = D.make_store(shipped)
+	var a1 = D.make_ads(shipped)
+	_check(s1 != null and s1.has_method("purchase") and s1.has_method("consume") and s1.has_method("owned_skus") and s1.has_method("price_of") and a1 != null and a1.has_method("show_rewarded"), "drivers: empty config gave no fake driver")
+	_check(Game.store != null and Game.store.get_script() == preload("res://scripts/store/fake_store.gd"), "drivers: Game.store is not the fake driver")
+	_check(not Game.INTERSTITIAL_ENABLED, "drivers: interstitial turned on")
+	print("DRIVER CONFIG CHECKS ", "OK" if _fail == "" else "FAIL")
 
 
 ## v1.0 ticket packs are consumed: buy tickets_5, consume, buy again (10 tickets); an unconsumed pack

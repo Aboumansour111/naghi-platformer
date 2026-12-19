@@ -46,8 +46,9 @@ var full_version := false
 var gift_last := ""                  # "YYYY-MM-DD" of the last daily gift
 var ad_day := ""
 var ad_count := 0                    # rewarded ads watched on ad_day
-var store = preload("res://scripts/store/fake_store.gd").new()
-var ads = preload("res://scripts/store/fake_ads.gd").new()
+const Drivers = preload("res://scripts/store/drivers.gd")
+var store = Drivers.make_store(Drivers.read_config())
+var ads = Drivers.make_ads(Drivers.read_config())
 ## v0.4 souvenirs: one hidden keepsake per level of the Turkey world, kept forever (collection)
 var souvenirs: Dictionary = {}  # level -> true
 ## how many levels hide a souvenir (Turkey 11-12, then one per Azerbaijan level as they are built)
