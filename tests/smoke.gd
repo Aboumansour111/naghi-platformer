@@ -72,6 +72,8 @@ func _run() -> void:
 			print("SMOKE ONLY ", n, " ", "OK" if _fail == "" else "FAIL: " + _fail, " ", bot_stats)
 			get_tree().quit(0 if _fail == "" else 1)
 			return
+	if shots_dir != "":   # v1.0 festival pictures first (CI's screenshot step has a time limit)
+		await _festival_shots()
 	_order_checks()
 	# local split of the full run (sandbox time limits): --part=checks = everything but the bots,
 	# --part=bots:A-B = only the bot playthroughs of display positions A..B. CI runs the plain full smoke.
@@ -449,7 +451,6 @@ func _run() -> void:
 		Game.tickets = keep_t
 		Game.nowruz_year = keep_y
 		Game._save()
-		await _festival_shots()
 
 	if shots_dir == "" and not part.begins_with("checks"):
 		for p in range(1, Game.LEVEL_COUNT + 1):
@@ -5618,31 +5619,78 @@ func _level51_checks() -> void:
 	await _shot("195_level51_victory")
 
 
-## v1.0 festival screenshots (1280x720, --shots only): two new views (Golestan bees, Azerbaijan
-## icicles), then seven festival_*.png copies of the run's own pictures.
-const FESTIVAL_SHOTS := [["01_main_menu", "festival_1_menu"], ["201_level51_boss", "festival_2_boss51"],
-	["fest_level48_bees", "festival_3_bees"], ["02d_nowruz_level", "festival_4_nowruz"],
-	["39_level12_balloon", "festival_5_balloon"], ["76_level23_swim", "festival_6_swim"],
-	["83_level25_meteor", "festival_7_meteor"], ["fest_level15_icicles", "festival_3b_icicles"]]
+## v1.0 festival screenshots (1280x720, --shots only). Taken first, before the long check run, so
+## CI's screenshot time limit never cuts them: the menu (version 1.0.0), the level 51 boar boss,
+## Golestan bees, Nowruz petals, a balloon ride, swimming, a meteor ring (+ icicles as a spare).
 func _festival_shots() -> void:
-	for spec in [[48, "fest_level48_bees"], [15, "fest_level15_icicles"]]:
-		var level = await _load_level(int(spec[0]))
-		if level == null:
+	await _wait(0.9)
+	await _shot("festival_1_menu")
+	var keep_tut: bool = Game.tutorial_seen
+	var keep_intro: Dictionary = Game.intro_seen.duplicate()
+	Game.tutorial_seen = true   # no first-play hint or world card over the pictures
+	for wi in 20:
+		Game.intro_seen[wi] = true
+	var lv = await _load_level(51)
+	if lv != null:
+		var p: CharacterBody2D = lv.player
+		p.invuln = 60.0
+		_place(p, Vector2(float(lv.BOSS[0]) + 100.0, lv.GY - 5))
+		await _wait(1.6)
+		if lv.boss != null:
+			var side := 320.0 if lv.boss.global_position.x < (float(lv.BOSS[0]) + float(lv.BOSS[1])) * 0.5 else -320.0
+			_place(p, Vector2(lv.boss.global_position.x + side, lv.GY - 5))
+			p.invuln = 60.0
+			for _f in 3:
+				await get_tree().physics_frame
+		await _shot("festival_2_boss51")
+	for spec in [[48, "festival_3_bees"], [15, "festival_3b_icicles"]]:
+		lv = await _load_level(int(spec[0]))
+		if lv == null:
 			continue
-		var player: CharacterBody2D = level.player
-		var g: Array = level.GADGETS[0]
-		player.invuln = 60.0
-		_place(player, Vector2(float(g[1]) + 260.0, level.GY - 5))
+		var g: Array = lv.GADGETS[0]
+		lv.player.invuln = 60.0
+		_place(lv.player, Vector2(float(g[1]) + 260.0, lv.GY - 5))
 		await _wait(1.2)
-		player.invuln = 60.0
+		lv.player.invuln = 60.0
 		await _shot(str(spec[1]))
-	for pair in FESTIVAL_SHOTS:
-		var src := shots_dir.path_join(str(pair[0]) + ".png")
-		if FileAccess.file_exists(src):
-			DirAccess.copy_absolute(src, shots_dir.path_join(str(pair[1]) + ".png"))
-			print("FESTIVAL shot ", pair[1], " <- ", pair[0])
-		else:
-			print("FESTIVAL shot missing: ", pair[0])
+	var keep_t: int = Game.tickets
+	var keep_y: int = Game.nowruz_year
+	Game.daily_date_override = "2027-03-21"
+	Game.goto_level(1)
+	await _wait(1.5)
+	await _shot("festival_4_nowruz")
+	Game.daily_date_override = ""
+	Game.tickets = keep_t
+	Game.nowruz_year = keep_y
+	lv = await _load_level(12)
+	if lv != null:
+		var bs := get_tree().get_nodes_in_group("balloons")
+		if bs.size() > 0:
+			lv.player.invuln = 60.0
+			_place(lv.player, (bs[0] as Node2D).global_position + Vector2(0, -30))
+			await _wait(1.8)
+		await _shot("festival_5_balloon")
+	lv = await _load_level(23)
+	if lv != null:
+		lv.player.invuln = 60.0
+		_place(lv.player, Vector2(3900, 700))   # the lagoon, as in the level 23 checks
+		await _wait(1.0)
+		await _tap_action("jump", 0.05)
+		await _wait(0.15)
+		await _shot("festival_6_swim")
+	lv = await _load_level(25)
+	if lv != null and not lv._meteors.is_empty():
+		var m: Dictionary = lv._meteors[0]
+		lv.player.invuln = 60.0
+		_place(lv.player, Vector2(float(m.x) - 160.0, lv.GY - 5))
+		m.t = float(m.period) - lv.METEOR_FALL - 0.3
+		await _wait(0.5)
+		await _shot("festival_7_meteor")
+	Game.tutorial_seen = keep_tut
+	Game.intro_seen = keep_intro
+	Game._save()
+	Game.goto_menu()
+	await _wait(1.0)
 
 
 ## v1.0 test store driver whose price_of() gives "" (the shop must show "—").
