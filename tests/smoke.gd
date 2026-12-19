@@ -449,6 +449,7 @@ func _run() -> void:
 		Game.tickets = keep_t
 		Game.nowruz_year = keep_y
 		Game._save()
+		await _festival_shots()
 
 	if shots_dir == "" and not part.begins_with("checks"):
 		for p in range(1, Game.LEVEL_COUNT + 1):
@@ -5615,6 +5616,33 @@ func _level51_checks() -> void:
 	level.hud.set_hearts(3)
 	await _finish_level(level, player, 51)
 	await _shot("195_level51_victory")
+
+
+## v1.0 festival screenshots (1280x720, --shots only): two new views (Golestan bees, Azerbaijan
+## icicles), then seven festival_*.png copies of the run's own pictures.
+const FESTIVAL_SHOTS := [["01_main_menu", "festival_1_menu"], ["201_level51_boss", "festival_2_boss51"],
+	["fest_level48_bees", "festival_3_bees"], ["02d_nowruz_level", "festival_4_nowruz"],
+	["39_level12_balloon", "festival_5_balloon"], ["76_level23_swim", "festival_6_swim"],
+	["83_level25_meteor", "festival_7_meteor"], ["fest_level15_icicles", "festival_3b_icicles"]]
+func _festival_shots() -> void:
+	for spec in [[48, "fest_level48_bees"], [15, "fest_level15_icicles"]]:
+		var level = await _load_level(int(spec[0]))
+		if level == null:
+			continue
+		var player: CharacterBody2D = level.player
+		var g: Array = level.GADGETS[0]
+		player.invuln = 60.0
+		_place(player, Vector2(float(g[1]) + 260.0, level.GY - 5))
+		await _wait(1.2)
+		player.invuln = 60.0
+		await _shot(str(spec[1]))
+	for pair in FESTIVAL_SHOTS:
+		var src := shots_dir.path_join(str(pair[0]) + ".png")
+		if FileAccess.file_exists(src):
+			DirAccess.copy_absolute(src, shots_dir.path_join(str(pair[1]) + ".png"))
+			print("FESTIVAL shot ", pair[1], " <- ", pair[0])
+		else:
+			print("FESTIVAL shot missing: ", pair[0])
 
 
 ## v1.0 test store driver whose price_of() gives "" (the shop must show "—").
