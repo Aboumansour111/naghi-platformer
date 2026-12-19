@@ -5642,7 +5642,7 @@ func _festival_shots() -> void:
 			p.invuln = 60.0
 			for _f in 3:
 				await get_tree().physics_frame
-		await _shot("festival_2_boss51")
+		await _fest_shot(p, "festival_2_boss51")
 	for spec in [[48, "festival_3_bees"], [15, "festival_3b_icicles"]]:
 		lv = await _load_level(int(spec[0]))
 		if lv == null:
@@ -5652,7 +5652,7 @@ func _festival_shots() -> void:
 		_place(lv.player, Vector2(float(g[1]) + 260.0, lv.GY - 5))
 		await _wait(1.2)
 		lv.player.invuln = 60.0
-		await _shot(str(spec[1]))
+		await _fest_shot(lv.player, str(spec[1]))
 	var keep_t: int = Game.tickets
 	var keep_y: int = Game.nowruz_year
 	Game.daily_date_override = "2027-03-21"
@@ -5669,7 +5669,7 @@ func _festival_shots() -> void:
 			lv.player.invuln = 60.0
 			_place(lv.player, (bs[0] as Node2D).global_position + Vector2(0, -30))
 			await _wait(1.8)
-		await _shot("festival_5_balloon")
+		await _fest_shot(lv.player, "festival_5_balloon")
 	lv = await _load_level(23)
 	if lv != null:
 		lv.player.invuln = 60.0
@@ -5677,20 +5677,30 @@ func _festival_shots() -> void:
 		await _wait(1.0)
 		await _tap_action("jump", 0.05)
 		await _wait(0.15)
-		await _shot("festival_6_swim")
+		await _fest_shot(lv.player, "festival_6_swim")
 	lv = await _load_level(25)
 	if lv != null and not lv._meteors.is_empty():
 		var m: Dictionary = lv._meteors[0]
 		lv.player.invuln = 60.0
 		_place(lv.player, Vector2(float(m.x) - 160.0, lv.GY - 5))
+		await _wait(0.6)
 		m.t = float(m.period) - lv.METEOR_FALL - 0.3
-		await _wait(0.5)
-		await _shot("festival_7_meteor")
+		await _wait(0.4)
+		await _fest_shot(lv.player, "festival_7_meteor")
 	Game.tutorial_seen = keep_tut
 	Game.intro_seen = keep_intro
 	Game._save()
 	Game.goto_menu()
 	await _wait(1.0)
+
+
+## A festival picture with Naghi drawn: the invulnerability blink can hide his sprite on the frame.
+func _fest_shot(p: CharacterBody2D, name: String) -> void:
+	p.invuln = 0.0
+	await get_tree().physics_frame
+	p.sprite.visible = true
+	await _shot(name)
+	p.invuln = 60.0
 
 
 ## v1.0 test store driver whose price_of() gives "" (the shop must show "—").
