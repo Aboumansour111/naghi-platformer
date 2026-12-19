@@ -462,7 +462,9 @@ func buy_tickets(sku: String, done: Callable) -> void:
 	store.purchase(sku, func(r: String):
 		if r == "":
 			tickets += int(TICKET_PACKS[sku][0])
-			_save()
+			_save()   # v1.0: tickets saved first, then the pack is consumed (a crash in between loses nothing)
+			if store != null and store.has_method("consume"):
+				store.consume(sku, func(_c: String): pass)
 		done.call(r))
 
 

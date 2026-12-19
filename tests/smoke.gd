@@ -4350,6 +4350,7 @@ func _shop_checks() -> void:
 	Game.record_result(22, 55, 99.0, 1)
 	_check(Game.wallet == 55, "shop: a better replay should add only 15 (wallet %d)" % Game.wallet)
 	_check(Game.buy("no_such_item") == "unknown", "shop: unknown item sold")
+	_consume_checks()
 	var keep_tickets: int = Game.tickets
 	for id in Game.SHOP_ITEMS:   # v0.13: tickets, never coins
 		var it: Dictionary = Game.SHOP_ITEMS[id]
@@ -4389,6 +4390,24 @@ func _shop_checks() -> void:
 				if Game.SHOP_ITEMS[id].kind == "consumable":
 					_check(sp.try_buy(id) == "tickets", "shop screen: bought %s with 0 tickets" % id)
 			_check(sp.find_child("Pack_tickets_5", true, false) != null and sp.find_child("Pack_tickets_15", true, false) != null and sp.find_child("Pack_tickets_40", true, false) == null, "shop: ticket packs wrong (5 and 15 only)")
+			# v1.0 prices only from the store driver: fake store -> its price text, no price -> "—"
+			var keep_fv: bool = Game.full_version
+			var keep_st = Game.store
+			Game.full_version = false
+			Game.store = preload("res://scripts/store/fake_store.gd").new()
+			sp.refresh()
+			await get_tree().process_frame
+			_check(_btn_text(sp, "FullButton") == "نسخهٔ کامل: ۴۹٬۰۰۰ تومان" and _btn_text(sp, "Pack_tickets_5") == "۵ بلیت: ۹٬۰۰۰ تومان" and _btn_text(sp, "Pack_tickets_15") == "۱۵ بلیت: ۱۹٬۰۰۰ تومان", "price: store text wrong: %s | %s | %s" % [_btn_text(sp, "FullButton"), _btn_text(sp, "Pack_tickets_5"), _btn_text(sp, "Pack_tickets_15")])
+			for drv in [RestoreStore.new(), EmptyPriceStore.new(), null]:
+				Game.store = drv
+				sp.refresh()
+				await get_tree().process_frame
+				_check(_btn_text(sp, "FullButton") == "نسخهٔ کامل: —" and _btn_text(sp, "Pack_tickets_5") == "۵ بلیت: —" and _btn_text(sp, "Pack_tickets_15") == "۱۵ بلیت: —", "price: driver without a price should show — : %s | %s" % [_btn_text(sp, "FullButton"), _btn_text(sp, "Pack_tickets_5")])
+			print("PRICE CHECKS ", "OK" if _fail == "" else "FAIL")
+			Game.store = keep_st
+			Game.full_version = keep_fv
+			sp.refresh()
+			await get_tree().process_frame
 			var ap: Node = sp.open_achievements()
 			await get_tree().process_frame
 			_check(ap.find_child("Ach_world1", true, false) != null, "shop: achievements screen rows missing")
@@ -4592,6 +4611,7 @@ func _rewards_checks() -> void:
 		var lv_end := float(preload("res://scripts/level_ext.gd").EXT[id].end)
 		_check(Game.daily_time_goal(id) >= Game.DAILY_PAR[id] and Game.daily_time_goal(id) >= lv_end / 230.0 + 10.0, "daily: time goal of level %d too short" % id)
 	Game.full_version = false
+	Game.store = preload("res://scripts/store/fake_store.gd").new()   # v1.0: the fake store remembers the full version, so a fresh one
 	Game.buy_full_version(func(x): pr.append(x))
 	_check(Game.full_version and Game.tickets == 20 + Game.FULL_BONUS_TICKETS and Game.item_unlocked("champion"), "store: full version bonus")
 	Game.daily_date_override = ""
@@ -4844,6 +4864,7 @@ func _economy_checks(menu: Node) -> void:
 	_check(Game.tickets == t and Game.worlds_bought.has(Game.FREE_WORLDS) and not Game.gift_ready(), "economy: not saved / loaded")
 	# full version through the fake store (debug: succeeds) opens every world
 	var fr := []
+	Game.store = preload("res://scripts/store/fake_store.gd").new()   # v1.0: the fake store remembers the full version, so a fresh one
 	Game.buy_full_version(func(r): fr.append(r))
 	_check(fr == [""] and Game.full_version and Game.world_unlocked(preload("res://scripts/level_select.gd").WORLDS.size() - 1), "economy: full version did not open every world %s" % str(fr))
 	Game.full_version = false
@@ -5594,6 +5615,64 @@ func _level51_checks() -> void:
 	level.hud.set_hearts(3)
 	await _finish_level(level, player, 51)
 	await _shot("195_level51_victory")
+
+
+## v1.0 test store driver whose price_of() gives "" (the shop must show "—").
+class EmptyPriceStore extends RefCounted:
+	func purchase(_sku: String, done: Callable) -> void:
+		done.call("unavailable")
+
+	func owned_skus() -> Array:
+		return []
+
+	func price_of(_sku: String) -> String:
+		return ""
+
+
+## The text of a shop button's label ("" when missing).
+func _btn_text(root: Node, nm: String) -> String:
+	var b: Node = root.find_child(nm, true, false)
+	if b == null or b.get_child_count() == 0 or not (b.get_child(0) is Label):
+		return ""
+	return (b.get_child(0) as Label).text
+
+
+## v1.0 ticket packs are consumed: buy tickets_5, consume, buy again (10 tickets); an unconsumed pack
+## can't be bought twice; restore gives back only the full version and never tickets.
+func _consume_checks() -> void:
+	var keep_store = Game.store
+	var keep_t: int = Game.tickets
+	var keep_fv: bool = Game.full_version
+	var fs = preload("res://scripts/store/fake_store.gd").new()
+	Game.store = fs
+	Game.tickets = 0
+	var r := []
+	Game.buy_tickets("tickets_5", func(x): r.append(x))
+	_check(r == [""] and Game.tickets == 5 and fs.unconsumed.is_empty(), "consume: first tickets_5 %s -> %d, unconsumed %s" % [str(r), Game.tickets, str(fs.unconsumed)])
+	Game.buy_tickets("tickets_5", func(x): r.append(x))
+	_check(r == ["", ""] and Game.tickets == 10 and fs.unconsumed.is_empty(), "consume: second tickets_5 %s -> %d" % [str(r), Game.tickets])
+	# straight to the driver: a pack that was not consumed can't be bought again
+	var d := []
+	fs.purchase("tickets_15", func(x): d.append(x))
+	fs.purchase("tickets_15", func(x): d.append(x))
+	_check(d == ["", "owned"] and fs.unconsumed == ["tickets_15"], "consume: unconsumed pack bought twice %s" % str(d))
+	fs.consume("tickets_15", func(x): d.append(x))
+	fs.purchase("tickets_15", func(x): d.append(x))
+	fs.consume("tickets_15", func(x): d.append(x))
+	fs.consume("tickets_15", func(x): d.append(x))
+	_check(d == ["", "owned", "", "", "", "not_owned"] and fs.unconsumed.is_empty(), "consume: consume / buy again %s" % str(d))
+	# restore: only FULL_SKU, an unconsumed pack gives no tickets
+	fs.purchase("tickets_5", func(x): d.append(x))
+	fs.purchase(Game.FULL_SKU, func(x): d.append(x))
+	Game.full_version = false
+	Game.tickets = 10
+	_check(Game.restore_purchases() and Game.full_version and Game.tickets == 10, "consume: restore gave tickets or no full version (%d)" % Game.tickets)
+	_check(not Game.restore_purchases() and Game.tickets == 10, "consume: second restore changed something")
+	print("CONSUME CHECKS ", "OK" if _fail == "" else "FAIL", " tickets ", Game.tickets)
+	Game.store = keep_store
+	Game.tickets = keep_t
+	Game.full_version = keep_fv
+	Game._save()
 
 
 ## v0.15 test store driver: owned_skus() answers what the test sets.

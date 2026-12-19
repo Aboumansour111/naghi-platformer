@@ -127,6 +127,7 @@ func refresh() -> void:
 	_stars_label.text = "%s از %s" % [Game.fa(Game.total_stars()), Game.fa(Game.STAR_MAX)]
 	_refresh_tickets()
 	for c in _list.get_children():
+		_list.remove_child(c)   # v1.0: out of the row first, so a second refresh in the same frame keeps the names
 		c.queue_free()
 	if Game.SHOP_ITEMS.is_empty():
 		_list.add_child(Game.make_label("به‌زودی…", 28, Color.WHITE, 6))
@@ -183,6 +184,7 @@ func _refresh_tickets() -> void:
 	_tickets_label.text = Game.fa(Game.tickets)
 	_full_label.visible = Game.full_version
 	for c in _ticket_row.get_children():
+		_ticket_row.remove_child(c)   # v1.0: out of the row first, so a second refresh in the same frame keeps the names
 		c.queue_free()
 	var nd := Game.next_login_day()
 	if Game.day7_double_ready():
@@ -198,14 +200,15 @@ func _refresh_tickets() -> void:
 	ad.modulate = Color.WHITE if left > 0 else Color(0.65, 0.65, 0.65)
 	ad.pressed.connect(func(): watch_ad())
 	if not Game.full_version:
-		var full := _small_button("نسخهٔ کامل: %s تومان" % fa_money(Game.FULL_PRICE_TOMAN), "FullButton")
+		var full := _small_button("نسخهٔ کامل: %s" % price_text(Game.FULL_SKU), "FullButton")
 		full.texture_normal = load("res://assets/ui/button_play.png")
 		full.pressed.connect(func(): buy_full())
 	for c in _pack_row.get_children():
+		_pack_row.remove_child(c)   # v1.0: out of the row first, so a second refresh in the same frame keeps the names
 		c.queue_free()
 	for sku in Game.TICKET_PACKS:
 		var pk: Array = Game.TICKET_PACKS[sku]
-		var b := Game.make_button("%s بلیت: %s تومان" % [Game.fa(int(pk[0])), fa_money(int(pk[1]))], Vector2(330, 64))
+		var b := Game.make_button("%s بلیت: %s" % [Game.fa(int(pk[0])), price_text(str(sku))], Vector2(330, 64))
 		b.name = "Pack_" + str(sku)
 		(b.get_child(0) as Label).add_theme_font_size_override("font_size", 21)
 		b.pressed.connect(func(): buy_pack(str(sku)))
@@ -218,6 +221,16 @@ func _small_button(text: String, nm: String) -> TextureButton:
 	(b.get_child(0) as Label).add_theme_font_size_override("font_size", 21)
 	_ticket_row.add_child(b)
 	return b
+
+
+## v1.0: the price text only from the store driver (Game.store.price_of); "—" when there is no store,
+## the driver has no price_of, or it gives an empty string.
+static func price_text(sku: String) -> String:
+	var st = Game.store
+	if st == null or not st.has_method("price_of"):
+		return "—"
+	var t := str(st.price_of(sku))
+	return "—" if t.strip_edges() == "" else t
 
 
 ## 49000 -> "۴۹٬۰۰۰"
